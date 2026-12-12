@@ -1035,6 +1035,7 @@ export type {
   ManagedExperimentalFeatureKey,
   ManagedSettingMetadata,
   BackupRetentionPolicy,
+  FullBackupSettings,
   Agent,
   AgentAccessState,
   AgentChainOfCommandEntry,
@@ -1991,6 +1992,8 @@ export {
   WEEKLY_RETENTION_PRESETS,
   MONTHLY_RETENTION_PRESETS,
   DEFAULT_BACKUP_RETENTION,
+  FULL_BACKUP_RETENTION_PRESETS,
+  DEFAULT_FULL_BACKUP,
   PAPERCLIP_CLOUD_MANAGED_BY,
 } from "./types/instance.js";
 

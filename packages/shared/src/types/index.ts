@@ -164,6 +164,7 @@ export type {
   ManagedExperimentalFeatureKey,
   ManagedSettingMetadata,
   BackupRetentionPolicy,
+  FullBackupSettings,
 } from "./instance.js";
 export type {
   SmokeLabServiceStatus,
@@ -185,6 +186,8 @@ export {
   WEEKLY_RETENTION_PRESETS,
   MONTHLY_RETENTION_PRESETS,
   DEFAULT_BACKUP_RETENTION,
+  FULL_BACKUP_RETENTION_PRESETS,
+  DEFAULT_FULL_BACKUP,
   PAPERCLIP_CLOUD_MANAGED_BY,
 } from "./instance.js";
 export {

@@ -5,6 +5,8 @@ import {
   WEEKLY_RETENTION_PRESETS,
   MONTHLY_RETENTION_PRESETS,
   DEFAULT_BACKUP_RETENTION,
+  FULL_BACKUP_RETENTION_PRESETS,
+  DEFAULT_FULL_BACKUP,
 } from "../types/instance.js";
 import { feedbackDataSharingPreferenceSchema } from "./feedback.js";
 import { shapeWithoutDefaults } from "./partial.js";
@@ -22,12 +24,28 @@ export const backupRetentionPolicySchema = z.object({
   monthlyMonths: presetSchema(MONTHLY_RETENTION_PRESETS, "monthlyMonths").default(DEFAULT_BACKUP_RETENTION.monthlyMonths),
 });
 
+export const fullBackupSettingsSchema = z.object({
+  enabled: z.boolean().default(DEFAULT_FULL_BACKUP.enabled),
+  // Empty = <instance>/data/full-backups. Otherwise an absolute path on the
+  // server host (D:\Backups, \\nas\share, /mnt/backups).
+  dir: z
+    .string()
+    .trim()
+    .max(1024)
+    .refine(value => value === "" || /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(value), {
+      message: "Backup folder must be a full path, such as D:\\Backups\\Wispos",
+    })
+    .default(DEFAULT_FULL_BACKUP.dir),
+  retentionDays: presetSchema(FULL_BACKUP_RETENTION_PRESETS, "retentionDays").default(DEFAULT_FULL_BACKUP.retentionDays),
+});
+
 export const instanceGeneralSettingsSchema = z.object({
   censorUsernameInLogs: z.boolean().default(false),
   feedbackDataSharingPreference: feedbackDataSharingPreferenceSchema.default(
     DEFAULT_FEEDBACK_DATA_SHARING_PREFERENCE,
   ),
   backupRetention: backupRetentionPolicySchema.default(DEFAULT_BACKUP_RETENTION),
+  fullBackup: fullBackupSettingsSchema.default(DEFAULT_FULL_BACKUP),
   // Execution policy. Absent/"any" = unrestricted; "kubernetes" forces the
   // Kubernetes sandbox provider and denies local/ssh execution (cloud_tenant).
   executionMode: z.enum(["kubernetes", "any"]).optional(),

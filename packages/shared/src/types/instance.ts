@@ -15,6 +15,25 @@ export const DEFAULT_BACKUP_RETENTION: BackupRetentionPolicy = {
   monthlyMonths: 1,
 };
 
+export const FULL_BACKUP_RETENTION_PRESETS = [7, 14, 30] as const;
+
+/**
+ * Daily full backup: the latest database dump plus uploaded files, secret
+ * keys and instance config, copied into a dated folder under `dir`.
+ * An empty `dir` means `<instance>/data/full-backups`.
+ */
+export interface FullBackupSettings {
+  enabled: boolean;
+  dir: string;
+  retentionDays: (typeof FULL_BACKUP_RETENTION_PRESETS)[number];
+}
+
+export const DEFAULT_FULL_BACKUP: FullBackupSettings = {
+  enabled: false,
+  dir: "",
+  retentionDays: 14,
+};
+
 /**
  * Instance-wide execution policy.
  *
@@ -32,6 +51,7 @@ export interface InstanceGeneralSettings {
   censorUsernameInLogs: boolean;
   feedbackDataSharingPreference: FeedbackDataSharingPreference;
   backupRetention: BackupRetentionPolicy;
+  fullBackup: FullBackupSettings;
   /**
    * Execution policy. Absent/`"any"` = unrestricted; `"kubernetes"` forces the
    * Kubernetes sandbox provider and denies local/ssh execution.

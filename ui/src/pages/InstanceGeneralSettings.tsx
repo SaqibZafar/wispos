@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PatchInstanceGeneralSettings, BackupRetentionPolicy } from "@paperclipai/shared";
+import type { PatchInstanceGeneralSettings, BackupRetentionPolicy, FullBackupSettings } from "@paperclipai/shared";
 import {
   DAILY_RETENTION_PRESETS,
   WEEKLY_RETENTION_PRESETS,
   MONTHLY_RETENTION_PRESETS,
   DEFAULT_BACKUP_RETENTION,
+  DEFAULT_FULL_BACKUP,
+  FULL_BACKUP_RETENTION_PRESETS,
 } from "@paperclipai/shared";
 import { LogOut, SlidersHorizontal } from "lucide-react";
 import { describeError } from "@/api/errors";
@@ -17,6 +19,7 @@ import { Button } from "../components/ui/button";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { queryKeys } from "../lib/queryKeys";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { Input } from "@/components/ui/input";
 import { cn } from "../lib/utils";
 import { useSignOut } from "@/hooks/useSignOut";
 
@@ -86,11 +89,14 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
   const showDeploymentStatus = !hiddenSettings.has("instance.general.deploymentStatus");
   const showCensorUsernameInLogs = !hiddenSettings.has("instance.general.censorUsernameInLogs");
   const showBackupRetention = !hiddenSettings.has("instance.general.backupRetention");
+  const fullBackup: FullBackupSettings = generalQuery.data?.fullBackup ?? DEFAULT_FULL_BACKUP;
+  const showFullBackup = !hiddenSettings.has("instance.general.fullBackup");
   const showFeedbackDataSharing = !hiddenSettings.has("instance.general.feedbackDataSharingPreference");
   const showSignOut = !hiddenSettings.has("instance.general.signOut");
   const visibleTopics = [
     ...(showCensorUsernameInLogs ? ["log display"] : []),
     ...(showBackupRetention ? ["backup retention"] : []),
+    ...(showFullBackup ? ["daily full backup"] : []),
     ...(showFeedbackDataSharing ? ["data sharing"] : []),
   ];
   const topicSummary = visibleTopics.length > 2
@@ -281,6 +287,14 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
       </section>
       )}
 
+      {showFullBackup && (
+        <FullBackupSection
+          settings={fullBackup}
+          disabled={updateGeneralMutation.isPending || signOutMutation.isPending}
+          onChange={(next) => updateGeneralMutation.mutate({ fullBackup: next })}
+        />
+      )}
+
       {showFeedbackDataSharing && (
       <section>
         <div className="space-y-4">
@@ -394,5 +408,135 @@ function StatusBox({ label, value }: { label: string; value: string }) {
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="text-sm font-medium">{value}</div>
     </div>
+  );
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+}
+
+function FullBackupSection({
+  settings,
+  disabled,
+  onChange,
+}: {
+  settings: FullBackupSettings;
+  disabled: boolean;
+  onChange: (next: FullBackupSettings) => void;
+}) {
+  const [dirDraft, setDirDraft] = useState(settings.dir);
+  useEffect(() => setDirDraft(settings.dir), [settings.dir]);
+  const dirChanged = dirDraft.trim() !== settings.dir;
+
+  const runNow = useMutation({ mutationFn: instanceSettingsApi.runFullBackup });
+
+  return (
+    <section>
+      <div className="space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-semibold">Daily full backup</h2>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Once a day, copy everything needed to restore this instance into a dated folder: the latest
+              database backup, uploaded files, secret keys, and instance config. Use a folder on another drive
+              or a synced folder so a disk failure does not take the backups with it.
+            </p>
+          </div>
+          <ToggleSwitch
+            checked={settings.enabled}
+            onCheckedChange={() => onChange({ ...settings, enabled: !settings.enabled })}
+            disabled={disabled}
+            aria-label="Toggle daily full backup"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="full-backup-dir" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            Backup folder
+          </label>
+          <form
+            className="flex max-w-2xl gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (dirChanged) onChange({ ...settings, dir: dirDraft.trim() });
+            }}
+          >
+            <Input
+              id="full-backup-dir"
+              value={dirDraft}
+              onChange={(event) => setDirDraft(event.target.value)}
+              placeholder="Default: data\full-backups in the instance folder"
+              spellCheck={false}
+              autoComplete="off"
+              disabled={disabled}
+            />
+            <Button type="submit" variant="outline" disabled={disabled || !dirChanged}>
+              Save
+            </Button>
+          </form>
+          <p className="max-w-2xl text-xs text-muted-foreground">
+            A full path on the computer running the server, such as D:\Backups\Wispos. Backups include your
+            secret keys, so keep this folder private.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Keep full backups for</h3>
+          <div className="flex flex-wrap gap-2">
+            {FULL_BACKUP_RETENTION_PRESETS.map((days) => {
+              const active = settings.retentionDays === days;
+              return (
+                <button
+                  key={days}
+                  type="button"
+                  disabled={disabled}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                    active
+                      ? "border-foreground bg-accent text-foreground"
+                      : "border-border bg-background hover:bg-accent/50",
+                  )}
+                  onClick={() => onChange({ ...settings, retentionDays: days })}
+                >
+                  <div className="text-sm font-medium">{days} days</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || runNow.isPending || dirChanged}
+            onClick={() => runNow.mutate()}
+          >
+            {runNow.isPending ? "Backing up..." : "Back up now"}
+          </Button>
+          {dirChanged ? (
+            <p className="text-xs text-muted-foreground">Save the backup folder first.</p>
+          ) : null}
+          {runNow.isSuccess ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Saved {formatBytes(runNow.data.sizeBytes)} to {runNow.data.backupPath}
+            </p>
+          ) : null}
+          {runNow.isError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {describeError(runNow.error).body}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </section>
   );
 }

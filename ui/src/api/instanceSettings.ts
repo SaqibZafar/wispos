@@ -8,6 +8,14 @@ import type {
 } from "@paperclipai/shared";
 import { api } from "./client";
 
+export type FullBackupRunResult = {
+  backupPath: string;
+  createdAt: string;
+  contents: string[];
+  sizeBytes: number;
+  prunedCount: number;
+};
+
 export const instanceSettingsApi = {
   get: () =>
     api.get<InstanceSettings>("/instance/settings"),
@@ -21,4 +29,6 @@ export const instanceSettingsApi = {
     api.get<InstanceExperimentalSettingsWithManaged>("/instance/settings/experimental"),
   updateExperimental: (patch: PatchInstanceExperimentalSettings) =>
     api.patch<InstanceExperimentalSettingsWithManaged>("/instance/settings/experimental", patch),
+  runFullBackup: () =>
+    api.post<FullBackupRunResult>("/instance/full-backups", {}),
 };

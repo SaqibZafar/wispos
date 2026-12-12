@@ -79,6 +79,9 @@ import { isIdleTaskDrainActive, readTaskDrain, beginIdleTrackedWork, trackIdleWo
 import { markIdleStartupComplete, registerIdleLocalWorkProbe } from "./services/idle-local-work.js";
 import { idleBackupWakeMarker } from "./services/idle-database-backup.js";
 import { createDatabaseBackupOwner } from "./services/database-backup-owner.js";
+import { createFullBackupOwner } from "./services/full-backup.js";
+import { resolvePaperclipConfigPath, resolvePaperclipEnvPath } from "./paths.js";
+import { resolvePaperclipInstanceRoot } from "./home-paths.js";
 import { cloudWarmStandbyServerOptions } from "./middleware/cloud-warm-standby.js";
 import { createCloudWarmStandby } from "./services/cloud-warm-standby.js";
 import { initializeCloudBootstrapDiagnostics } from "./services/cloud-bootstrap-diagnostics.js";
@@ -113,7 +116,7 @@ import { connectionIntentDeliveryService } from "./services/connection-intent-de
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import type { Server, RequestListener } from "node:http";
 import { createPaperclipHttpServer } from "./http/server.js";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { pathToFileURL } from "node:url";
@@ -981,6 +984,17 @@ async function startServerWithDatabaseTeardown(
     getRetention: async () => (await backupSettingsSvc.getGeneral()).backupRetention,
     logger,
   });
+  const runFullBackup = createFullBackupOwner({
+    getSettings: async () => (await backupSettingsSvc.getGeneral()).fullBackup,
+    sources: {
+      instanceRoot: resolvePaperclipInstanceRoot(),
+      storageDir: config.storageProvider === "local_disk" ? config.storageLocalDiskBaseDir : null,
+      secretsDir: dirname(config.secretsMasterKeyFilePath),
+      configPath: resolvePaperclipConfigPath(),
+      envPath: resolvePaperclipEnvPath(),
+    },
+    logger,
+  });
   const pluginWorkerManager = createPluginWorkerManager();
   const heartbeat = config.heartbeatSchedulerEnabled
     ? heartbeatService(db as any, { pluginWorkerManager })
@@ -1022,6 +1036,17 @@ async function startServerWithDatabaseTeardown(
           throw conflict("Database backup already in progress");
         }
         return result;
+      },
+      runManualFullBackup: async () => {
+        const database = await runServerDatabaseBackup("manual");
+        if (!database) {
+          throw conflict("Database backup already in progress");
+        }
+        const full = await runFullBackup(database.backupFile, true);
+        if (!full) {
+          throw conflict("Full backup already in progress");
+        }
+        return full;
       },
     },
     databaseBackupHealth: config.databaseBackupEnabled
@@ -2158,7 +2183,11 @@ async function startServerWithDatabaseTeardown(
     }
     trackHeartbeatSchedulerWork(startupTimeline.background("database_backups", () => registerDatabaseBackupWork(deliveryWork, {
       intervalMs: backupIntervalMs,
-      run: () => runServerDatabaseBackup("scheduled"),
+      run: async () => {
+        const result = await runServerDatabaseBackup("scheduled");
+        // A failed full backup is logged; it must not fail the database backup.
+        if (result) await runFullBackup(result.backupFile).catch(() => {});
+      },
     }).ready));
   }
   
