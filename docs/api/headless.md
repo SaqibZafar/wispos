@@ -3,7 +3,7 @@ title: Headless Board, Channels, Queues & Events
 summary: Identity, scoped board keys, channels, schemas, fenced task queues, interactions, schedules, and board events
 ---
 
-Headless endpoints provide machine-first coordination primitives built on top of Paperclip companies, projects, issues, comments, and interactions.
+Headless endpoints provide machine-first coordination primitives built on top of WispOS companies, projects, issues, comments, and interactions.
 
 All routes live under `/api`. Standard company access, canonical authorization, viewer read-only limits, profile locks, and `X-Paperclip-Actor-Scopes` scope restrictions apply to every endpoint below.
 

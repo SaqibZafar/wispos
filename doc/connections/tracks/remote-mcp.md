@@ -1,13 +1,13 @@
 # Track A: Curated Remote MCP Connector
 
-Use this track when the provider publishes an **official, Cloud-reachable remote HTTP MCP server** whose tool surface and read/write capabilities match what Paperclip users expect — and whose auth/fields can be represented by the common `AppDefinition` contract with zero or minimal runtime code.
+Use this track when the provider publishes an **official, Cloud-reachable remote HTTP MCP server** whose tool surface and read/write capabilities match what WispOS users expect — and whose auth/fields can be represented by the common `AppDefinition` contract with zero or minimal runtime code.
 
 > **Baseline:** An operator can already connect any standards-compliant remote HTTP MCP server through **Connect your own MCP server** or **Paste a config** with no code change (see [GENERIC-REMOTE-MCP.md](../GENERIC-REMOTE-MCP.md)). A curated catalog entry adds branding, tailored fields, validation, reviewed scope defaults, and support copy — nothing else. It converges on the exact same connection, gateway, and review pipeline.
 
 ## When NOT to use Track A alone
 
 - The official MCP server is read-only or missing the core actions users expect → evaluate [Track B: Reviewed Native REST Adapter](./rest-adapter.md).
-- The provider requires a Paperclip-owned OAuth app or spans a multi-service suite (e.g., Google Workspace, Microsoft 365) → also follow [Track C: Managed OAuth & Multi-Service Suites](./managed-oauth-suite.md).
+- The provider requires a WispOS-owned OAuth app or spans a multi-service suite (e.g., Google Workspace, Microsoft 365) → also follow [Track C: Managed OAuth & Multi-Service Suites](./managed-oauth-suite.md).
 - Agents need standing guidance on *when* to call the connector (e.g., memory or meeting notes) or bundled workflow skills → also follow [Track D: Connector-Provided Skills & Agent Instructions](./connector-skills.md).
 - The MCP server is desktop/local-only (`localhost` / stdio) → see [Track F: Local-Only & Aggregators](./local-and-aggregators.md).
 
@@ -17,7 +17,7 @@ Never describe a connection as merely "an OAuth connection" or "an MCP connectio
 
 | Axis | Values | Question |
 | --- | --- | --- |
-| Transport | `mcp_remote` (default), `local_stdio` (approved templates only), `rest_api` (reviewed adapters only) | How does Paperclip reach actions? |
+| Transport | `mcp_remote` (default), `local_stdio` (approved templates only), `rest_api` (reviewed adapters only) | How does WispOS reach actions? |
 | Authentication | `oauth`, `api_key`, `none` | How does the provider authorize requests? |
 | OAuth client ownership | `dcr`, `customer`, `platform_shared`, `platform_provisioned` | Who supplies and controls the OAuth client registration? |
 | Credential source | `paperclip_vault`, reviewed `vercel_connect` | Where does durable provider credential material live? |
@@ -25,12 +25,12 @@ Never describe a connection as merely "an OAuth connection" or "an MCP connectio
 
 ## Authentication Support Matrix
 
-| Pattern | Definition shape | What the user sees | What Paperclip stores |
+| Pattern | Definition shape | What the user sees | What WispOS stores |
 | --- | --- | --- | --- |
 | Automatic OAuth | `auth: "oauth"`, `ownershipModes: ["dcr"]` | Browser sign-in | DCR/CIMD client binding + token secret refs |
 | Automatic OAuth + own-app escape hatch | `ownershipModes: ["customer", "dcr"]` | Recommended browser sign-in; own client under **Advanced** | Same as automatic, or supplied client ID + encrypted client secret |
 | Customer OAuth only | `ownershipModes: ["customer"]` | Required client ID (+ secret), then browser sign-in | Client ID in redacted config; client secret & tokens as secret refs |
-| Paperclip-managed OAuth | `oauthStrategy: "paperclip_cloud_connector"`, `connectorProfile`, `platform_shared` | Browser sign-in through Paperclip Cloud | Tokens land in instance vault on a user grant; Cloud never persists plaintext tokens |
+| WispOS-managed OAuth | `oauthStrategy: "paperclip_cloud_connector"`, `connectorProfile`, `platform_shared` | Browser sign-in through Paperclip Cloud | Tokens land in instance vault on a user grant; Cloud never persists plaintext tokens |
 | API key / PAT | `auth: "api_key"`, `credentialFields`, `keyPlacement` | Write-only credential field | Encrypted secret version + placement-only refs |
 | Generated URL | `auth: "none"`, no fixed URL/default template | Paste provider-generated MCP URL | Public URL shape in config; full secret-bearing URL in vault |
 | No auth | `auth: "none"`, fixed `serverUrl` or validated `serverUrlTemplate` | Zero fields or only required tenant/resource fields | No provider credential |
@@ -39,7 +39,7 @@ For `mcp_remote`, header credentials and secret-bearing generated URLs have the 
 
 ## OAuth Discovery & Client Resolution
 
-For standard OAuth methods, Paperclip resolves endpoints in `oauthEndpointsForConnection` (`server/src/services/tool-access.ts`):
+For standard OAuth methods, WispOS resolves endpoints in `oauthEndpointsForConnection` (`server/src/services/tool-access.ts`):
 
 1. `defaults.discoveryUrl` is authoritative when set (must describe the MCP resource or its authorization server, not a separate web/API OAuth service).
 2. A complete manifest pair (`authorizationEndpoint` + `tokenEndpoint`) replaces discovery when DCR is not supported or when using an operator-entered client.
@@ -53,7 +53,7 @@ Client resolution order:
 
 - Set `oauthClientRegistration: "dcr"` when live evidence proves CIMD fails while DCR works (requires `dcr` in `ownershipModes`).
 - Record probed redirect-URI rules in `redirectConstraints` (e.g., `https-or-loopback-http`).
-- **DCR needs neither Paperclip ID nor Paperclip Connect.** Each instance registers its own public client (`token_endpoint_auth_method: "none"` + PKCE S256) and uses its own `/api/tools/oauth/callback`. Cloud and self-hosted use the exact same path.
+- **DCR needs neither WispOS ID nor WispOS Connect.** Each instance registers its own public client (`token_endpoint_auth_method: "none"` + PKCE S256) and uses its own `/api/tools/oauth/callback`. Cloud and self-hosted use the exact same path.
 
 ## Files You Normally Touch
 
@@ -75,7 +75,7 @@ packages/shared/src/app-definitions.test.ts       # manifest/provider assertions
 - Prefer a write/draft-capable method as default; put read-only switches under **Advanced**.
 - Use `grantKinds: ["user"]` for providers that only support personal delegated identity or private personal data (e.g., personal meeting notes, email).
 - Use `setupPrerequisite` for steps required before consent (preview enrollment, public storefront); put plan/admin caveats in `warnings` and `guidanceMd`.
-- Use `defaults.toolArgumentDefaults` only for required, provider-documented protocol metadata that Paperclip owns (hidden from agent/Test schemas and authoritative on collision).
+- Use `defaults.toolArgumentDefaults` only for required, provider-documented protocol metadata that WispOS owns (hidden from agent/Test schemas and authoritative on collision).
 
 ## Minimal Method Recipes
 

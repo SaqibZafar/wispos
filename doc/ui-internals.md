@@ -8,7 +8,7 @@ The board UI ships its own sans-serif webfont assets in `ui/public/fonts/`.
 `ui/src/index.css` declares Inter v4.1 variable regular and italic faces and wires
 the Tailwind `font-sans` token to those bundled files before system fallbacks.
 Linux screenshot or Storybook capture jobs should not install host Inter packages
-or inject external font CSS to make Paperclip text render correctly.
+or inject external font CSS to make WispOS text render correctly.
 
 Font assets live in Vite's public directory so `pnpm --filter @paperclipai/ui build`
 emits them under `ui/dist/fonts/`. The server package copies the same output into
@@ -153,7 +153,7 @@ module version. Production builds do not use the development cache.
 
 Run `pnpm test:e2e:browser-context` to test this with real Vite modules and
 Chromium. The test starts its own loopback Vite server and mocks API responses;
-it needs no running Paperclip instance or provider credentials. The same spec lives
+it needs no running WispOS instance or provider credentials. The same spec lives
 in the default `test:e2e` discovery tree, so the existing Chrome CI shards run it
 on pull requests.
 

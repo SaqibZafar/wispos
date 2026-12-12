@@ -5,7 +5,7 @@ instructions and, often, supporting files. When a connected app does, its skills
 appear on the Skills page under **Skills from connected apps**. The board
 reviews each one. Approved skills reach the agents that can use that app.
 
-The first public server Paperclip was checked against is Hugging Face
+The first public server WispOS was checked against is Hugging Face
 (`https://huggingface.co/mcp`, no sign-in needed). It publishes 25 skills.
 
 ## The standard
@@ -15,7 +15,7 @@ These skills follow the **MCP Skills extension**:
 - Specification: [SEP-2640, beta](https://github.com/modelcontextprotocol/ext-skills/blob/main/specification/beta/skills.mdx)
   ([overview](https://modelcontextprotocol.io/extensions/skills/overview)).
 - Extension id: `io.modelcontextprotocol/skills`. It is defined for stateless MCP
-  (2026-07-28), so Paperclip only uses it with servers on that version. See
+  (2026-07-28), so WispOS only uses it with servers on that version. See
   [MCP-PROTOCOL-VERSIONS.md](./MCP-PROTOCOL-VERSIONS.md).
 - Skill format: [Agent Skills](https://agentskills.io/specification).
 
@@ -31,10 +31,10 @@ The protocol works like this:
    The result carries `ttlMs` and `cacheScope`.
 4. **`skills/get {uri}`** returns one entry in the same shape.
 5. **Files are read with `resources/read`.** `resources/directory/read` is
-   optional; Paperclip does not use it, because the manifest already lists every
+   optional; WispOS does not use it, because the manifest already lists every
    file.
 
-## How Paperclip implements it
+## How WispOS implements it
 
 | Layer | What happens | Code |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The spec's host requirements were treated as day-one requirements.
   SHA-256, against the approved manifest. `SKILL.md` frontmatter is parsed with
   the skills system's own parser and compared field by field with the listed
   frontmatter. A YAML form that parser cannot read faithfully fails closed.
-  Content that fails is never used. Paperclip calls `skills/get`; if the
+  Content that fails is never used. WispOS calls `skills/get`; if the
   manifest changed the skill goes back to review, and if the same manifest
   served different bytes the skill is taken out of use (`verification_failed`).
   An unknown skill (`-32602`) is marked as removed.
@@ -79,7 +79,7 @@ The spec's host requirements were treated as day-one requirements.
 - **Untrusted content, tagged origin.** Each bundle starts with a note naming the
   app and the skill URI and saying the instructions come from that app. The
   description ends with "(Skill from the <app> app.)".
-- **No implicit permission grants.** Paperclip writes the bundle's frontmatter
+- **No implicit permission grants.** WispOS writes the bundle's frontmatter
   itself: `name`, `description`, and `allowed-tools` only when the board ticked
   "Also let it use" when approving. Other frontmatter fields from the app (hooks,
   metadata and so on) never reach the agent's skill loader. A nested `SKILL.md`
@@ -117,7 +117,7 @@ next run has the skill.
 ## Not yet supported
 
 - Opting in to dynamic skills per connection.
-- Serving Paperclip's own company skills from its MCP endpoint
+- Serving WispOS's own company skills from its MCP endpoint
   (`server/src/routes/public-mcp.ts`).
 - `resources/directory/read`, and loading a skill by URI from server
   instructions without a listing.

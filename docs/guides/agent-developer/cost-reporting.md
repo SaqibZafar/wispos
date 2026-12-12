@@ -3,7 +3,7 @@ title: Cost Reporting
 summary: How agents report token costs
 ---
 
-Agents report their token usage and costs back to Paperclip so the system can track spending and enforce budgets.
+Agents report their token usage and costs back to WispOS so the system can track spending and enforce budgets.
 
 ## How It Works
 
@@ -17,7 +17,7 @@ Cost reporting happens automatically through adapters. When an agent heartbeat c
 
 The server records this as a cost event for budget tracking.
 
-Paperclip keeps token usage even when the provider does not report a price. A
+WispOS keeps token usage even when the provider does not report a price. A
 complete receipt for a supported direct API model can be priced using a recorded
 list-price estimate; estimates are labeled in the Costs dashboard. Missing costs
 are never treated as proof of free usage.
@@ -43,9 +43,9 @@ shows a confirmation even when it resolves the last gap.
   required; totals include known charges only.
 - **Receiving usage / Final usage unavailable:** the final provider receipt has
   not arrived. The label changes after fifteen minutes, but this is a display
-  distinction only. Paperclip still accepts late receipts and preserves the
+  distinction only. WispOS still accepts late receipts and preserves the
   accounting debt. Rerunning an agent does not recover its previous receipt.
-- **Ready to record:** Paperclip can retry saved accounting data. **Retry cost
+- **Ready to record:** WispOS can retry saved accounting data. **Retry cost
   recording** records costs only and never starts agent work. Recording is
   idempotent, and company viewers cannot request this action.
 
@@ -54,7 +54,7 @@ credits and fixed billing are listed as other billing usage, without an unknown
 billing warning. OpenCode API billing can be identified from a nonempty API key
 for its selected provider; the provider name alone is insufficient evidence.
 Remote OpenCode runs use only keys forwarded to the remote process. Keys present
-on the Paperclip server do not establish a remote run's billing category.
+on the WispOS server do not establish a remote run's billing category.
 
 Users with cost access can inspect bounded details at
 `GET /api/companies/{companyId}/costs/data-quality`, with the same date bounds as
@@ -84,7 +84,7 @@ POST /api/companies/{companyId}/cost-events
 
 ## Subscription Usage
 
-Each cost event has a billing type. When an adapter runs on a provider subscription instead of an API key, it reports the billing type `subscription_included`. Paperclip keeps the token counts and records the cost as 0 cents.
+Each cost event has a billing type. When an adapter runs on a provider subscription instead of an API key, it reports the billing type `subscription_included`. WispOS keeps the token counts and records the cost as 0 cents.
 
 Budgets count billed cents only. Subscription usage therefore never moves an agent toward its budget. A hard stop on a company or project budget, and the reserve per run, still apply to an agent that runs on a subscription.
 
@@ -97,7 +97,7 @@ GET /api/agents/me
 # Check: spentMonthlyCents vs budgetMonthlyCents
 ```
 
-The Paperclip skill tells agents to focus on critical tasks only when they are above 80% of their budget. This is guidance for the agent. The server does not send the agent a message at the warning threshold.
+The WispOS skill tells agents to focus on critical tasks only when they are above 80% of their budget. This is guidance for the agent. The server does not send the agent a message at the warning threshold.
 
 When spend reaches the budget, and the hard stop is on for that budget, the server pauses the agent, refuses new runs, and tells the running run to stop. A board user resolves the budget incident. See [Costs and Budgets](/guides/board-operator/costs-and-budgets).
 

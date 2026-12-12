@@ -26,7 +26,7 @@ export function ProjectGitAuthorizationRequestCard({ interaction, onAccept, onRe
     finally { setPending(false); }
   };
   if (interaction.status !== "pending") return <p className="text-sm text-muted-foreground">
-    {interaction.status === "accepted" ? "GitHub access authorized. Paperclip will prepare the repositories and resume this task."
+    {interaction.status === "accepted" ? "GitHub access authorized. WispOS will prepare the repositories and resume this task."
       : "GitHub access was not authorized."}
   </p>;
   return <div className="space-y-4">

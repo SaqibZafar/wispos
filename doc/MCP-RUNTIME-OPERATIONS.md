@@ -1,6 +1,6 @@
 # MCP Runtime Operations
 
-This runbook covers Paperclip Tools & Access runtime slots for MCP connections. It is written for board and CloudOps operators responding to stuck local stdio slots, degraded remote HTTP connections, capacity deferrals, restart storms, and secret-resolution failures.
+This runbook covers WispOS Tools & Access runtime slots for MCP connections. It is written for board and CloudOps operators responding to stuck local stdio slots, degraded remote HTTP connections, capacity deferrals, restart storms, and secret-resolution failures.
 
 Do not print raw bearer tokens, gateway session tokens, credential headers, environment variables, or secret values while following this runbook. The APIs below return redacted state and audit metadata; keep shell tracing disabled when exporting credentials.
 
@@ -10,12 +10,12 @@ Tool action approvals and sensitive request identities use a durable key indepen
 
 | Transport | Local trusted | Hosted cloud / public authenticated | Notes |
 | --- | --- | --- | --- |
-| `remote_http` | Supported | Supported | Preferred production path. Paperclip proxies calls through the gateway with policy, audit, timeout, and redaction controls. |
+| `remote_http` | Supported | Supported | Preferred production path. WispOS proxies calls through the gateway with policy, audit, timeout, and redaction controls. |
 | `local_stdio` | Supported through approved templates and supervised runtime slots | Supported only when an explicitly trusted MCP runtime worker/host is configured | Set `PAPERCLIP_TRUSTED_MCP_RUNTIME_HOST` or `PAPERCLIP_TOOL_RUNTIME_TRUSTED_HOST` only for a worker that is allowed to supervise local processes. Do not enable arbitrary agent-supplied commands. |
 
 ## Native runtime gateway ownership
 
-Paperclip Runner creates an immutable MCP assignment for one agent. Its gateway
+WispOS Runner creates an immutable MCP assignment for one agent. Its gateway
 stores the owner in `agentId` and the agent context scope. Authentication checks
 that the run belongs to that owner and that the gateway and profile metadata
 refer to the same assignment. Invalid ownership or assignment metadata rejects
@@ -27,7 +27,7 @@ a shared gateway. Invalid JSON metadata, including JSON `null`, returns the same
 authentication rejection. Use an ordinary profile for an explicit shared gateway.
 
 Older native gateways can have a null `agentId`. Authentication still checks
-their metadata owner. When the owner reuses the assignment, Paperclip validates
+their metadata owner. When the owner reuses the assignment, WispOS validates
 the gateway and profile before it binds the gateway to that agent. A conflicting
 owner is never overwritten.
 

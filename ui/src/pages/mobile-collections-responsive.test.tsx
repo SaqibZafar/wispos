@@ -38,8 +38,8 @@ vi.mock("@/context/SidebarContext", () => ({
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({
     selectedCompanyId: "company-1",
-    selectedCompany: { id: "company-1", name: "Paperclip", issuePrefix: "PAP" },
-    companies: [{ id: "company-1", name: "Paperclip", issuePrefix: "PAP" }],
+    selectedCompany: { id: "company-1", name: "WispOS", issuePrefix: "PAP" },
+    companies: [{ id: "company-1", name: "WispOS", issuePrefix: "PAP" }],
   }),
 }));
 
@@ -448,7 +448,7 @@ describe("mobile collections, tables, popovers, and settings polish", () => {
           <DialogContent>
             <GrokBotSetupContent
               step={0}
-              companyName="Paperclip"
+              companyName="WispOS"
               details={{ name: "Grok", botName: "Grok", role: "general" }}
               created={false}
               managers={[]}

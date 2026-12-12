@@ -24,9 +24,9 @@ vi.mock("../context/SidebarContext", () => ({
 
 vi.mock("../context/CompanyContext", () => ({
   useCompany: () => ({
-    companies: [{ id: "company-1", name: "Paperclip", issuePrefix: "PAP", status: "active" }],
+    companies: [{ id: "company-1", name: "WispOS", issuePrefix: "PAP", status: "active" }],
     loading: false,
-    selectedCompany: { id: "company-1", name: "Paperclip", issuePrefix: "PAP", status: "active" },
+    selectedCompany: { id: "company-1", name: "WispOS", issuePrefix: "PAP", status: "active" },
     selectedCompanyId: "company-1",
     selectionSource: "manual",
     setSelectedCompanyId: vi.fn(),

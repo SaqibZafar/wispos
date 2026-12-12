@@ -1,14 +1,14 @@
-# Paperclip Runner internals
+# WispOS Runner internals
 
 Developer notes for native Runner harnesses, adapter conversion, remote runtimes, and restart recovery. To add a harness, start with [RUNNER-INTEGRATION-PLAYBOOK.md](RUNNER-INTEGRATION-PLAYBOOK.md).
 
 ## Managed Cloud runner images
 
-Paperclip-managed Cloud sandbox images do not require a saved platform or
-snapshot qualification. Discovery offers Paperclip Runner, and execution uses
+WispOS-managed Cloud sandbox images do not require a saved platform or
+snapshot qualification. Discovery offers WispOS Runner, and execution uses
 the current platform-selected image even when an older qualification exists.
 The real runtime startup and handshake report compatibility failures. Test goes
-directly to that runtime check when discovery already offers Paperclip Runner.
+directly to that runtime check when discovery already offers WispOS Runner.
 Company access, adapter availability, credentials and runtime integrity checks
 still apply. Self-hosted sandboxes, custom environments and active captured
 custom images keep their existing qualification and snapshot binding.
@@ -32,16 +32,16 @@ saved execution choices remain unchanged.
 
 ## OpenCode native runtime
 
-Paperclip Runner resolves the pinned OpenCode platform package installed with
-Paperclip. On Apple Silicon and Intel Macs it runs the matching macOS binary;
+WispOS Runner resolves the pinned OpenCode platform package installed with
+WispOS. On Apple Silicon and Intel Macs it runs the matching macOS binary;
 on Linux x64 it runs the qualified baseline binary. No global OpenCode command
 or dependency postinstall script is required. This also works when installation
 scripts are disabled. The published server declares the same pinned dependency
 as the source Runner package.
 
-For native OpenCode and Cursor on Daytona, a complete installed Paperclip release
+For native OpenCode and Cursor on Daytona, a complete installed WispOS release
 also selects its packaged Linux daemon and provider-pack identity automatically.
-Use a qualified Paperclip Daytona image. For an OS-protected pack, startup
+Use a qualified WispOS Daytona image. For an OS-protected pack, startup
 checks the selected provider interface and platform from its small manifest in
 the existing runner metadata query. It does not rescan the pack or require the
 same app source revision. Writable or legacy installations retain full content
@@ -91,20 +91,20 @@ servers, and writes the helper digest from the verified closure declaration into
 a generated module, so one admission source serves every platform.
 `paperclipai runtime setup antigravity` installs its verified assets
 (`1.5.2-paperclip.2`) on macOS ARM64, Linux x64 and Linux ARM64 as the OS user
-running Paperclip; macOS Intel is inventory-only. Launches execute a sealed,
+running WispOS; macOS Intel is inventory-only. Launches execute a sealed,
 runner-owned copy of the closure verified once per closure; a provider's
 superseded closure stores are retired once no live runner holds them. The
 patch also types a failed managed turn (overload, rate limit with retry time,
 quota, rejected key, refused model) so the server can retry or explain it.
 Authentication is a Gemini API key (`gemini-api-key`) or personal Google
-sign-in (Paperclip host only). Setup does not enable global execution:
+sign-in (WispOS host only). Setup does not enable global execution:
 qualification remains pending and admission is closed by default. An isolated
 company can use a finite trusted server-startup candidate authorization bound
 to the exact model, local platform, profile and native closure. Live acceptance
 on 1.5.2 remains open. Workspace OAuth is not runtime authentication. See the
 [current plan and ledger](plans/2026-11-22-antigravity-qualification.md).
 
-To add a harness/provider to the new native Paperclip Runner, use
+To add a harness/provider to the new native WispOS Runner, use
 [create-runner-adapter](../.agents/skills/create-runner-adapter/SKILL.md), the
 [Runner integration playbook](RUNNER-INTEGRATION-PLAYBOOK.md) and its
 [working templates](runner-integration-templates.md). They cover requirements,
@@ -112,9 +112,9 @@ protocol research, implementation, packaging, and real end-to-end acceptance.
 Existing direct adapters remain a compatibility boundary; their authoring and
 agent conversion are outside this playbook.
 
-## Paperclip Runner Adapter Conversion
+## WispOS Runner Adapter Conversion
 
-Paperclip Runner offers native Codex, OpenCode, **ACPX Claude**, **ACPX Grok Build**, and **ACPX Pi**. New
+WispOS Runner offers native Codex, OpenCode, **ACPX Claude**, **ACPX Grok Build**, and **ACPX Pi**. New
 Claude Code agents default to ACPX Claude on Apple Silicon, Intel Mac, Linux x64
 and Linux ARM64 with supported glibc. New OpenCode and Pi agents default to their native
 runtimes on Apple Silicon, Intel Mac, and Linux x64 with supported glibc;
@@ -131,7 +131,7 @@ Custom commands, extra arguments, legacy permission modes, search flags, and
 nonzero turn limits require Legacy; conversion rejects them before saving.
 Other adapters require an explicit provider choice. Legacy ACPX Codex agent
 settings normalize to native Codex on configuration updates and before fresh
-runs; immutable run descriptors remain readable. The **Paperclip Runner**
+runs; immutable run descriptors remain readable. The **WispOS Runner**
 experimental setting applies to other native providers. Native Codex, OpenCode,
 ACPX Claude, ACPX Grok Build, and ACPX Pi do not require it. Company access checks still apply.
 
@@ -210,7 +210,7 @@ retain the pinned SDK JavaScript and declare its native packages as server
 optional dependencies, so npm installs the executable for the consumer's
 platform. Runtime admission still checks the exact version and executable digest.
 A missing provider package is reported as **Runtime missing**, with automatic
-retries stopped. Reinstall or rebuild Paperclip with its provider dependencies,
+retries stopped. Reinstall or rebuild WispOS with its provider dependencies,
 restart the server, and run the agent's runtime test before retrying the task.
 Changing the model or signing in again cannot repair a missing runtime package.
 
@@ -250,7 +250,7 @@ model is missing or blank; a stored model, including `gpt-5.6-sol`, is never
 rewritten. A remote Codex CLI older than 0.159.0 falls back to an older compatible
 Sol model (`gpt-6-sol`, then `gpt-5.6-sol`).
 
-For an Agent Chat test drive, configure two agents with Paperclip Runner: native Codex and ACPX Claude. Connect
+For an Agent Chat test drive, configure two agents with WispOS Runner: native Codex and ACPX Claude. Connect
 the Claude account through the agent's **AI connection** section (or supply an
 explicit supported provider credential); an ambient Claude CLI login alone is
 not a credential source for its isolated runner home. The default
@@ -286,7 +286,7 @@ hold. A generic retry cannot resolve this incident. The runner's
 `get_task_context` includes up to 100 existing direct child tasks and a truncation
 flag so resumed agents can reuse delegated work and inspect completed results.
 
-For native Codex runs, Paperclip passes the resolved execution workspace as
+For native Codex runs, WispOS passes the resolved execution workspace as
 `PAPERCLIP_WORKSPACE_CWD` and uses it as the provider containment boundary. A
 workspace below the host `HOME` is valid, including the default projectless
 agent workspace. The host `HOME` itself, a directory that contains it, a
@@ -505,7 +505,7 @@ recognizes both the legacy `adapter_failed` and current `provider_transport_fail
 close-failure labels. Process ownership, pending tool outcomes, and checkpoint
 verification still control whether that session can be reused.
 
-Paperclip Runner keeps its heartbeat run, native session, logical runner, and
+WispOS Runner keeps its heartbeat run, native session, logical runner, and
 provider session identities across server restarts. A coordinated hot restart
 registers a correlated recovery request before it signals the dev supervisor.
 An uncoordinated server restart uses the same durable recovery classifier
@@ -526,7 +526,7 @@ ownership evidence. Scheduling and generic orphan recovery start only after
 that classification finishes.
 
 - A verified live runner re-registers its existing PRP authority and reconnects
-  with the same operating-system PID. Paperclip does not spawn a competing
+  with the same operating-system PID. WispOS does not spawn a competing
   runner.
 - For a running sandbox session, recovery checks the original provider lease,
   remote workspace, durable runner identity, and process marker inside that
@@ -546,7 +546,7 @@ that classification finishes.
   resumes the same provider checkpoint. Only the operating-system PID changes.
 - A prepared remote workspace interrupted before the executor's first claim
   can continue on the same run without a provider checkpoint. Under the recovery
-  locks, Paperclip requires attempt and controller generation zero, no prior
+  locks, WispOS requires attempt and controller generation zero, no prior
   controller or lease owner, and no session, process, launch, or provider evidence.
   Any existing durable runner root must still prove an untouched bootstrap before
   execution starts. A prior claim or contradictory evidence retains the hold.
@@ -561,22 +561,22 @@ that classification finishes.
   A detached execution also preserves the current owner's run-scoped gateway tokens.
 - A runner that died before its first authenticated connection can restart on
   the same run only when its durable root proves that no provider authority or
-  checkpoint exists. Paperclip quarantines the incomplete root first.
+  checkpoint exists. WispOS quarantines the incomplete root first.
 - A sandbox startup that passes its deadline is cancelled, and its task is stopped.
-  Paperclip queues the same wake again when the provider confirms the stop and the
+  WispOS queues the same wake again when the provider confirms the stop and the
   saved evidence shows no process request, session, turn, Runner checkpoint, or
   result. The new run uses the interrupted preparation retry limits. It resumes
   the saved session when the stopped task still holds the session state of the
   earlier run. Otherwise, it starts a new session. Messages that wait behind the
   cancelled run stay in order behind the new run. A startup that a person, a pause,
   a budget, or a reassignment stopped is not queued again.
-- A live but mismatched or unverifiable process fails closed. Paperclip does not
+- A live but mismatched or unverifiable process fails closed. WispOS does not
   signal it or spawn a replacement.
 - A persisted proposed or terminal result is reconciled before any runner or
   provider work starts, so restart recovery cannot submit a duplicate turn.
 - On the next run, a completed local Codex session whose warm controller died
   before suspension is recovered automatically, including a uniquely verified
-  checkpoint quarantined by older controllers. Paperclip requires matching
+  checkpoint quarantined by older controllers. WispOS requires matching
   database/session/provider identities, a settled terminal journal, no pending
   commands or active provider turn, and a confirmed-dead process and process
   group. It seals the old authority for normal epoch rotation and preserves the

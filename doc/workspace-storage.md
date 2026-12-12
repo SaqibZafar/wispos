@@ -100,7 +100,7 @@ environment, include `runnerLifecycleMode` only if the target release also lists
 ## Experimental native remote workspace storage
 
 `experimental.remoteWorkspaceStorageEnabled` is a managed feature, on by default
-for Cloud and self-hosted instances. New Paperclip Runner sandbox workspaces
+for Cloud and self-hosted instances. New WispOS Runner sandbox workspaces
 enroll automatically when durable storage is configured and the fresh source is
 supported. Existing host workspaces and configured local folders retain their
 legacy behavior until explicitly imported; the default does not convert them.
@@ -365,7 +365,7 @@ the independent disposable-server requirements are satisfied.
 
 ## Volume-free execution admission
 
-With `PAPERCLIP_EPHEMERAL_SERVER=true`, workspace preparation requires Paperclip
+With `PAPERCLIP_EPHEMERAL_SERVER=true`, workspace preparation requires WispOS
 Runner and remote workspace storage. A fresh run still has its initial `legacy`
 label at this phase; that label is not the selected execution mode. The runtime
 selector checks the resolved native warm lifecycle before admission and rejects
@@ -378,7 +378,7 @@ ends the run `configuration_incomplete` (reason
 `project_storage_environment_incompatible`). See
 [project-environment-compatibility.md](project-environment-compatibility.md).
 
-A workspace already saved in remote storage stays there. Only a Paperclip
+A workspace already saved in remote storage stays there. Only a WispOS
 Runner agent in a sandbox environment, or a supported agent in an SSH
 environment, can restore and save it. When the task's agent now runs in another
 environment (for example, it moved to a plugin computer), preparation refuses

@@ -42,7 +42,7 @@ describe("readOAuthApiErrorDetails", () => {
   it("extracts code, allowlisted providerError, upstreamStatus, and connectionId from HttpError details", () => {
     expect(readOAuthApiErrorDetails({
       body: {
-        error: "The authorization server rejected Paperclip's callback URL.",
+        error: "The authorization server rejected WispOS's callback URL.",
         details: {
           code: "oauth_dynamic_client_registration_failed",
           providerError: "invalid_redirect_uri",
@@ -77,7 +77,7 @@ describe("oauthStartFailureMessage", () => {
   it("formats DCR start failures with actionable guidance and preserves invalid_grant and fallback", () => {
     const dcrError = {
       body: {
-        error: "The authorization server rejected Paperclip's callback URL.",
+        error: "The authorization server rejected WispOS's callback URL.",
         details: {
           code: "oauth_dynamic_client_registration_failed",
           providerError: "invalid_redirect_uri",

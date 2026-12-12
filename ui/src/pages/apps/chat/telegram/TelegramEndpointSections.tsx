@@ -114,7 +114,7 @@ export function TelegramInviteDialog({
 
   const cleanUsername = botUsername?.replace(/^@/, "") ?? "your_bot";
   const connectDeepLink = telegramBotLink(botUsername, "connect");
-  const inviteText = `Talk to ${assignedAgentName} in Telegram: ${connectDeepLink}\nTap Start (or send /connect in a direct message with @${cleanUsername}), then open the bot's private link and sign in to Paperclip to confirm your account. If you're new to the organization, request access for an admin to approve.`;
+  const inviteText = `Talk to ${assignedAgentName} in Telegram: ${connectDeepLink}\nTap Start (or send /connect in a direct message with @${cleanUsername}), then open the bot's private link and sign in to WispOS to confirm your account. If you're new to the organization, request access for an admin to approve.`;
 
   return (
     <Dialog>
@@ -145,7 +145,7 @@ export function TelegramInviteDialog({
               with <code className="font-mono">@{cleanUsername}</code>).
             </li>
             <li>
-              Open the bot&apos;s private link and sign in to Paperclip to
+              Open the bot&apos;s private link and sign in to WispOS to
               confirm your Telegram account.
             </li>
             <li>

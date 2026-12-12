@@ -12,7 +12,7 @@ defaults or saved model selections are migrated.
 | Adapter | Change |
 | --- | --- |
 | OpenCode | Add `google/gemini-4-neon` to the static fallback, ahead of Carbon, Argon and Hydrogen. |
-| Google Antigravity (Paperclip Runner) | API-key connections now get a model list on every environment, generated from the pinned runtime: 14 Gemini 3 models, then the 14 Gemini 4 models marked as needing a paid Gemini API plan. Google sign-in still reads the account's own list on the Paperclip host. |
+| Google Antigravity (WispOS Runner) | API-key connections now get a model list on every environment, generated from the pinned runtime: 14 Gemini 3 models, then the 14 Gemini 4 models marked as needing a paid Gemini API plan. Google sign-in still reads the account's own list on the WispOS host. |
 | Gemini CLI, Cursor | No change. Neither list carries a Gemini 4 model, so Neon is not added on its own. Gemini CLI support for Gemini 4 stays deferred as in the November 18 audit. |
 | Claude Code, Codex, Grok Build, Kimi Code, Pi, Hermes | No change. |
 
@@ -56,13 +56,13 @@ declaration changes or the file was edited by hand.
 
 | Route | Gemini 3 (Flash, 3.1 Pro) | Gemini 4 (Carbon, Neon, Hydrogen, Argon) | State |
 | --- | --- | --- | --- |
-| Personal Google sign-in | Whatever the account's list offers | Whatever the account's list offers | Local Paperclip host only. Not exercised with a Gemini 4 account. |
-| Gemini API key | Listed by the server | Not listed; selected through Paperclip's exact-model admission | Local and cloud environments. Gemini 4 needs a key on a paid plan with Gemini 4 quota. |
-| Agent Platform (Vertex) | Listed | Listed | Advertised by the server; Paperclip has no Agent Platform connection. |
+| Personal Google sign-in | Whatever the account's list offers | Whatever the account's list offers | Local WispOS host only. Not exercised with a Gemini 4 account. |
+| Gemini API key | Listed by the server | Not listed; selected through WispOS's exact-model admission | Local and cloud environments. Gemini 4 needs a key on a paid plan with Gemini 4 quota. |
+| Agent Platform (Vertex) | Listed | Listed | Advertised by the server; WispOS has no Agent Platform connection. |
 
 How a Gemini 4 model runs with an API key: the server marks the Gemini 4
 families `agent_platform_only`, so a session started on its default model
-refuses a later `set_model` to Neon. Paperclip does not start that way.
+refuses a later `set_model` to Neon. WispOS does not start that way.
 Its exact-model admission asks for the requested model when the session is
 created. The server then keeps the model as a "custom model", sends the base
 model with the thinking level to the Gemini Developer API, and the owned
@@ -82,7 +82,7 @@ Research date: November 22, 2026.
   exactly the 14 IDs above, with `gemini-3.8-flash-high` current. The generated
   file is that list.
 - Live, prompt-free check of admission: for all 28 IDs (14 Gemini 3 and 14
-  Gemini 4) a session created with Paperclip's admission request returned an
+  Gemini 4) a session created with WispOS's admission request returned an
   admission receipt for the exact ID, and `session/set_model` to the same ID
   was accepted. As a control, `set_model` to `gemini-4-neon-high` on a default
   API-key session was refused with "not available for the current

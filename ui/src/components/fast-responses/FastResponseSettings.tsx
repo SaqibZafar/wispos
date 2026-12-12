@@ -160,7 +160,7 @@ export function FastResponseSettingsView({
       {settings.usingCloudTrialDefault && !draft.connectionId && (
         <fieldset disabled={saving || testing} className="space-y-4">
           <p role="status" className="text-sm text-muted-foreground">
-            Using Paperclip starter inference ({settings.model ?? FAST_RESPONSE_DEFAULT_MODEL}) by default. Disable fast responses below or select your own shared API connection.
+            Using WispOS starter inference ({settings.model ?? FAST_RESPONSE_DEFAULT_MODEL}) by default. Disable fast responses below or select your own shared API connection.
           </p>
           <ToggleField
             label="Enable fast responses"
@@ -222,7 +222,7 @@ export function FastResponseSettingsView({
             />
             <p className="text-xs text-muted-foreground">
               Covers accepted external messages from people without a linked
-              Paperclip account.
+              WispOS account.
             </p>
           </div>
         </fieldset>

@@ -24,16 +24,16 @@ Official documentation and public endpoint discovery checked September 24, 2026.
 | [Zep](https://help.getzep.com/memory-mcp-server) | Remote MCP, `https://api.getzep.com/mcp`, OAuth | Configure Memory MCP and the identity provider in Zep first. A project administrator assigns MCP seats and shared graphs. Sign in with the assigned work identity. An ordinary Zep API key is not the credential for this endpoint. |
 | [Supermemory](https://supermemory.ai/docs/supermemory-mcp/mcp) | Remote MCP, `https://mcp.supermemory.ai/mcp`, OAuth | Sign in and select the workspace, read/write access, and optional container tags offered by Supermemory. Developer API keys are separate from hosted MCP sign-in. |
 | [Cognee](https://docs.cognee.ai/cognee-cloud/connections/cloud-mcp) | Bundled Cloud API bridge, Cloud API key | Copy the tenant API Base URL and key from Cognee Cloud → API Keys. Requires an active Cloud workspace. The bundled bridge works in public deployments without a local MCP runtime host. |
-| [Honcho](https://honcho.dev/docs/v3/guides/integrations/mcp) | Remote MCP, `https://mcp.honcho.dev`, Bearer API key | Create an organization and API key in the Honcho dashboard. Configure the required workspace in Paperclip; it is projected into workspace-scoped tool arguments. Peer and session selectors follow provider/task context. |
+| [Honcho](https://honcho.dev/docs/v3/guides/integrations/mcp) | Remote MCP, `https://mcp.honcho.dev`, Bearer API key | Create an organization and API key in the Honcho dashboard. Configure the required workspace in WispOS; it is projected into workspace-scoped tool arguments. Peer and session selectors follow provider/task context. |
 
 Zep and Supermemory use user grants, the existing PKCE OAuth broker, and automatic
 client registration/discovery. Zep advertises its authorization server at
 `https://api.getzep.com/v1/oauth`, with `graph:read graph:write` scopes.
 Supermemory advertises `https://api.supermemory.ai/api/auth`, with
-`openid profile email offline_access`. Neither requires Paperclip ID or a new
-Paperclip-hosted credential service.
+`openid profile email offline_access`. Neither requires WispOS ID or a new
+WispOS-hosted credential service.
 
-Cognee does not advertise a hosted MCP endpoint. Paperclip bundles a narrow
+Cognee does not advertise a hosted MCP endpoint. WispOS bundles a narrow
 Cloud API bridge for `remember`, `recall`, and `forget`, matching the reviewed
 remote-mode contract from `cognee-mcp` 0.5.5. The existing approved template ID
 and credential paths remain compatible, but no process or package manager runs:
@@ -60,7 +60,7 @@ config, manifests, logs, fixtures, or Storybook. Personal credentials stay on
 personal grants; organization credentials stay on the organization grant.
 The local stdio gateway projects only the approved template's environment keys.
 
-Provider resource selectors are not new Paperclip-enforced tenant filters. The
+Provider resource selectors are not new WispOS-enforced tenant filters. The
 provider's key, OAuth consent, and ACLs determine its accessible data. Configure
 agent access and action policies accordingly; do not claim that a user ID,
 workspace name, dataset, or space argument by itself enforces isolation.
@@ -103,7 +103,7 @@ five connected providers (82 tools total).
 Live observations from the isolated `codex/memory-connectors` checkout:
 
 - Mem0: API key created; live setup discovered 11 tools. Search succeeded through
-  Paperclip. An `add_memory` call with synthetic notebook text waited for **Ask
+  WispOS. An `add_memory` call with synthetic notebook text waited for **Ask
   first**, then executed after **Allow once**, with both decisions in the audit log.
 - Supermemory: Google sign-in and developer API key creation completed. Hosted
   MCP OAuth connected separately with read-only consent restricted to the test
@@ -112,13 +112,13 @@ Live observations from the isolated `codex/memory-connectors` checkout:
 - Cognee: API key created and Cloud access verified. The official pinned MCP
   client stored synthetic notebook text in a dedicated test dataset and recalled
   it after indexing completed. Personal setup exposes the three reviewed tools.
-  Paperclip gateway recall returned the expected blue notebook fact (10.6s).
+  WispOS gateway recall returned the expected blue notebook fact (10.6s).
   A nonexistent test dataset returned a tool error, correctly recorded as failure.
 - Zep: Google signup and the isolated `Memory connector test` project are ready.
   Its project API key is saved in `~/.secrets` (mode 0600), separately from the
   hosted MCP OAuth grant. Enabled Google Workspace MCP with writes allowed and
   automatic user creation disabled; created only the matching test user using
-  the documented API. Paperclip dynamic registration and the explicitly approved
+  the documented API. WispOS dynamic registration and the explicitly approved
   `graph:read` / `graph:write` grant completed. Live discovery returned 12 tools.
   The Codex browser's automated form submission stalled; a fresh flow and the
   user's final consent click completed authorization.
@@ -187,7 +187,7 @@ All tools default to **Allowed**, including writes and destructive actions.
 The temporary Mem0 **Ask first** test override was removed after the approval
 test. Effective agent access was checked again: Mem0 11/11, Cognee 3/3,
 Supermemory 16/16, Zep 12/12, and Honcho 40/40 allowed, with zero ask-first or
-off actions. Provider OAuth consent remains a separate boundary from Paperclip
+off actions. Provider OAuth consent remains a separate boundary from WispOS
 tool permissions.
 
 ### Daytona sandbox verification (September 24, 2026)
@@ -317,7 +317,7 @@ These are simulated provider journeys and do not replace live account tests.
 The original read-only grant was replaced through the browser with a new
 read/write OAuth grant restricted to `paperclip-memory-smoke-20260924` and the
 same test agent. The old local connection was removed. `who_am_i` independently
-returned scoped `permission: write`; all 16 Paperclip tools remain Allowed.
+returned scoped `permission: write`; all 16 WispOS tools remain Allowed.
 
 Local run `fb67a991-2960-47e5-8f79-94282c65d2ec` saved the exact synthetic fact
 “The Supermemory test navigator keeps a turquoise compass in a maple cabinet.”

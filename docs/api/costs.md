@@ -151,4 +151,4 @@ POST /api/companies/{companyId}/budget-incidents/{incidentId}/resolve
 | `warnPercent` of the limit (default 80%) | A warning incident opens. Work continues |
 | 100% of the limit, when `hardStopEnabled` is on (default) | A hard-stop incident opens. The scope is paused with the pause reason `budget`. New runs are refused and running work is told to stop |
 
-Monthly windows reset on the first of each month (UTC). At the reset, Paperclip closes the open incident of a monthly budget and removes its budget pause. A `lifetime` budget does not reset.
+Monthly windows reset on the first of each month (UTC). At the reset, WispOS closes the open incident of a monthly budget and removes its budget pause. A `lifetime` budget does not reset.

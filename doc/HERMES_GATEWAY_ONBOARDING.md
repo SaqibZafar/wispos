@@ -1,23 +1,23 @@
 # Hermes Gateway Onboarding
 
-Use this guide when a Hermes runtime should join Paperclip as an external
+Use this guide when a Hermes runtime should join WispOS as an external
 `hermes_gateway` employee. This mirrors the OpenClaw gateway invite path, but
 Hermes uses the generic agent invite/onboarding flow instead of the
 OpenClaw-specific invite prompt endpoint.
 
 ## Choose The Adapter
 
-Paperclip ships both Hermes adapters as built-ins:
+WispOS ships both Hermes adapters as built-ins:
 
 - `hermes_local` runs the local `hermes` CLI as a child process on the
-  Paperclip host.
+  WispOS host.
 - `hermes_gateway` calls an already-running Hermes API server over HTTP/SSE.
 
 No Adapter manager installation is required for normal use. Adapter manager is
 only needed when you intentionally install an external
 `@paperclipai/hermes-paperclip-adapter` package to override or shadow a built-in
 adapter while developing the Hermes package. If the external override is paused
-or removed, Paperclip restores the built-in `hermes_local` / `hermes_gateway`
+or removed, WispOS restores the built-in `hermes_local` / `hermes_gateway`
 adapter.
 
 ## Required Credentials
@@ -27,15 +27,15 @@ Keep these credentials distinct:
 - Hermes inference provider key: set at least one provider key for Hermes, such
   as `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
   `GEMINI_API_KEY`, `GOOGLE_API_KEY`, or `MISTRAL_API_KEY`.
-- Hermes gateway key: set `API_SERVER_KEY` before starting Hermes. Paperclip
+- Hermes gateway key: set `API_SERVER_KEY` before starting Hermes. WispOS
   stores the same value as `agentDefaultsPayload.apiKey` so it can call Hermes.
-- Paperclip agent key: created after the board approves the join request and
+- WispOS agent key: created after the board approves the join request and
   claimed once by the Hermes agent. Hermes uses this key as
-  `PAPERCLIP_API_KEY` when it calls Paperclip.
+  `PAPERCLIP_API_KEY` when it calls WispOS.
 
-Do not reuse the Hermes gateway key as the Paperclip agent key. The Hermes
-gateway key authenticates Paperclip-to-Hermes traffic; the claimed Paperclip key
-authenticates Hermes-to-Paperclip traffic.
+Do not reuse the Hermes gateway key as the WispOS agent key. The Hermes
+gateway key authenticates WispOS-to-Hermes traffic; the claimed WispOS key
+authenticates Hermes-to-WispOS traffic.
 
 ## Start Hermes Gateway
 
@@ -49,15 +49,15 @@ API_SERVER_ENABLED=true hermes gateway run --replace --accept-hooks
 ```
 
 The default Hermes API server port is `8642`. For local loopback testing,
-Paperclip can usually store `http://127.0.0.1:8642` as the gateway URL. For
+WispOS can usually store `http://127.0.0.1:8642` as the gateway URL. For
 Docker, LAN, tailnet, or reverse-proxy setups, use a URL reachable by the
-Paperclip server process.
+WispOS server process.
 
 If a run reports a loopback connection refusal, check the listener from the
-Paperclip server's host or container. Its loopback address does not refer to
+WispOS server's host or container. Its loopback address does not refer to
 your browser's machine or an agent sandbox. `hermes_gateway` does not start
 Hermes: start the API server at the configured address, or set `apiBaseUrl`
-to its reachable address. Choose `hermes_local` when Paperclip should launch
+to its reachable address. Choose `hermes_local` when WispOS should launch
 the Hermes CLI itself. Connection guidance does not prove whether a remote
 run was accepted before a redirect failed; the task remains failed and the
 normal failure reporting and retry rules still apply.
@@ -77,7 +77,7 @@ profile then owns the shared API listener. The gateway serves each other
 profile under a `/p/<profile>/` URL prefix. For example:
 `GET /p/<profile>/v1/models` and `POST /p/<profile>/v1/runs`.
 
-Create one Paperclip agent for each Hermes profile. Set `apiBaseUrl` to
+Create one WispOS agent for each Hermes profile. Set `apiBaseUrl` to
 `http://<hermes-host>:8642/p/<profile>`. The adapter keeps the path of the base
 URL. It appends `/v1/runs...` to that path. The profile prefix therefore stays
 in every request.
@@ -92,7 +92,7 @@ needs the profile prefix, use the API-server port (`8642` by default).
 A request with a prefix that names an unknown profile returns `404`. A request
 without a prefix runs as the default profile.
 
-## Invite From Paperclip
+## Invite From WispOS
 
 In the board UI:
 
@@ -137,18 +137,18 @@ Hermes should submit a join request with `requestType: "agent"` and
 
 Important URL roles:
 
-- `agentDefaultsPayload.apiBaseUrl` is the Hermes gateway URL that Paperclip
+- `agentDefaultsPayload.apiBaseUrl` is the Hermes gateway URL that WispOS
   calls.
-- `agentDefaultsPayload.paperclipApiUrl` is the Paperclip base URL that Hermes
+- `agentDefaultsPayload.paperclipApiUrl` is the WispOS base URL that Hermes
   can call after approval and key claim.
 - `PAPERCLIP_API_URL` / `PAPERCLIP_API_KEY` are injected runtime values for
-  Hermes-originated Paperclip API calls after the agent is approved.
+  Hermes-originated WispOS API calls after the agent is approved.
 
 ## Approve And Claim
 
 After Hermes submits the join request:
 
-1. In Paperclip, review the pending agent join request.
+1. In WispOS, review the pending agent join request.
 2. Approve it from the board UI, or use:
 
    ```sh
@@ -162,16 +162,16 @@ After Hermes submits the join request:
    npx paperclipai join claim-key <request-id> --claim-secret <secret>
    ```
 
-4. Store the claimed Paperclip key in Hermes runtime state or secrets. The claim
+4. Store the claimed WispOS key in Hermes runtime state or secrets. The claim
    secret and claimed key are sensitive and should not be pasted into issue
    comments, logs, or prompt text.
 
 Once the key is claimed, create an issue assigned to the new Hermes gateway
-agent and wake it through the normal Paperclip heartbeat path.
+agent and wake it through the normal WispOS heartbeat path.
 
 ## Local Fresh-State Smoke
 
-For a fresh Docker-backed Hermes gateway and end-to-end Paperclip join/run
+For a fresh Docker-backed Hermes gateway and end-to-end WispOS join/run
 verification, use:
 
 ```sh
@@ -186,10 +186,10 @@ The E2E smoke:
 - seeds a minimal non-secret Hermes model config
 - passes provider keys from the host environment without printing them
 - verifies Hermes `/health`, `/v1/capabilities`, `/v1/runs`, SSE, and stop
-- creates and approves a Paperclip agent-only invite
+- creates and approves a WispOS agent-only invite
 - joins as `hermes_gateway`
 - wakes the agent on a smoke issue
-- removes Paperclip and Docker test state on success
+- removes WispOS and Docker test state on success
 
 If a Hermes gateway is already running and you only need to validate the invite
 and stored adapter config, use the join-only helper:

@@ -1,10 +1,10 @@
 # Use Tailscale machines in SSH environments
 
-The Tailscale connector gives Paperclip access to a tailnet. Paperclip joins a
+The Tailscale connector gives WispOS access to a tailnet. WispOS joins a
 separate device to that network, then uses the existing SSH environment driver
 to run tasks on selected computers. The connector is managed from **Connectors**
 and can serve multiple SSH environments in the same company. The computer is
-not replaced or provisioned by Paperclip.
+not replaced or provisioned by WispOS.
 
 In **Connectors**, find **Tailscale**, open it and click **Connect Tailscale Network**.
 After approving consent, click **Create SSH environment**, or create an SSH
@@ -18,7 +18,7 @@ OpenSSH over Tailscale works with the standard Mac application.
 
 Device sign-in opens Tailscale in a separate tab and keeps the connector page
 open. A normal sign-in link remains available if the browser blocks the tab.
-Approve the Paperclip device in your own tailnet; no OAuth app, API key, Cloud
+Approve the WispOS device in your own tailnet; no OAuth app, API key, Cloud
 broker credential, or per-instance pilot admission is needed. If your tailnet
 requires device approval, the connector shows that separate pending state.
 Sign-in expires after ten minutes and can be cancelled from the connector.
@@ -30,7 +30,7 @@ Switching an existing environment to **Direct connection** clears its saved
 Tailscale machine and credential references and saves the direct host you enter.
 
 After selecting a machine, **Prepare machine pairing** creates an SSH key in
-Paperclip’s vault and displays a command containing only the public key. Each
+WispOS’s vault and displays a command containing only the public key. Each
 preparation generates a fresh key pair. The command uses the public key produced
 during that request, never mutable metadata from a saved secret. Run it
 as the target SSH user. The command preserves existing authorized keys, including
@@ -48,14 +48,14 @@ results from changing the selected key.
 
 Save the environment and test it. Select it as an agent’s environment and choose
 any harness supported by SSH environments. Select the agent's AI account in
-Paperclip. Runs use that account's subscription or API key, with private
+WispOS. Runs use that account's subscription or API key, with private
 credential directories on the target computer, just as sandbox runs do. The
 computer supplies the installed harness and workspace; its SSH user's provider
 login is not used for an agent with a configured AI account. Test the chosen
 harness separately: SSH access does not prove provider authentication.
 
 SSH's **Advanced** section includes **Use authentication configured on the remote
-machine**. New environments leave it off, requiring the agent's Paperclip AI
+machine**. New environments leave it off, requiring the agent's WispOS AI
 account. Turn it on to use the remote user's provider login instead. Existing
 SSH environments display it as on; opening or upgrading an installation does
 not rewrite their saved configuration. The same option applies to direct SSH
@@ -66,10 +66,10 @@ and Tailscale connections.
 Cloud SSH execution uses the same durable task workspace storage as Cloud
 sandboxes. All built-in SSH-capable harnesses use their existing adapters:
 Claude Code, Codex, Cursor, Gemini, Grok, Kimi, OpenCode, and Pi. The native
-Paperclip Runner also retains its SSH execution path. Cloud API and gateway
+WispOS Runner also retains its SSH execution path. Cloud API and gateway
 adapters keep their provider-managed execution rather than selecting an SSH host.
 
-With a compatible agent-selected Paperclip AI account, ACP can run directly in
+With a compatible agent-selected WispOS AI account, ACP can run directly in
 the remote task directory and stage only private runtime assets. Claude Code,
 Codex, Gemini, and Kimi expose this ACP path. The CLI engines support the same
 remote directory. ACP requires its server command, such as `claude-agent-acp`,
@@ -83,7 +83,7 @@ Existing local Claude settings still contribute to the saved ACP conversation
 identity for upgrade compatibility. SSH startup can read that file when present,
 but does not create or rewrite it.
 
-The SSH account supplies the installed harness; the agent's Paperclip AI account
+The SSH account supplies the installed harness; the agent's WispOS AI account
 supplies authentication unless the remote authentication option is enabled.
 Host authentication remains supported by the CLI engine.
 
@@ -118,7 +118,7 @@ AI account.
 An existing server-local workspace is not automatically imported. Cloud still
 rejects local filesystem authority and unsupported adapters. An uncertain SSH
 exit or failed save retains the remote files and the writer hold; it does not
-authorize another run to overwrite them. Paperclip does not stop or delete the
+authorize another run to overwrite them. WispOS does not stop or delete the
 SSH computer. This change does not add automatic reconciliation of an unknown
 remote provider process after an SSH connection is lost.
 
@@ -174,7 +174,7 @@ including state left behind by an earlier connection replacement.
 Migration `0482_aberrant_rumiko_fujikawa` classifies existing connector-referenced secrets.
 Apply it before running the updated server. If node state was copied before
 this restriction, revoke that enrolled device in Tailscale; a local disconnect
-cannot stop a copy outside Paperclip.
+cannot stop a copy outside WispOS.
 
 Connections created before migration `0481_round_pet_avengers` have no trusted version
 and digest. They fail closed and require a fresh **Connect Tailscale Network**
@@ -230,7 +230,7 @@ fresh consent. The app-owned device has the consenting user's tailnet rights.
 
 ## Local development
 
-Run the Paperclip instance at `http://localhost:3100`. No local Cloud broker or
+Run the WispOS instance at `http://localhost:3100`. No local Cloud broker or
 Tailscale OAuth app is required. The instance needs `tailscale` and `tailscaled`.
 For a separate local userspace client, install the pinned programs outside the
 checkout:
@@ -258,7 +258,7 @@ sign-in, machine discovery, and an agent task using its selected AI account that
 writes a file on the selected computer, result streaming, cancellation, server
 restart, machine sleep/reboot, and revocation. A local instance whose public URL
 is localhost also needs an API path reachable by the remote agent for tasks that
-call back to Paperclip unless the adapter uses the existing remote callback
+call back to WispOS unless the adapter uses the existing remote callback
 bridge. Production Cloud uses its public HTTPS stack URL.
 
 The connector's bundled artwork comes from the vendor's

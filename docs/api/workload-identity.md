@@ -5,7 +5,7 @@ summary: Public signing keys that let outside clouds verify a company's connecti
 
 Each company can sign short-lived OIDC tokens that name one of its
 connections. An outside cloud, such as AWS through `AssumeRoleWithWebIdentity`,
-verifies them against the company's published public keys, so Paperclip never
+verifies them against the company's published public keys, so WispOS never
 stores that cloud's keys. Only the control plane signs. Agents never receive
 these tokens.
 

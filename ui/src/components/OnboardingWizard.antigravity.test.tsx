@@ -161,7 +161,7 @@ function createFetchMock(options: {
           capabilities: { supportsInstructionsBundle: true, supportsSkills: true, supportsLocalAgentJwt: true, requiresMaterializedRuntimeSkills: false, supportsAcp: true },
         },
         ...(includeAntigravity ? [{
-          type: "paperclip_runner", label: "Paperclip Runner", defaultRunner: "paperclip", source: "builtin",
+          type: "paperclip_runner", label: "WispOS Runner", defaultRunner: "paperclip", source: "builtin",
           modelsCount: 0, loaded: true, disabled: false, supportedRunners: ["paperclip"],
           supportedAdapters: ["claude_local", "codex_local", "antigravity_runtime"],
         }] : []),

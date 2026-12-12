@@ -104,7 +104,7 @@ export function TelegramIdentityStep({
         <h1 className="text-xl font-bold">Connect your Telegram account</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Open the bot in Telegram and tap Start (or send{" "}
-          <code className="font-mono">/connect</code>) so Paperclip can identify
+          <code className="font-mono">/connect</code>) so WispOS can identify
           your account. This won&apos;t start agent work.
         </p>
       </div>
@@ -169,15 +169,15 @@ export function TelegramIdentityStep({
             {linkedToMe ? (
               <>
                 Your Telegram account is linked to{" "}
-                <strong>{userLabel ?? "your Paperclip account"}</strong>. Future
-                messages will use your Paperclip permissions.
+                <strong>{userLabel ?? "your WispOS account"}</strong>. Future
+                messages will use your WispOS permissions.
               </>
             ) : (
               <>
                 Choose your Telegram account below to link it to{" "}
-                <strong>{userLabel ?? "your Paperclip account"}</strong>. Only
+                <strong>{userLabel ?? "your WispOS account"}</strong>. Only
                 confirm an account that belongs to you. Future messages will use
-                your Paperclip permissions.
+                your WispOS permissions.
               </>
             )}
           </p>
@@ -206,14 +206,14 @@ export function TelegramIdentityStep({
                 ) : identity.status === "linked" ? (
                   <p className="text-sm text-muted-foreground">
                     Linked to{" "}
-                    {identity.paperclipUserLabel ?? "another Paperclip account"}
+                    {identity.paperclipUserLabel ?? "another WispOS account"}
                   </p>
                 ) : (
                   <Button
                     variant="outline"
                     disabled={!userId || link.isPending}
                     onClick={() => link.mutate(identity.principalId)}
-                    aria-label={`Link ${identity.externalLabel} to my Paperclip account`}
+                    aria-label={`Link ${identity.externalLabel} to my WispOS account`}
                   >
                     {link.isPending &&
                       link.variables === identity.principalId && (
@@ -234,7 +234,7 @@ export function TelegramIdentityStep({
         sessionView.kind !== "reconnecting" &&
         healthView.kind !== "reconnecting" && (
           <p role="alert" className="text-sm text-destructive">
-            Sign in to Paperclip to link your Telegram account. Refresh this
+            Sign in to WispOS to link your Telegram account. Refresh this
             page after signing in.
           </p>
         )}

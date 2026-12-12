@@ -4,7 +4,7 @@
 
 Copilot runs as **profile 92** on `@github/copilot` 1.0.88. Its `commandDigest`
 attests the upstream release: the package version and the complete patched
-distribution closure for each qualified platform. It does not bind Paperclip
+distribution closure for each qualified platform. It does not bind WispOS
 source or the shared ACPX layer. Every ACPX harness binds the shared ACPX layer the same way: saved inputs must
 match the current ACPX version, and the provider pack's `contractDigest` binds
 the Runner's ACPX patch with the other Runner contracts. `generate:acpx-profiles` writes the digest to `acpx-profiles.json`,
@@ -14,7 +14,7 @@ version still decode, so recovery can refuse them.
 
 ## Profile chronology
 
-Until 2026-10-30, these digests hashed Paperclip source files, so each change
+Until 2026-10-30, these digests hashed WispOS source files, so each change
 to a bound file advanced the profile version. The dated sections below record
 that period; their profile versions and digests are not current.
 
@@ -69,7 +69,7 @@ actual parsed sidecar command handler and the Rust subprocess transport,
 including rejection of a 300 KiB payload before pending-tool admission.
 
 Historical source candidate (2026-10-01): **Copilot profile v10 was unqualified**.
-Admitted Paperclip MCP calls append a bounded `paperclip.semantic_tool_receipt.v1`
+Admitted WispOS MCP calls append a bounded `paperclip.semantic_tool_receipt.v1`
 text block after the original result blocks. It records the operation, call-ID
 hash, canonical argument hash, result hash and transport outcome. An invocation
 callback bound to the active turn emits matching durable evidence. Native tool
@@ -110,7 +110,7 @@ large, contains control/direction-format characters, or would be redacted, the
 request offers only the provider's one-time denial (when present) and cancellation.
 Forged once/session grants are rejected. Raw `kind: edit` is required; titles do
 not infer operation type. Non-edit permissions retain their existing behavior.
-Default/full-auto selection is unchanged: callbacks handled by Paperclip receive
+Default/full-auto selection is unchanged: callbacks handled by WispOS receive
 this check before any permission-mode fallback; no new automatic grant is added.
 The existing transport policy still applies before permission handling.
 
@@ -144,7 +144,7 @@ large, contains control/direction-format characters, or would be redacted, the
 request offers only the provider's one-time denial (when present) and cancellation.
 Forged once/session grants are rejected. Raw `kind: edit` is required; titles do
 not infer operation type. Non-edit permissions retain their existing behavior.
-Default/full-auto selection is unchanged: callbacks handled by Paperclip receive
+Default/full-auto selection is unchanged: callbacks handled by WispOS receive
 this check before any permission-mode fallback; no new automatic grant is added.
 The existing transport policy still applies before permission handling.
 
@@ -337,7 +337,7 @@ below remains labeled with its original profile and source.
 The [native model-request probe](../../packages/paperclip-runner/test/fixtures/copilot-native-instruction-delivery-2026-09-29.json)
 retains a separate instruction-delivery failure: Copilot 1.0.88 ignores generic
 ACP `_meta.systemPrompt` on new sessions, and ACPX does not include it on load.
-Actual loopback model requests contained neither the Paperclip prompt nor the
+Actual loopback model requests contained neither the WispOS prompt nor the
 registered directory guidance. Passing a refreshed descriptor alone is insufficient.
 
 A credential-free follow-up wrote the composed text to the isolated provider
@@ -451,10 +451,10 @@ credential path. Private configuration disables hooks, memory and automatic IDE
 attachment and has no trusted folders.
 
 Never set `COPILOT_ALLOW_ALL=true`: this exact string also trusts workspace
-hooks, plugins and MCP configuration. Paperclip's full-auto policy answers the
+hooks, plugins and MCP configuration. WispOS's full-auto policy answers the
 individual permission callback. It must not grant ambient configuration trust.
 Mode/config changes, including autopilot and the provider's `allow_all` option,
-must not bypass the admitted Paperclip policy. Slash-command discovery includes
+must not bypass the admitted WispOS policy. Slash-command discovery includes
 commands capable of changing permissions, cwd, remote/export, MCP and schedules;
 these are not authority to offer an unrestricted command UI. Adversarial
 workspace/config qualification remains required before release.
@@ -535,10 +535,10 @@ Daytona claims require the separate live product qualification.
 | Session list / explicit close | Initialize advertises both methods. | Runner owns its selected-session registry and process cleanup; it does not call Copilot's list or explicit close methods. | Observed initialize; P2 company-scoped history/session management before consuming these interfaces. |
 | Fork / history paging | Native CLI/SDK capabilities exist; no ACP fork advertised. | Unsupported. | Confirmed absent from initialize advertisement, not proof native harness lacks it; P2 upstream extension. |
 | Tools / correlation | Standard `tool_call`/`tool_call_update`; parent identity in `_meta["github.com/copilot"].agentId`. HTTP/SSE MCP supported. | Shared tool activity, authenticated runner-owned MCP bridge. | Real create/bash/read_bash traffic and canonical authenticated get-task-context pass; Product semantic question and plan calls observed. Full adversarial company-boundary coverage remains pending. |
-| MCP transport selection | Both HTTP and SSE are advertised. | The assigned Paperclip gateway uses the controlled HTTP bridge. Arbitrary SSE endpoint configuration is not exposed. | Observed initialize; SSE remains unused, P2 only if a governed connection requires it. |
+| MCP transport selection | Both HTTP and SSE are advertised. | The assigned WispOS gateway uses the controlled HTTP bridge. Arbitrary SSE endpoint configuration is not exposed. | Observed initialize; SSE remains unused, P2 only if a governed connection requires it. |
 | Scoped approvals | `session/request_permission`, actual options allow_once/allow_always/reject_once. | Shared durable permissions; only received decisions offered, policy enforced. | Real-service wire ID 0 denied before file creation, with no side effect through cleanup. Durable Product restrictive-mode recovery and wider tool denial remain unqualified. |
-| Structured questions | Native `ask_user` callback and `user_input.requested`; current ACP adapter does not wire the responder. | Emits capability-gap notice if native notification arrives; cannot claim answer delivery. | Actual agent-mode tool list omits `ask_user` without a suppression flag. Paperclip semantic questions are available: restart case passes, while the separate question case failed its exact marker. Pinned offline agent/plan catalogs now prove both tools unavailable; the production guard admits agent mode and terminates any unexpected native blocking request. |
-| Plan approval | Native `exit_plan_mode` callback; notification contains plan content/actions but lacks qualified ACP responder. | Capability-gap notice only; never synthesize plan acceptance. | Agent-mode tool list omits exit_plan_mode. Paperclip semantic plan/revision approval passes through the UI; Native plan-mode input is confirmed unavailable offline; production mode controls remain disabled. |
+| Structured questions | Native `ask_user` callback and `user_input.requested`; current ACP adapter does not wire the responder. | Emits capability-gap notice if native notification arrives; cannot claim answer delivery. | Actual agent-mode tool list omits `ask_user` without a suppression flag. WispOS semantic questions are available: restart case passes, while the separate question case failed its exact marker. Pinned offline agent/plan catalogs now prove both tools unavailable; the production guard admits agent mode and terminates any unexpected native blocking request. |
+| Plan approval | Native `exit_plan_mode` callback; notification contains plan content/actions but lacks qualified ACP responder. | Capability-gap notice only; never synthesize plan acceptance. | Agent-mode tool list omits exit_plan_mode. WispOS semantic plan/revision approval passes through the UI; Native plan-mode input is confirmed unavailable offline; production mode controls remain disabled. |
 | Plan progress | Standard plan from todos SQL; native `session.plan_changed` has operation only. | Existing ACP plan/activity; native operation preserved, `planContentAvailable:false`. | Source; plan document reads require native interface. P1. |
 | Models / reasoning / config | Source `session/set_model`, config options for model, reasoning, mode, custom agents, allow_all. | Explicit model admission. Mode/governance changes must remain policy-gated. | Authenticated catalog, exact set_model/config echo and real inference verified for gpt-5.6-luna. Other models and config-mode changes remain unqualified. |
 | Native notification attribution | Copilot passthrough identifies the session, optional subagent and timestamp, but no originating turn. | Bounded redacted session notices retain all admitted details; typed delegation/artifact/compaction projection is withheld. | Delayed same-session regression; P1 require a provider-origin turn correlation contract. Arrival time and optional payload IDs cannot establish it. |
@@ -889,7 +889,7 @@ this was one explicit new attempt with no automatic retry. Browser review shows
 the complete Plan revision 1, a confirmation targeting that exact revision,
 the approval message and the exact terminal marker once.
 
-This is Paperclip semantic planning. It does not enable Copilot's unwired native
+This is WispOS semantic planning. It does not enable Copilot's unwired native
 `exit_plan_mode` responder. The approved continuation deliberately opened a fresh
 session after the adapter configuration changed and `forceFreshSession` was
 requested, so this case does not prove warm-session reuse. Both paused and

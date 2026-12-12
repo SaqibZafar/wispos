@@ -2,7 +2,7 @@
 
 The reference prototype is now accompanied by an experimental Rust Runner
 provider, dedicated `/mcp/runner` agent connection and durable broker. See
-[OpenAI Dot with Paperclip Runner](openai-dot-runner.md) for setup and the
+[OpenAI Dot with WispOS Runner](openai-dot-runner.md) for setup and the
 current qualification limits. The transport proof below remains specific to
 this reference harness.
 
@@ -72,7 +72,7 @@ node server/scripts/dot-runner-live-control.mjs /path/to/control.json approve RE
 The consent page then returns to ChatGPT. Give Dot the standing instruction
 printed by the lab, including the exact company and inbox task IDs. Wait for a
 verified `paperclip.dot.work_available` subscription in `status`, then publish
-the assignment from Paperclip's side:
+the assignment from WispOS's side:
 
 ```sh
 node server/scripts/dot-runner-live-control.mjs /path/to/control.json queue
@@ -93,7 +93,7 @@ the tunnel after the test. Use this command for reliable cleanup; development
 process wrappers may terminate on a signal before asynchronous cleanup finishes.
 The lab expires after two hours,
 revokes its connection on graceful shutdown, and deletes its temporary database
-and encryption key. It never opens the user's existing Paperclip database.
+and encryption key. It never opens the user's existing WispOS database.
 
 ## Two directions, two explicit identities
 
@@ -171,7 +171,7 @@ factory or by creating a heartbeat row from an MCP request. Production needs:
    this prototype's runner registry does not. After restart it refuses recovery.
 3. Server-owned runtime tool projection/dispatch with ordinary audit receipts.
    The lab tool is not the production runner tool authority.
-4. A stop policy that can handle remote autonomy honestly. Revoking Paperclip
+4. A stop policy that can handle remote autonomy honestly. Revoking WispOS
    access cannot prove that Dot or its child tasks stopped. Active close reports
    `provider stop is unconfirmed`; interruption, steering and resume are not
    advertised. `dot-bridge:<session>` identifies this bridge, not an OpenAI task.
@@ -185,7 +185,7 @@ Unregister completed runs to release the bounded in-process registry.
 
 ## Intended live onboarding
 
-1. Connect the existing Paperclip MCP plugin in developer mode and consent to
+1. Connect the existing WispOS MCP plugin in developer mode and consent to
    the team and requested writes.
 2. Explicitly bind that connection to the chosen Dot agent after the production
    admission work above. Show the identity and the standing inbox task.
@@ -193,7 +193,7 @@ Unregister completed runs to release the bounded in-process registry.
    for that inbox, inspect current assignments, accept intended work, use the
    projected tools, and finish with a structured result. Treat duplicate events
    as wakeups, never as another task. Avoid comment-acknowledgement loops.
-4. Assign work in Paperclip and verify the entire loop with the actual account.
+4. Assign work in WispOS and verify the entire loop with the actual account.
 
 OpenAI now documents MCP Events for dots. Private developer-mode testing does
 not require a public directory listing; public distribution is a separate review.
@@ -255,7 +255,7 @@ Observed live results:
 - The plugin UI showed its connected account, 10 read tools, 6 write tools, and
   all four event definitions, including the six Dot runner actions.
 - Dot found `paperclip.dot.work_available` and recognized its argument schema.
-  Initially it reported no Paperclip action tools in its runtime, including the
+  Initially it reported no WispOS action tools in its runtime, including the
   read-only `paperclip_connection`. An explicit @ mention did not make them
   available immediately.
 - Dot also reported that its event-subscription route requires a successful

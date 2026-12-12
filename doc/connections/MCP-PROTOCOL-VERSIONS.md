@@ -1,11 +1,11 @@
-# MCP Protocol Versions in Paperclip's MCP Client
+# MCP Protocol Versions in WispOS's MCP Client
 
-Audience: engineers changing how Paperclip calls providers' remote (Streamable
+Audience: engineers changing how WispOS calls providers' remote (Streamable
 HTTP) and local (stdio) MCP servers.
 
-Paperclip's MCP client speaks the stateless revision **2026-07-28** and stays
+WispOS's MCP client speaks the stateless revision **2026-07-28** and stays
 compatible with handshake-based servers on **2025-11-25**, **2025-06-18**, and
-older. Paperclip's own public MCP server is covered separately in
+older. WispOS's own public MCP server is covered separately in
 `server/src/routes/public-mcp.ts`.
 
 Code: `server/src/services/mcp-http.ts` (protocol helpers),
@@ -36,7 +36,7 @@ Every modern request carries:
 ```
 
 The MCP Apps extension (`io.modelcontextprotocol/ui`) is also in the legacy
-`initialize` capabilities, so both eras learn that Paperclip renders MCP Apps
+`initialize` capabilities, so both eras learn that WispOS renders MCP Apps
 views (see [MCP-APPS.md](./MCP-APPS.md)). Only modern requests declare URL
 elicitation, because only that era has a retry path for it (below).
 
@@ -44,7 +44,7 @@ elicitation, because only that era has a retry path for it (below).
 
 1. **Probe once per server.** `negotiateMcpProtocolVersion` sends
    `server/discover` with the preferred modern version in `_meta`.
-   - A `DiscoverResult` gives `supportedVersions`; Paperclip picks the newest
+   - A `DiscoverResult` gives `supportedVersions`; WispOS picks the newest
      version it also supports (`selectMcpProtocolVersion`).
    - A modern error (`-32020`, `-32021`, `-32022`) also identifies a modern
      server. `-32022` lists `supported` versions to choose from.
@@ -55,7 +55,7 @@ elicitation, because only that era has a retry path for it (below).
 2. **Remember the answer.** The result is cached in memory per connection and
    endpoint (`mcpEraKey`) for 24 hours and saved on the connection as
    `config.mcpProtocolVersion` by catalog refresh. For a legacy server the
-   saved value is the version Paperclip requests in `initialize`
+   saved value is the version WispOS requests in `initialize`
    (`MCP_PROTOCOL_VERSION`), not the version the server answered with.
 3. **Tool calls never probe.** `tools/call` and context reads use the saved
    version. A stateless server is called directly, so a tool call is one HTTP
@@ -64,7 +64,7 @@ elicitation, because only that era has a retry path for it (below).
 4. **Re-probe only on failure.** The saved era is checked again when a request
    built from it is refused:
    - A modern rejection (`400` with `-32020`/`-32021`/`-32022`) of a request
-     Paperclip sent in legacy shape: the server is probed and the request is
+     WispOS sent in legacy shape: the server is probed and the request is
      sent once more in modern shape. The server rejected it before running
      anything, so the retry cannot repeat a side effect.
    - `-32022` on a modern request: retried once with a version from the
@@ -83,7 +83,7 @@ elicitation, because only that era has a retry path for it (below).
 first; a `DiscoverResult` or modern error means modern, anything else or no
 answer within 2 seconds means legacy. A server that exits on the unknown method
 is started again for the handshake. The result is remembered per connection and
-template, because Paperclip starts a process for each call. A remembered
+template, because WispOS starts a process for each call. A remembered
 handshake server that refuses `initialize` (for example after an upgrade to
 stateless MCP) is probed again once.
 
@@ -93,7 +93,7 @@ stateless MCP) is probed again once.
 - `"input_required"` on `tools/call`:
   - URL elicitation requests: shown as the provider link
     (`provider_interaction_required`, the same flow as legacy URL elicitation,
-    up to 8 links). Paperclip never answers them on the person's behalf: no
+    up to 8 links). WispOS never answers them on the person's behalf: no
     person action is recorded, so sending `accept` would claim consent nobody
     gave. The next call goes out fresh, and the server, which tracks the
     out-of-band step itself, completes it or asks again.
@@ -108,7 +108,7 @@ stateless MCP) is probed again once.
     beside a URL request: the link goes first.
   - Sampling or roots requests, form requests outside a task, or more than 8
     links: the call stops with `provider_input_required` and the message
-    "This app needs information Paperclip can't collect yet." Paperclip
+    "This app needs information WispOS can't collect yet." WispOS
     declares form only on task calls and never declares sampling or roots,
     so compliant servers should not send them.
 - `"input_required"` on a context read (`resources/read`, `prompts/get`) or a
@@ -155,7 +155,7 @@ integer, or boolean, not an HTTP token, or not unique.
   then Dynamic Client Registration (deprecated in 2026-07-28, kept for older
   servers).
 - **`application_type`.** Sent in DCR and in the metadata document: `web` for
-  Paperclip's HTTPS callback, `native` for a local install's localhost callback.
+  WispOS's HTTPS callback, `native` for a local install's localhost callback.
 - **Issuer binding.** Registered client material is bound to the issuer,
   resource, callback, and company, and a different issuer registers again.
 
@@ -163,7 +163,7 @@ integer, or boolean, not an HTTP token, or not unique.
 
 Tracked as follow-ups:
 
-- Recording that a person finished a provider URL step, so Paperclip can
+- Recording that a person finished a provider URL step, so WispOS can
   answer it with `accept` and the provider's `requestState`.
 - Retrying a `requestState`-only result automatically instead of asking the
   agent to retry.

@@ -24,7 +24,7 @@ Submit before finishing the run.
 Instructions closely adapt Warp's
 [complain](https://github.com/warpdotdev/common-skills/blob/main/.agents/skills/complain/SKILL.md)
 and [suggestion-box](https://github.com/warpdotdev/common-skills/blob/main/.agents/skills/suggestion-box/SKILL.md)
-skills, with their MIT notices included. Paperclip changes the transport,
+skills, with their MIT notices included. WispOS changes the transport,
 attribution, suggestion form, and size limit. Agents submit proactively when
 warranted, without routine previews or announcements, then continue working.
 Answer truthfully if a user asks about feedback or submitted content. Operators

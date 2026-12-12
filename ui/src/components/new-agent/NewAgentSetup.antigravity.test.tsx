@@ -132,7 +132,7 @@ function renderAntigravitySetup(draftOverrides: Record<string, unknown> = {}) {
   queryClient.setQueryData(queryKeys.instance.generalSettings, {});
   queryClient.setQueryData(queryKeys.instance.experimentalSettings, {});
   queryClient.setQueryData(queryKeys.environments.list(company), [
-    { id: "sandbox-1", name: "Paperclip Sandbox", driver: "sandbox", status: "active", metadata: { managedByPaperclip: true }, config: {} },
+    { id: "sandbox-1", name: "WispOS Sandbox", driver: "sandbox", status: "active", metadata: { managedByPaperclip: true }, config: {} },
   ]);
   queryClient.setQueryData(queryKeys.environments.capabilities(company), { pluginLoginTargets: {}, loginPtyDrivers: {} });
   flushSync(() => {

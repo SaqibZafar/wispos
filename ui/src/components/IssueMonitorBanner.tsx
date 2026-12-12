@@ -134,7 +134,7 @@ export function buildMonitorSurfaceCopy(
     return {
       bannerTitle: "Waiting for Runner update",
       stripTitle: "Waiting for Runner update",
-      bannerMeta: ["The remote Runner is updating to match this Paperclip version. Work starts automatically when it finishes."],
+      bannerMeta: ["The remote Runner is updating to match this WispOS version. Work starts automatically when it finishes."],
       stripMeta: ["Work starts automatically when the Runner update finishes."],
       stripHint: "You can keep sending instructions while the agent waits.",
       tone: "info",

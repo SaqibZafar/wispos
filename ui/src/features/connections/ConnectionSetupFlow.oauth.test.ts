@@ -348,8 +348,8 @@ describe("connection intent OAuth failure reasons", () => {
     expect(oauthFailureMessage(code)).toMatch(/took too long/);
   });
 
-  it("explains a sign-in finished in another Paperclip session", () => {
-    expect(oauthFailureMessage("oauth_session_mismatch")).toMatch(/different Paperclip session/);
+  it("explains a sign-in finished in another WispOS session", () => {
+    expect(oauthFailureMessage("oauth_session_mismatch")).toMatch(/different WispOS session/);
   });
 
   it("ignores malformed codes and never shows a raw code", () => {
@@ -362,15 +362,15 @@ describe("connection intent OAuth failure reasons", () => {
     expect(fallback).not.toContain("oauth_");
   });
 
-  it("maps allowlisted callback providerError and Slack MCP error codes to actionable Paperclip copy", () => {
+  it("maps allowlisted callback providerError and Slack MCP error codes to actionable WispOS copy", () => {
     expect(oauthCallbackErrorMessage("denied", "oauth_authorization_denied", "invalid_scope"))
       .toMatch(/rejected the requested permissions/i);
     expect(oauthCallbackErrorMessage("denied", "oauth_authorization_denied", "invalid_redirect_uri"))
-      .toMatch(/rejected Paperclip’s callback URL/i);
+      .toMatch(/rejected WispOS’s callback URL/i);
     expect(oauthCallbackErrorMessage("failed", "slack_mcp_access_disabled"))
       .toMatch(/Slack MCP access is disabled/i);
     expect(oauthCallbackErrorMessage("failed", "oauth_token_exchange_failed"))
-      .toMatch(/didn’t give Paperclip access/i);
+      .toMatch(/didn’t give WispOS access/i);
     expect(oauthCallbackErrorMessage("denied", "oauth_authorization_denied", "access_denied"))
       .toBe("Authorization was cancelled or declined. Your saved connection was not changed.");
     expect(oauthCallbackErrorMessage("failed", "unknown_raw_code", "attacker_raw_text"))
@@ -447,7 +447,7 @@ describe("GitHub installation recovery from the sign-in window", () => {
       installationUrl: "https://github.com/apps/paperclip-for-github/installations/new",
       managementUrl: "https://github.com/settings/installations",
     });
-    expect(oauthFailureMessage("github_installation_required")).toMatch(/Paperclip for GitHub app isn’t installed/);
+    expect(oauthFailureMessage("github_installation_required")).toMatch(/WispOS for GitHub app isn’t installed/);
   });
 
   it("drops links that are not on github.com or belong to another failure", () => {

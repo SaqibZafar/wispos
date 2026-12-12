@@ -123,14 +123,14 @@ vi.mock("../context/SidebarContext", () => ({
 vi.mock("../context/CompanyContext", () => ({
   useCompany: () => ({
     selectedCompanyId: COMPANY_ID,
-    selectedCompany: { id: COMPANY_ID, name: "Paperclip", issuePrefix: "PAP" },
-    companies: [{ id: COMPANY_ID, name: "Paperclip", issuePrefix: "PAP" }],
+    selectedCompany: { id: COMPANY_ID, name: "WispOS", issuePrefix: "PAP" },
+    companies: [{ id: COMPANY_ID, name: "WispOS", issuePrefix: "PAP" }],
     setSelectedCompanyId: vi.fn(),
   }),
   useOptionalCompany: () => ({
     selectedCompanyId: COMPANY_ID,
-    selectedCompany: { id: COMPANY_ID, name: "Paperclip", issuePrefix: "PAP" },
-    companies: [{ id: COMPANY_ID, name: "Paperclip", issuePrefix: "PAP" }],
+    selectedCompany: { id: COMPANY_ID, name: "WispOS", issuePrefix: "PAP" },
+    companies: [{ id: COMPANY_ID, name: "WispOS", issuePrefix: "PAP" }],
   }),
 }));
 

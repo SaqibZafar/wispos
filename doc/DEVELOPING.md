@@ -1,6 +1,6 @@
 # Developing
 
-How to set up, run, and test Paperclip locally. The project runs fully in local
+How to set up, run, and test WispOS locally. The project runs fully in local
 dev without setting up PostgreSQL manually.
 
 This file holds setup, commands, and everyday workflow only. Notes on how a
@@ -50,7 +50,7 @@ This starts:
 
 `pnpm dev:once` auto-applies pending local migrations by default before starting the dev server.
 
-`pnpm dev` and `pnpm dev:once` are idempotent for the current repo and instance: if the matching Paperclip dev runner is already alive, Paperclip reports the existing process instead of starting a duplicate.
+`pnpm dev` and `pnpm dev:once` are idempotent for the current repo and instance: if the matching WispOS dev runner is already alive, WispOS reports the existing process instead of starting a duplicate.
 
 To run against a separate local state root, pass `--data-dir`. The dev runner
 translates it to an isolated `PAPERCLIP_HOME` before migration checks or server
@@ -282,7 +282,7 @@ Claude uses `ANTHROPIC_API_KEY`; Codex uses `OPENAI_API_KEY`; OpenCode uses
 `OPENROUTER_API_KEY` and requires an `openrouter/...` model. `--api-key-env`
 can name a different source variable while the agent still receives the
 canonical variable. `--api-key <value>` is also supported and is mutually
-exclusive with `--api-key-env`; Paperclip redacts it from its own output, but
+exclusive with `--api-key-env`; WispOS redacts it from its own output, but
 also removes it from the JavaScript argument view before telemetry, diagnostics,
 or server startup. Wrappers, operating-system process listings, and shell
 history may still expose argument values. This is an explicit local test-drive
@@ -298,7 +298,7 @@ case.
 
 ## Docker Quickstart (No local Node install)
 
-Build and run Paperclip in Docker:
+Build and run WispOS in Docker:
 
 ```sh
 docker build -t paperclip-local .
@@ -445,9 +445,9 @@ Current implementation status:
 
 ## Worktree-local Instances
 
-When developing from multiple git worktrees, do not point two Paperclip servers at the same embedded PostgreSQL data directory.
+When developing from multiple git worktrees, do not point two WispOS servers at the same embedded PostgreSQL data directory.
 
-Instead, create a repo-local Paperclip config plus an isolated instance for the worktree:
+Instead, create a repo-local WispOS config plus an isolated instance for the worktree:
 
 ```sh
 paperclipai worktree init
@@ -462,7 +462,7 @@ This command:
 - when run inside a linked git worktree, mirrors the effective git hooks into that worktree's private git dir
 - picks a free app port and embedded PostgreSQL port
 - disables automatic database backups for the isolated instance
-- by default seeds the isolated DB in `minimal` mode from the current effective Paperclip instance/config (repo-local worktree config when present, otherwise the default instance) via a logical SQL snapshot
+- by default seeds the isolated DB in `minimal` mode from the current effective WispOS instance/config (repo-local worktree config when present, otherwise the default instance) via a logical SQL snapshot
 
 Seed modes:
 
@@ -479,9 +479,9 @@ While that marker exists, startup uses the instance's saved JWT and tool-action
 signing keys even if the shell inherited another instance's keys. Better Auth
 uses its saved key or the fresh instance JWT key. Missing saved keys stop startup.
 
-Seeded worktree instances quarantine copied live execution by default for both `minimal` and `full` seeds. During restore, Paperclip disables copied agent timer heartbeats, resets copied `running` agents to `idle`, blocks and unassigns copied agent-owned `in_progress` issues, and unassigns copied agent-owned `todo`/`in_review` issues. This keeps a freshly booted worktree from starting agents for work already owned by the source instance. Pass `--preserve-live-work` only when you intentionally want the isolated worktree to resume copied assignments.
+Seeded worktree instances quarantine copied live execution by default for both `minimal` and `full` seeds. During restore, WispOS disables copied agent timer heartbeats, resets copied `running` agents to `idle`, blocks and unassigns copied agent-owned `in_progress` issues, and unassigns copied agent-owned `todo`/`in_review` issues. This keeps a freshly booted worktree from starting agents for work already owned by the source instance. Pass `--preserve-live-work` only when you intentionally want the isolated worktree to resume copied assignments.
 
-The same quarantine stops copied project/execution-workspace runtime desired states and clears copied runtime process claims. Without this reset, booting the cloned Paperclip database could restart a source workspace's dev service from the isolated instance, creating duplicate runners, port reassignment, and stale public URLs.
+The same quarantine stops copied project/execution-workspace runtime desired states and clears copied runtime process claims. Without this reset, booting the cloned WispOS database could restart a source workspace's dev service from the isolated instance, creating duplicate runners, port reassignment, and stale public URLs.
 
 After `worktree init`, both the server and the CLI auto-load the repo-local `.paperclip/.env` when run inside that worktree, so normal commands like `pnpm dev`, `paperclipai doctor`, and `paperclipai db:backup` stay scoped to the worktree instance.
 
@@ -735,7 +735,7 @@ upload or mutate baseline objects.
 
 ## CLI Client Operations
 
-Paperclip CLI includes client-side control-plane commands in addition to setup commands.
+WispOS CLI includes client-side control-plane commands in addition to setup commands.
 
 Quick examples:
 
@@ -773,7 +773,7 @@ tests are the source of truth.
 | Worktree commands and seeding | [worktrees.md](worktrees.md) |
 | Restarts and deploys | [hot-restart-deploys.md](hot-restart-deploys.md) |
 | Heartbeat service and background workers | [heartbeat-internals.md](heartbeat-internals.md) |
-| Paperclip Runner | [RUNNER-INTEGRATION-PLAYBOOK.md](RUNNER-INTEGRATION-PLAYBOOK.md), [runner-internals.md](runner-internals.md) |
+| WispOS Runner | [RUNNER-INTEGRATION-PLAYBOOK.md](RUNNER-INTEGRATION-PLAYBOOK.md), [runner-internals.md](runner-internals.md) |
 | Workspace directories, repositories, caches | [workspace-repositories.md](workspace-repositories.md) |
 | Managed-cloud and remote workspace storage | [workspace-storage.md](workspace-storage.md) |
 | Skills and teams catalogs | [skills-and-teams-catalog.md](skills-and-teams-catalog.md) |

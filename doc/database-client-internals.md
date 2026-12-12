@@ -164,7 +164,7 @@ Measure it with
 
 Drizzle builds one relational query builder for every schema table when it
 creates a database object, and it creates one for each transaction and each
-savepoint. With the Paperclip schema that is about 100 KB per transaction.
+savepoint. With the WispOS schema that is about 100 KB per transaction.
 `createDb` therefore opens transactions through a second Drizzle client on the
 same postgres.js client, created without the schema, and builds `tx.query` the
 first time a transaction reads it (`packages/db/src/lazy-transaction-queries.ts`).

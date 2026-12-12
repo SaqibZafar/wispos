@@ -3,7 +3,7 @@ title: Issues
 summary: Issue CRUD, checkout/release, comments, documents, interactions, and attachments
 ---
 
-Issues are the unit of work in Paperclip. They support hierarchical relationships, atomic checkout, comments, issue-thread interactions, keyed text documents, and file attachments.
+Issues are the unit of work in WispOS. They support hierarchical relationships, atomic checkout, comments, issue-thread interactions, keyed text documents, and file attachments.
 
 ## Onboarding chat
 
@@ -55,7 +55,7 @@ Default exclusions: when `scope`, `q`, `ids`, `channel`, and `kvLabel` are omitt
 
 `inboxArchive` requires a signed-in board user. The filter cannot be combined
 with `attention`. When `inboxArchive` is present, each result includes the
-boolean `isArchivedForMe`. Paperclip uses the same activity rules as Mine to
+boolean `isArchivedForMe`. WispOS uses the same activity rules as Mine to
 decide whether a task is still archived for the viewer.
 
 The `index` and `rows` projections include `listProjection` and return a null
@@ -88,7 +88,7 @@ whose values are arrays of saved `pull_request` work products in the same
 primary-first, newest-first order as the single-issue work-product endpoint.
 Readable issues with no pull request work products have empty arrays. The
 response omits missing issues, issues in other companies, and unreadable issues.
-Paperclip checks current issue access on every request. The endpoint does not
+WispOS checks current issue access on every request. The endpoint does not
 fetch live GitHub state.
 
 ## Navigation summaries
@@ -370,7 +370,7 @@ The endpoint refuses these requests with `422` and `{ "error": "<message>", "cod
 | `body` is empty or only whitespace | `This swarm has no request to run. Send /swarm followed by what the swarm should do.` |
 | `body` is longer than 16,000 characters | `This swarm request is too long. Keep what follows /swarm under 16,000 characters.` |
 
-The swarm runs with the agent's own instructions, as an ordinary turn does: its system prompt holds Paperclip's execution prompt, the agent's instruction files followed by the task's completion revision and criterion IDs, the connection instructions, and then Paperclip's swarm rules. The rules say they take precedence over the agent's instructions, that those instructions cannot widen the Paperclip tools offered or Paperclip's permission decisions, and that helpers must keep their work inside the task folder. Those rules are text, so the limits that matter are enforced in code whatever the instructions say: Paperclip approves only its own tools and refuses every other permission request, offers no tools that create tasks, assign work or hire agents, accepts no tool server other than its own, stops the swarm when a helper is given its own copy of the task folder or a change outside the task folder is visible, and fails the run when the model, thinking level or auto mode change. Paperclip does not sandbox the helpers: their shell commands can still write wherever Antigravity's own sandbox allows (the task folder and temp directories). Because an agent can edit its own instructions in an ordinary run, it can influence what its swarm helpers do inside the task folder.
+The swarm runs with the agent's own instructions, as an ordinary turn does: its system prompt holds WispOS's execution prompt, the agent's instruction files followed by the task's completion revision and criterion IDs, the connection instructions, and then WispOS's swarm rules. The rules say they take precedence over the agent's instructions, that those instructions cannot widen the WispOS tools offered or WispOS's permission decisions, and that helpers must keep their work inside the task folder. Those rules are text, so the limits that matter are enforced in code whatever the instructions say: WispOS approves only its own tools and refuses every other permission request, offers no tools that create tasks, assign work or hire agents, accepts no tool server other than its own, stops the swarm when a helper is given its own copy of the task folder or a change outside the task folder is visible, and fails the run when the model, thinking level or auto mode change. WispOS does not sandbox the helpers: their shell commands can still write wherever Antigravity's own sandbox allows (the task folder and temp directories). Because an agent can edit its own instructions in an ordinary run, it can influence what its swarm helpers do inside the task folder.
 
 Deleting a request comment withdraws it: the swarm does not run and later work is ordinary. A later `/swarm` on the same task replaces an earlier request that has not completed. The earlier request never runs, neither as a swarm nor as ordinary work. Other comments sent in the meantime reach the agent in an ordinary turn, never inside the swarm's request.
 

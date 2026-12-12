@@ -62,7 +62,7 @@ export function ComposioAppSetup({ name, toolkit, connections, onClose, onBack, 
     </div>
     {error ? <div className="space-y-2">
       <p role="alert" className="text-sm text-destructive">{offerDirectBuffer
-        ? "Buffer requires a custom OAuth app in Composio. Connect directly to Buffer in Paperclip with browser sign-in or a personal API key."
+        ? "Buffer requires a custom OAuth app in Composio. Connect directly to Buffer in WispOS with browser sign-in or a personal API key."
         : error.message}</p>
       {offerDirectBuffer ? <Button asChild variant="outline" className="w-full">
         <Link to="/apps/connect?source=buffer" onClick={onClose}>Connect directly to Buffer</Link>

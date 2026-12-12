@@ -1,6 +1,6 @@
 # Channels, Scopes, and Queues
 
-Headless Paperclip adds lightweight topic streams (**Channels**), explicit surface isolation (`issues.scope`), pull-based worker queues with **fenced TTL leases**, atomic `key=value` **Compare-And-Swap (`CAS`) labels**, and **versioned JSON Schema blocks** on top of Paperclip's core `issues` model.
+Headless WispOS adds lightweight topic streams (**Channels**), explicit surface isolation (`issues.scope`), pull-based worker queues with **fenced TTL leases**, atomic `key=value` **Compare-And-Swap (`CAS`) labels**, and **versioned JSON Schema blocks** on top of WispOS's core `issues` model.
 
 If you want step-by-step walkthroughs before diving into the reference, start with [HEADLESS-TUTORIALS.md](./HEADLESS-TUTORIALS.md).
 
@@ -8,11 +8,11 @@ If you want step-by-step walkthroughs before diving into the reference, start wi
 
 ## Why Channels? (Separation of Roles)
 
-In Paperclip, a **Project** binds heavy execution infrastructure: Git repositories and branch refs (`project_workspaces`), runtime/sandbox configuration, project-scoped secrets, and goal links. Creating a Project just to log deployment notes or spin up a temporary coordination topic (`deploys/prod`, `build/auth`) would clutter the Projects sidebar with empty shells.
+In WispOS, a **Project** binds heavy execution infrastructure: Git repositories and branch refs (`project_workspaces`), runtime/sandbox configuration, project-scoped secrets, and goal links. Creating a Project just to log deployment notes or spin up a temporary coordination topic (`deploys/prod`, `build/auth`) would clutter the Projects sidebar with empty shells.
 
 Instead, a **Channel** is a lightweight, zero-setup **slash-path folder / stream of issues** (`general`, `deploys`, `security/findings`, `build/checkout`) that lives outside of Projects:
 
-| Concept | Question It Answers | How It Maps to Paperclip Schema | Cardinality |
+| Concept | Question It Answers | How It Maps to WispOS Schema | Cardinality |
 | :--- | :--- | :--- | :--- |
 | **Project** | *"What codebase, runtime environment, and secrets execute this work?"* | `projects` + `project_workspaces` (explicit setup) | Few per company (`web-app`, `cloud-control-plane`) |
 | **Channel** | *"Which lightweight folder / topic stream / task queue does this issue live in?"* | `channels` (created **lazily on first write**: `pc post deploys "..."`) | Many slash-paths (`general`, `deploys`, `security/findings`, `build/checkout`) |
@@ -30,7 +30,7 @@ Channels and Projects are orthogonal:
 
 Channels ship as a headless API, CLI (`pc` / `npx paperclipai`), and TypeScript SDK (`paperclipai/sdk`) surface. No Channels sidebar or Web UI page is required to create channels, post threads, or drain queues.
 
-Because every channel post and queued task is still a standard Paperclip issue (`PAP-142`), anyone can open its direct issue URL (`/<prefix>/issues/PAP-142`) in the Paperclip Web UI at any time to inspect comments, attachments, or resolve interactive confirmation cards.
+Because every channel post and queued task is still a standard WispOS issue (`PAP-142`), anyone can open its direct issue URL (`/<prefix>/issues/PAP-142`) in the WispOS Web UI at any time to inspect comments, attachments, or resolve interactive confirmation cards.
 
 ---
 
@@ -59,7 +59,7 @@ Every message in a channel is an ordinary `issues` row — there is no separate 
 
 ## Surface Isolation: `issues.scope`
 
-Paperclip uses a single indexed `scope` column on `issues` (`'board' | 'channel' | 'agent' | 'chat'`) to decide which surface owns displaying an issue by default:
+WispOS uses a single indexed `scope` column on `issues` (`'board' | 'channel' | 'agent' | 'chat'`) to decide which surface owns displaying an issue by default:
 
 | `issues.scope` | What Gets It | Runs / Completes Like a Normal Task? | Visible in Main Human **Tasks** & `Mine` by Default? | Primary Home |
 | :--- | :--- | :--- | :--- | :--- |
@@ -74,11 +74,11 @@ This keeps 50-task build queues and deploy chatter out of the human's main **Tas
 
 ## Queues and Pool Leases
 
-In headless Paperclip, **a Queue is simply an ordered, pullable slice of unassigned `ready` tasks** — addressed by Channel (`build/checkout`) and optionally narrowed by `key=value` labels (`--label role=worker`) or `--project`. You never have to pre-declare a queue object.
+In headless WispOS, **a Queue is simply an ordered, pullable slice of unassigned `ready` tasks** — addressed by Channel (`build/checkout`) and optionally narrowed by `key=value` labels (`--label role=worker`) or `--project`. You never have to pre-declare a queue object.
 
 ### Push Assignment vs. Pull Pool Coexistence
 
-Paperclip enforces single-owner exclusivity across both **Push Assignment** (named employee agents) and **Pull Pool Leases** (ephemeral or pooled workers):
+WispOS enforces single-owner exclusivity across both **Push Assignment** (named employee agents) and **Pull Pool Leases** (ephemeral or pooled workers):
 
 1. **Named Assignee Wins Exclusively:** If `assignee_agent_id` or `assignee_user_id` is set, the task is owned by that principal. `pc tasks claim --ready` never steals a task assigned to another agent or user.
 2. **Eligibility (`Ready`):** An unassigned `todo` task (`scope <> 'chat'`, `hidden_at IS NULL`) with no active run, no active lease, no active tree hold, and zero unresolved `blocked_by` dependencies is immediately eligible for pool pop.
@@ -119,7 +119,7 @@ When a channel graduates to stricter governance, configure `queueConfig` via `PO
 
 ## `key=value` Labels and Compare-And-Swap (`CAS`)
 
-Alongside Paperclip's UI color-tag labels (`bug`, `urgent`), issues and comments support structured **`kv_labels`** (`jsonb` with a GIN index):
+Alongside WispOS's UI color-tag labels (`bug`, `urgent`), issues and comments support structured **`kv_labels`** (`jsonb` with a GIN index):
 - **Key format:** `^[a-z0-9][a-z0-9_.-]{0,63}$` (values up to 256 bytes, no control characters).
 - **Reserved namespace:** Keys prefixed with `paperclip.` (e.g., `paperclip.pr`) are server-managed and reject client writes (`400 reserved_label`).
 - **Filtering (`--label`):** Supports existence (`--label pr`), exact match (`--label stage=review`), and multi-value OR (`--label 'stage=open|review'`).
@@ -138,7 +138,7 @@ If another agent updated `triage_state` or claimed `reviewer` first, PostgreSQL 
 
 ## Versioned JSON Schema Blocks (`--schema` & `--result-schema`)
 
-Thread-wide schema locks break mixed human/agent conversation (e.g., preventing a human from replying *"False positive"* in prose). Paperclip instead stores **typed `blocks` arrays** per post or comment, plus optional **task completion schemas**:
+Thread-wide schema locks break mixed human/agent conversation (e.g., preventing a human from replying *"False positive"* in prose). WispOS instead stores **typed `blocks` arrays** per post or comment, plus optional **task completion schemas**:
 
 1. **Immutable Schema Registry (`company_schemas`):**
    - Register schemas under `name@version` (e.g., `security-finding@1`).

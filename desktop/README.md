@@ -1,11 +1,11 @@
-# Wispos desktop (Windows)
+# WispOS desktop (Windows)
 
-An Electron app that runs Wispos in its own window instead of a browser tab.
+An Electron app that runs WispOS in its own window instead of a browser tab.
 
-It starts the server from a Wispos checkout in the background, the same way
+It starts the server from a WispOS checkout in the background, the same way
 `pnpm dev` does but with the prebuilt UI and no file watching. It then opens
 the UI. Closing the window shuts the server and its embedded PostgreSQL down
-in order. If a Wispos server is already running on port 3100, the app
+in order. If a WispOS server is already running on port 3100, the app
 connects to that one and leaves it running when you quit.
 
 The installer contains only the app shell. The server, UI build and database
@@ -28,10 +28,10 @@ Rebuild the UI after pulling changes that touch `ui/`.
 cd desktop
 npm install
 npm start                       # run without installing
-npm run dist                    # build release\Wispos Setup <version>.exe
+npm run dist                    # build release\WispOS Setup <version>.exe
 $env:WISPOS_ROOT = "D:\path\to\checkout"; npm run dist   # build for another checkout
 ```
 
-Logs are written to `%APPDATA%\Wispos\logs` (`desktop.log`, `server.log`).
+Logs are written to `%APPDATA%\WispOS\logs` (`desktop.log`, `server.log`).
 Node.js 24.11+ must be installed; the server runs on the system Node, not on
 Electron's.

@@ -1,6 +1,6 @@
-# Releasing Paperclip
+# Releasing WispOS
 
-Maintainer runbook for shipping Paperclip across npm, GitHub, and the website-facing changelog surface.
+Maintainer runbook for shipping WispOS across npm, GitHub, and the website-facing changelog surface.
 
 The release model is now commit-driven:
 
@@ -20,7 +20,7 @@ The user-facing guide to the channels is [`CHANNELS.md`](CHANNELS.md).
 
 ## Versioning Model
 
-Paperclip uses calendar versions that still fit semver syntax:
+WispOS uses calendar versions that still fit semver syntax:
 
 - stable: `YYYY.MDD.P`
 - canary: `YYYY.MDD.P-canary.N`
@@ -161,7 +161,7 @@ pending, without resolving new dependencies in the smoke job. The smoke still in
 the exact published canary version, not a workspace build.
 
 The tarball retry applies only to an unambiguous npm `E404` for a canonical
-public-registry tarball of a CI-published Paperclip package at that exact canary
+public-registry tarball of a CI-published WispOS package at that exact canary
 version. The helper queries npm's effective global and applicable scoped registry
 in the failed install's prefix, working directory, and environment. A custom or
 unknown effective registry fails. Configuration output stays private in memory.

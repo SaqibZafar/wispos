@@ -42,7 +42,7 @@ a child under someone else's task checks the affected parent.
 
 Comments and task messages share the comment controls. Mentions are checked
 separately, so a permitted comment can still be denied for mentioning a protected
-agent. A denial rejects the entire operation. Structured Paperclip agent links
+agent. A denial rejects the entire operation. Structured WispOS agent links
 are mentions; an ordinary name in prose is not. Allowed mentions retain their
 existing context-link behavior and do not start execution or forward messages.
 New or changed mention-bearing text is checked; unrelated edits do not rescan

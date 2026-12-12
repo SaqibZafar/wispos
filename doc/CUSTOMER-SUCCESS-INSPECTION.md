@@ -1,8 +1,8 @@
 # Cloud customer-success inspection support
 
-Paperclip exposes `/api/customer-success/v1/run-authority`, `/run-liveness`,
+WispOS exposes `/api/customer-success/v1/run-authority`, `/run-liveness`,
 `/read`, `/read-v2` and `/read-v3` for the coordinated Cloud inspection broker. This foundation supports one registered
-Paperclip agent; bot creation, scheduling, scoring and reporting are separate.
+WispOS agent; bot creation, scheduling, scoring and reporting are separate.
 
 The authority endpoint is disabled unless
 `PAPERCLIP_CUSTOMER_SUCCESS_AUTHORITY_ENABLED=true`. It accepts only a strict,

@@ -17,7 +17,7 @@ unsupported for this setup. Follow
 Save the token as a personal or shared AI connection and select the execution
 environment. Copilot accounts saved before the split are listed under GitHub
 Copilot as well, and older `source=github&method=copilot-token` setup links
-redirect there. Paperclip uses its encrypted credential store, grants, access
+redirect there. WispOS uses its encrypted credential store, grants, access
 checks, reconnect/revocation, and activity logging. GitHub repository/MCP access
 uses its separate connection and grants. Copilot execution receives only the
 selected runtime token as `COPILOT_GITHUB_TOKEN`; ambient GitHub credentials
@@ -30,7 +30,7 @@ sends no model prompt. Authentication, entitlement/policy, installation, and
 unavailable-model errors are reported separately. Remote verification releases
 its owned login lease and does not fall back to the controller host.
 
-In an agent's **Harness / Runtime** settings, select **Paperclip Runner**,
+In an agent's **Harness / Runtime** settings, select **WispOS Runner**,
 **ACP agents**, **GitHub Copilot**, and a model from authenticated discovery.
 Saving and reopening retain `provider: acpx`, `acpxAgent: copilot`, and that exact
 model. Auto/default and unavailable models are rejected. The qualification
@@ -44,12 +44,12 @@ verifies the saved connection and exact model without sending a prompt.
 
 For Daytona, install the first-party Daytona provider and configure an execution
 environment with its saved API key and the matching release image. Environment
-assignment currently uses Paperclip's existing **Enable Environments** instance
+assignment currently uses WispOS's existing **Enable Environments** instance
 setting. Select that environment for connection verification and agent execution;
 successful local verification alone does not establish remote readiness. The
 admitted daemon and provider assets must belong to the same verified build.
 
-Core workflows use Paperclip's semantic questions, plans, and completion tools.
+Core workflows use WispOS's semantic questions, plans, and completion tools.
 Permission cards identify actual targets. Denied writes have no effects; Stop
 cancels unanswered permissions and refuses late answers. Provider death must
 expire stale input without replay. Detached work, native steering, native plan

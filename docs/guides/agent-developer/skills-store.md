@@ -3,7 +3,7 @@ title: The Skills Store
 summary: Browse, install, import, fork, and share the reusable skills your agents use
 ---
 
-The **Skills Store** is Paperclip's library of reusable skills. A skill is a markdown
+The **Skills Store** is WispOS's library of reusable skills. A skill is a markdown
 playbook that teaches an agent how to do a specific kind of work — triage an issue,
 write a wireframe, run QA acceptance, draft a release announcement. The Store is where
 people (and agents) discover those skills, install them into a company, and manage them
@@ -19,7 +19,7 @@ There are two distinct things people loosely call "the skills store":
 
 | Layer | What it is | Lives in |
 |---|---|---|
-| **The catalog** | A curated, read-only set of skills that ships with Paperclip | The `@paperclipai/skills-catalog` package |
+| **The catalog** | A curated, read-only set of skills that ships with WispOS | The `@paperclipai/skills-catalog` package |
 | **Your company library** | The skills actually installed in *your* company, which agents can run | The `company_skills` database table |
 
 The catalog is the shelf you browse. Your company library is the cart you've checked
@@ -35,7 +35,7 @@ directory containing a `SKILL.md` plus any supporting `references/`, `scripts/`,
 
 The catalog splits skills into two **kinds**:
 
-- **`bundled`** — first-party Paperclip skills (e.g. `issue-triage`, `task-planning`,
+- **`bundled`** — first-party WispOS skills (e.g. `issue-triage`, `task-planning`,
   `qa-acceptance`, `wireframe`, `github-pr-workflow`, `doc-maintenance`). These carry the
   reserved `paperclipai/paperclip/...` key namespace.
 - **`optional`** — additional curated skills you opt into (e.g. `agent-browser`,
@@ -75,7 +75,7 @@ A skill in your company library records where it originated. The Store shows thi
 
 | Source type | Badge | Meaning |
 |---|---|---|
-| `catalog` | Paperclip / catalog | Installed from the bundled catalog |
+| `catalog` | WispOS / catalog | Installed from the bundled catalog |
 | `github` | GitHub | Imported from a GitHub repo (pinned to a commit) |
 | `skills_sh` | skills.sh | Imported via the [skills.sh](https://skills.sh) registry (resolves to GitHub) |
 | `url` | URL | Imported from a raw markdown URL |
@@ -88,14 +88,14 @@ GitHub originals are read-only; use **Make a copy** to edit an independent local
 ### Thin wrappers for external live playbooks
 
 Some optional catalog skills intentionally do not vendor a third-party playbook. The
-`ramp` skill is the model: Paperclip ships the stable governance wrapper, source
+`ramp` skill is the model: WispOS ships the stable governance wrapper, source
 allowlist, and approval gates, then tells the agent to fetch Ramp's current published
 instructions from `agents.ramp.com` when the task starts.
 
 Use this pattern only when the external provider's setup flow changes often enough that
-a vendored snapshot would go stale, and when Paperclip can keep the safety boundary in
+a vendored snapshot would go stale, and when WispOS can keep the safety boundary in
 the wrapper. For financial, legal, or account-control domains, the wrapper must require
-Paperclip approvals before spend, incorporation, account authorization, card issuance,
+WispOS approvals before spend, incorporation, account authorization, card issuance,
 data sharing, or other irreversible actions. The tradeoff should be documented in the
 skill or PR so reviewers can evaluate freshness against external-instruction risk. If
 the provider mixes official and community playbooks on the same host, the wrapper must
@@ -123,7 +123,7 @@ upstream catalog skill has changed.
 Open **Skills → Sources → Import from GitHub** (also in the **New** menu), choose a connected repository or
 click **… or add public repo by URL** to paste a GitHub.com repository URL, then choose **Find skills**. The searchable list
 combines repositories from all GitHub connections you can access, with duplicates
-removed. Paperclip automatically uses an authorized connection for the chosen
+removed. WispOS automatically uses an authorized connection for the chosen
 repository. Pasted URLs also use your authorized connections when available,
 including public repositories outside the list. Public repositories can use
 anonymous access when no connection succeeds; private repositories require access.
@@ -173,7 +173,7 @@ manifests without retaining every package's content.
 
 This is the default for new imports, including skills that share agents, scripts,
 policies, or sibling skills.
-Paperclip saves supported repository files at the scanned commit. The skill checkboxes
+WispOS saves supported repository files at the scanned commit. The skill checkboxes
 control which entrypoints appear in the company library; unselected helper skills
 remain available as supporting files. Add the imported skills to an agent to use
 that repository in its runtime. **View files** shows exactly what
@@ -253,7 +253,7 @@ results. Selection opens only after the full scan completes. Importing displays
 an animated saving state while complete local packages are prepared. Animations
 respect reduced-motion preferences.
 
-Paperclip fetches one shallow Git snapshot, preserving committed bytes and executable
+WispOS fetches one shallow Git snapshot, preserving committed bytes and executable
 permissions without checking out or running repository code. Download progress shows
 Git's measured receiving and preparing percentages before discovery begins. The server
 requires Git. Downloads are limited to 128 MiB and three minutes; at most two downloads
@@ -284,7 +284,7 @@ Source APIs live beneath `/api/companies/:companyId/skill-sources`:
 
 ### Import from an external source
 
-Paste a source and Paperclip fetches and imports it. Accepted forms include:
+Paste a source and WispOS fetches and imports it. Accepted forms include:
 
 - A GitHub repo or subfolder URL (`https://github.com/owner/repo/tree/<ref>/skills/foo`)
 - A short `owner/repo` or `owner/repo/skill` reference

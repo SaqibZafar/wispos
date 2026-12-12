@@ -21,7 +21,7 @@ The protocol works like this:
    `ui://` resource. `_meta.ui.visibility` lists who may call the tool:
    - `"model"` means the agent can call it. The default is `["model", "app"]`.
    - A tool marked `["app"]` is hidden from the agent and only the view can call it.
-   - Paperclip also reads the deprecated flat key `_meta["ui/resourceUri"]`.
+   - WispOS also reads the deprecated flat key `_meta["ui/resourceUri"]`.
 2. **The resource is an HTML document.** `resources/read` returns it with the
    mime type `text/html;profile=mcp-app`. The resource's `_meta.ui` can also
    carry:
@@ -53,11 +53,11 @@ So views need a direct MCP connection, and Circleback is now a native catalog
 app. When an app has a native entry, search prefers it over its aggregator
 listing. See [CONNECTION-SEARCH.md](./CONNECTION-SEARCH.md).
 
-## How Paperclip implements it
+## How WispOS implements it
 
 | Layer | What happens | Code |
 | --- | --- | --- |
-| Client capability | Paperclip advertises `extensions["io.modelcontextprotocol/ui"]` when it initializes an MCP session. | `server/src/services/mcp-http.ts` |
+| Client capability | WispOS advertises `extensions["io.modelcontextprotocol/ui"]` when it initializes an MCP session. | `server/src/services/mcp-http.ts` |
 | Catalog | Each tool's normalized `_meta.ui` is kept in `tool_catalog_entries.ui_meta`. It is not part of the version hash, so adding a view never quarantines a reviewed tool. | `server/src/services/tool-access/catalog/` |
 | Agent tool list | Tools whose visibility omits `"model"` are not listed to agents and cannot be called by them. | `isModelVisibleTool` in `server/src/services/tool-gateway.ts` |
 | Recording | Each successful call to a tool with a view stores one `tool_mcp_app_views` row: issue, run, agent, connection, the redacted arguments and the redacted `CallToolResult`. The tool result `_meta` is kept here and never sent to the agent. Recording is best effort and never fails the agent's call. | `server/src/services/mcp-app-views.ts` |
@@ -75,11 +75,11 @@ in the folded tool history. Other app views keep their normal reply placement.
 
 The view runs in a `srcdoc` iframe with `sandbox="allow-scripts allow-popups
 allow-popups-to-escape-sandbox"`. It never gets `allow-same-origin`. Its origin
-is therefore opaque, so it cannot read Paperclip's DOM, cookies or storage, and
-it cannot call the Paperclip API.
+is therefore opaque, so it cannot read WispOS's DOM, cookies or storage, and
+it cannot call the WispOS API.
 
 The spec's double-iframe proxy on a separate origin solves the same problem for
-hosts that render on their own origin. Paperclip uses a single opaque-origin
+hosts that render on their own origin. WispOS uses a single opaque-origin
 frame instead and installs the CSP itself:
 
 - The CSP is a `<meta http-equiv>` placed before any of the view's markup.
@@ -103,7 +103,7 @@ The host answers view requests as follows:
   `structuredContent` are kept; other content is dropped.
 - `ui/request-display-mode` honors the view's declared `availableDisplayModes`.
   The host offers `inline` and `fullscreen` (no picture-in-picture) and answers
-  with the resulting mode. Full screen is a Paperclip dialog; switching modes
+  with the resulting mode. Full screen is a WispOS dialog; switching modes
   starts the view again in its new place, since a moved iframe always reloads.
   The view gets `host-context-changed` with the new mode and its container
   (a fixed `height` and `width` in full screen, `maxHeight` inline) and again

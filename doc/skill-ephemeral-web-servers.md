@@ -9,7 +9,7 @@ logs, traffic switching or readiness/draining for volume removal.
 
 ## Ownership and publication
 
-`managed` is Paperclip ownership. Its locator is null; editability does not depend
+`managed` is WispOS ownership. Its locator is null; editability does not depend
 on a directory's position beneath a managed root. Existing policies normalize it
 to `workspace`, the policy category previously used by managed local skills.
 Repository provenance and tracking remain separate from installed content. Forks

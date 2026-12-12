@@ -24,7 +24,7 @@ export function ProjectGitConnectionChoice({ companyId, projectId, value, onChan
         {available?.map(({ option }) => <option key={option.grantId} value={option.grantId}>{option.login} · {option.connectionName}</option>)}
       </NativeSelect>
     </label>
-    <p className="text-xs text-muted-foreground">Allow Paperclip to prepare and maintain this project's private repositories with this connection until you revoke access. Task runs keep their own identity.</p>
+    <p className="text-xs text-muted-foreground">Allow WispOS to prepare and maintain this project's private repositories with this connection until you revoke access. Task runs keep their own identity.</p>
     {optionsView.kind === "error" && <QueryErrorState size="inline" error={optionsView.error} action="load your GitHub connections" onRetry={optionsView.retry} retrying={optionsView.isFetching} />}
     {available?.length === 0 && optionsView.kind !== "error" && <p role="status" className="text-sm text-muted-foreground">Connect your GitHub account and give it access to this project's private repositories.</p>}
     {onConnect && <Button type="button" variant="link" disabled={disabled} onClick={onConnect}>Connect GitHub</Button>}

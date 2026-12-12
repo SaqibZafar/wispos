@@ -3,7 +3,7 @@ title: Approvals
 summary: Governance flows for hiring and strategy
 ---
 
-Paperclip includes approval gates that keep authorized users in control of key decisions.
+WispOS includes approval gates that keep authorized users in control of key decisions.
 
 ## Approval Types
 

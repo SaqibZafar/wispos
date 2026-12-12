@@ -131,7 +131,7 @@ describe("resolveQueuedMessageSender", () => {
     });
   });
 
-  it("resolves another human sender and restricts avatar photos to Paperclip assets", () => {
+  it("resolves another human sender and restricts avatar photos to WispOS assets", () => {
     const paperclipPhoto = makeEntry({
       id: "c-other",
       body: "Please check mobile too",

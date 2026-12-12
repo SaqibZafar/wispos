@@ -6,11 +6,11 @@ Status: ready for CTO review. Final voice/copy pass pending sign-off.
 
 ## TL;DR
 
-Paperclip now governs every MCP tool call an agent makes. Operators install managed connections, define profiles and policies, approve high-risk actions, and read an append-only audit log. Default-deny on unknown tools; quarantine on schema drift; approval required by default for writes; trust rules to lift human-in-the-loop on safe repeats.
+WispOS now governs every MCP tool call an agent makes. Operators install managed connections, define profiles and policies, approve high-risk actions, and read an append-only audit log. Default-deny on unknown tools; quarantine on schema drift; approval required by default for writes; trust rules to lift human-in-the-loop on safe repeats.
 
 ## Why this exists
 
-Agents that can call arbitrary MCP tools can also leak data, modify accounts, or run destructive operations the operator never approved. Previous Paperclip releases relied on the agent's runtime trusting whatever MCP server it was pointed at. That is the wrong default for production. MCP Access Governance moves the trust boundary to Paperclip itself: every call is selected, evaluated, audited, and (when needed) gated on a human.
+Agents that can call arbitrary MCP tools can also leak data, modify accounts, or run destructive operations the operator never approved. Previous WispOS releases relied on the agent's runtime trusting whatever MCP server it was pointed at. That is the wrong default for production. MCP Access Governance moves the trust boundary to WispOS itself: every call is selected, evaluated, audited, and (when needed) gated on a human.
 
 ## What's new for operators
 
@@ -27,7 +27,7 @@ Agents that can call arbitrary MCP tools can also leak data, modify accounts, or
 
 ## What's new for agents
 
-- Agents speak MCP only to the Paperclip gateway. The gateway returns the agent's effective tool list, validates each call against profile + policies, and records the result.
+- Agents speak MCP only to the WispOS gateway. The gateway returns the agent's effective tool list, validates each call against profile + policies, and records the result.
 - When a call resolves to `require_approval`, the agent's call blocks until a human decides. The agent does not see *why* a call was denied — that detail is in the audit log for the operator. This is deliberate: agents must not learn to route around denials.
 - Tool call arguments and results are subject to a redaction plan recorded on each call event.
 
@@ -64,7 +64,7 @@ There is no downgrade path that preserves audit history. If you must roll back, 
 - Trust rules match exact argument shapes only. Pattern-based trust rules are post-v1.
 - Rate limits are per-policy, not cross-policy aggregates.
 - Action request expiry is fixed by policy; approvers cannot extend from the UI.
-- Endpoint mode (Paperclip's own `/mcp` surface) is not subject to the profile/policy stack.
+- Endpoint mode (WispOS's own `/mcp` surface) is not subject to the profile/policy stack.
 - Local stdio runtime slots do not migrate across workers; capacity is per-worker, not per-cluster.
 
 ## Verification commands

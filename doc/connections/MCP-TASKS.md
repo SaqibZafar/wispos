@@ -2,24 +2,24 @@
 
 Some provider actions take minutes: a CI run, a deploy, a batch job. An MCP
 server that supports **Tasks** answers such a `tools/call` with a durable task
-handle instead of the result. Paperclip stores that handle, waits on it, and
+handle instead of the result. WispOS stores that handle, waits on it, and
 hands the agent the final result exactly as a quick call would return it. If
-the call outlives its timeout, or Paperclip restarts or deploys mid-call, the
+the call outlives its timeout, or WispOS restarts or deploys mid-call, the
 work is not lost and is never started a second time.
 
 ## In plain words
 
 Without Tasks, an agent that asks an app to do something slow has to hold the
-line until the app finishes. If the wait is too long, or Paperclip restarts,
+line until the app finishes. If the wait is too long, or WispOS restarts,
 the answer is lost, and calling again may start the work a second time.
 
 With Tasks, the app answers straight away with a ticket ("task") and does the
-work in the background. Paperclip keeps the ticket and checks on it every few
+work in the background. WispOS keeps the ticket and checks on it every few
 seconds. When the work is done, the agent gets the result as if the call had
-simply been slow. If Paperclip restarts, it picks the ticket up again. It never
+simply been slow. If WispOS restarts, it picks the ticket up again. It never
 asks the app to start the same work twice.
 
-A task can also stop and ask a question ("approve this deploy?"). Paperclip
+A task can also stop and ask a question ("approve this deploy?"). WispOS
 turns that into a question card on the task, and the person's answer goes back
 to the app.
 
@@ -30,9 +30,9 @@ to the app.
 | A long action is running | The agent's turn shows the tool as running. The agent keeps waiting, or is told to call again later. |
 | The app asks a question | A **Tool needs input** card with the app's question. Answering it wakes the agent, which carries on. |
 | The app reports a failure | The agent receives a tool error with the app's message. |
-| Someone presses **Stop** on the run | Paperclip tells the app to cancel the work. |
+| Someone presses **Stop** on the run | WispOS tells the app to cancel the work. |
 | The app no longer has the task | The agent is told the result is gone and to run the action again. |
-| Paperclip restarts mid-action | Nothing to do. The run resumes and the result arrives once. |
+| WispOS restarts mid-action | Nothing to do. The run resumes and the result arrives once. |
 
 ### Try it yourself
 
@@ -47,20 +47,20 @@ keys, and its "work" is a timer. The steps take about 10 minutes.
    ```
 
    Open `http://127.0.0.1:8849/` to watch its tasks live.
-2. In Paperclip, open **Instance settings → Experimental** and turn on
+2. In WispOS, open **Instance settings → Experimental** and turn on
    **Durable app actions (MCP Tasks)**.
 3. Open **Apps → Connect your own MCP server**, paste
    `http://127.0.0.1:8849/mcp`, and choose **Check link**. Six actions appear.
 4. Give an agent a task such as: *"Call the connected app tool `slow_report`
    with `{"topic": "uptime", "seconds": 45}`. If it says the app is still
    working, call it again with the same arguments. Post the report."* The
-   agent must be one that receives app tools: a Paperclip runner agent or a
+   agent must be one that receives app tools: a WispOS runner agent or a
    Codex agent. Plain local OpenCode and Claude agents do not get app tools
    yet.
 5. Try the other tools the same way: `needs_approval` (answer the card),
    `will_fail`, `cancellable` (press **Stop** while it runs), and `expires`.
 6. To see a restart, start `slow_report` with `"seconds": 120`, stop the
-   Paperclip server, and start it again. The report still arrives once. On the
+   WispOS server, and start it again. The report still arrives once. On the
    demo's status page, `slow_report` was started one time.
 
 The package [README](../../packages/kv-demo-mcp-server/README.md) lists the
@@ -72,7 +72,7 @@ MCP Tasks are behind the experimental setting **Durable app actions (MCP
 Tasks)** (`enableMcpTasks`), off by default. Find it under Instance settings →
 Experimental.
 
-- **Off:** Paperclip never declares `io.modelcontextprotocol/tasks`, so servers
+- **Off:** WispOS never declares `io.modelcontextprotocol/tasks`, so servers
   never return a task and every call behaves as before. Nothing polls, attaches
   to, or wakes for stored tasks, and they do not keep an idle host awake.
 - **On:** everything below applies. Turning it off later stops new tasks;
@@ -83,7 +83,7 @@ Experimental.
 - Specification: [MCP Tasks extension, 2026-07-28](https://github.com/modelcontextprotocol/ext-tasks)
   ([overview](https://modelcontextprotocol.io/extensions/tasks/overview)).
 - Extension id: `io.modelcontextprotocol/tasks`. It is defined for stateless MCP
-  (2026-07-28), so Paperclip uses it only with servers on that version. See
+  (2026-07-28), so WispOS uses it only with servers on that version. See
   [MCP-PROTOCOL-VERSIONS.md](./MCP-PROTOCOL-VERSIONS.md).
 - Input requests use the multi round-trip shape
   ([MRTR](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr)).
@@ -104,22 +104,22 @@ The protocol works like this:
    balancers route it to the instance holding the task.
 
 Optional `notifications/tasks` over `subscriptions/listen` are not used;
-Paperclip polls, which the specification makes the default.
+WispOS polls, which the specification makes the default.
 
-## How Paperclip implements it
+## How WispOS implements it
 
 | Step | What happens | Code |
 | --- | --- | --- |
 | Declare | Only the HTTP `tools/call` and `tasks/*` requests declare the extension. Discovery, listings, and local (stdio) servers do not, so no other path can receive a task it cannot handle. | `mcpHttpRequestInit(..., { declareTasks })` in `server/src/services/mcp-http.ts` |
-| Record | A returned task is stored before Paperclip waits on it: a `tool_mcp_tasks` row linked to the call, run, task, connection, and grant. | `createMcpTaskRecord` in `server/src/services/tool-gateway.ts` |
+| Record | A returned task is stored before WispOS waits on it: a `tool_mcp_tasks` row linked to the call, run, task, connection, and grant. | `createMcpTaskRecord` in `server/src/services/tool-gateway.ts` |
 | Wait | The live call polls `tasks/get` at the server's `pollIntervalMs` (kept between 0.2 s and 5 s) until the normal tool timeout. A completed task's `result` then goes through the same validation, redaction, and recording as a direct result. | `waitForMcpTask` |
 | Hand off | If the timeout passes or the caller disconnects, the agent is told the app is still working and to call the tool again with the same arguments. The row keeps the task and background polling takes over. | `provider_task_pending` |
 | Attach | A call with the same endpoint, tool, full arguments, grant, agent, task, and actor attaches to the undelivered task instead of sending `tools/call` again. So does a retry with the same idempotency key, including after a crash mid-wait; the same key with other arguments is refused and leaves the original retry intact. One holder at a time (a lease): a second simultaneous caller is told to call again. | `findAttachableMcpTask`, `mcpTaskForKeyedRetry`, `claimMcpTask` |
 | Deliver | A completed task counts as delivered only once its result is recorded on the call. A crash in between leaves it collectable again. | `markMcpTaskDelivered` |
 | Restart | Background work reads pending rows at startup and polls each at its next deadline, with each request bounded to 30 s. It rechecks the same access a live call needs (grant, audience, delegation). When a task settles, or asks a new question, after its run has ended, the assignee is woken once; the agent's repeated call collects the result or shows the question. | `pollDueMcpTasks`, `server/src/services/mcp-task-work.ts` |
-| Input | URL requests show the provider link, as for a direct request; Paperclip never answers them for the person. Form requests become a question card on the task, built and answered as in [MCP-ELICITATION.md](./MCP-ELICITATION.md) (human-only, typed fields; skip sends `decline`, other endings `cancel`); only the person's answer is sent with `tasks/update`. Other requests (sampling, roots) stop with a clear "needs input" error. | `planMcpTaskInput` |
+| Input | URL requests show the provider link, as for a direct request; WispOS never answers them for the person. Form requests become a question card on the task, built and answered as in [MCP-ELICITATION.md](./MCP-ELICITATION.md) (human-only, typed fields; skip sends `decline`, other endings `cancel`); only the person's answer is sent with `tasks/update`. Other requests (sampling, roots) stop with a clear "needs input" error. | `planMcpTaskInput` |
 | Cancel | Stopping the run sends `tasks/cancel` and marks the row cancelled. Closing the task or stopping its run does the same for a task in the background; a later call reports the cancellation and never revives it. A caller that only disconnects keeps the task. | `cancelMcpTaskRecord`, `mcpTaskStopReason` |
-| Finish | `failed` becomes a tool error with the provider's message. An unknown task (`-32602`) or a passed TTL becomes a clear error telling the agent to run the action again. Nothing waits forever: every task stops being tracked after its TTL, and seven days after Paperclip first saw it at most. | `provider_task_failed`, `provider_task_expired` |
+| Finish | `failed` becomes a tool error with the provider's message. An unknown task (`-32602`) or a passed TTL becomes a clear error telling the agent to run the action again. Nothing waits forever: every task stops being tracked after its TTL, and seven days after WispOS first saw it at most. | `provider_task_failed`, `provider_task_expired` |
 
 ### What is stored
 
@@ -143,7 +143,7 @@ Paperclip polls, which the specification makes the default.
 | `provider_task_pending` | Still working at the timeout, or the caller left | Call the same tool again with the same arguments |
 | `provider_interaction_required` | The app needs the person to open a link | Wait for the person, then call again |
 | `elicitation_required` | The app asked a question; a card is on the task | Wait for the answer, then call again |
-| `provider_input_required` | The app needs input Paperclip cannot collect | Ask the person to finish in the app |
+| `provider_input_required` | The app needs input WispOS cannot collect | Ask the person to finish in the app |
 | `provider_task_failed` | The app reported a failure | Treat as a tool error |
 | `provider_task_cancelled` | The app cancelled, or the run was stopped | Run again if still needed |
 | `provider_task_expired` | The app no longer has the task | Run the action again |
@@ -163,7 +163,7 @@ Paperclip polls, which the specification makes the default.
   expired, no row has a next poll and no query or provider request runs.
 
 This is the narrow exception in `rules/sleep-aware-background-work.mdc`: the
-provider offers no wake Paperclip can receive, so an active task is polled.
+provider offers no wake WispOS can receive, so an active task is polled.
 Polling stops with the task. A pending task is an idle-sleep blocker
 (`tool_mcp_tasks` in `idle-sleep-safety.ts`), so a host that sleeps when idle
 stays awake until every task is settled. Recovery runs even when heartbeat
@@ -182,7 +182,7 @@ returns to approved, and its next execution attaches to the same task.
 
 ## Live check with the demo app (2026-11-13)
 
-One local Paperclip (`test-drive`, embedded database, `enableMcpTasks` on), the
+One local WispOS (`test-drive`, embedded database, `enableMcpTasks` on), the
 demo app connected through **Connect your own MCP server**, and a Codex agent
 on a small model. Each behaviour was one task given to the agent in plain
 words.
@@ -205,9 +205,9 @@ the task. Agent-facing errors now leave that record out; the audit keeps it.
 
 What the run also showed, outside Tasks itself:
 
-- Only Paperclip runner and Codex agents receive app tools. A plain local
+- Only WispOS runner and Codex agents receive app tools. A plain local
   OpenCode agent did not see the demo's tools and called the app directly with
-  `curl`, bypassing Paperclip.
+  `curl`, bypassing WispOS.
 - The running-tool row and the agent's error text show the internal tool name
   of a custom connection, including the connection ID
   (`mcp.app-gallery-link-<id>-<hash>:slow-report`).

@@ -3,7 +3,7 @@ title: How Delegation Works
 summary: How the CEO assigns work when delegation is part of the requested scope
 ---
 
-Paperclip supports delegation through task assignments and optional parent relationships. Work can stay on the current task. This guide describes the lifecycle when delegation is part of the requested work.
+WispOS supports delegation through task assignments and optional parent relationships. Work can stay on the current task. This guide describes the lifecycle when delegation is part of the requested work.
 
 ## The Delegation Lifecycle
 

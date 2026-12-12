@@ -1,4 +1,4 @@
-// Records which Wispos checkout the desktop app runs. The installer bundles only
+// Records which WispOS checkout the desktop app runs. The installer bundles only
 // the Electron shell; the server, UI build and database live in this checkout.
 import { writeFileSync } from "node:fs";
 import path from "node:path";

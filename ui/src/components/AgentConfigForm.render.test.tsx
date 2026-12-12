@@ -71,9 +71,9 @@ vi.mock("../api/secrets", () => ({ secretsApi: mockSecretsApi }));
 vi.mock("../lib/clipboard", () => ({ copyTextToClipboard: vi.fn() }));
 vi.mock("../context/CompanyContext", () => ({
   useCompany: () => ({
-    companies: [{ id: "company-1", name: "Paperclip", issuePrefix: "CO" }],
+    companies: [{ id: "company-1", name: "WispOS", issuePrefix: "CO" }],
     selectedCompanyId: "company-1",
-    selectedCompany: { id: "company-1", name: "Paperclip", issuePrefix: "CO" },
+    selectedCompany: { id: "company-1", name: "WispOS", issuePrefix: "CO" },
     selectionSource: "bootstrap",
     loading: false,
     error: null,
@@ -380,9 +380,9 @@ describe("AgentConfigForm session replay masking", () => {
   it("offers Google Antigravity in the Harness dropdown, displays its logo, exposes Daytona and Unikraft environments, and saves native ACPX config", async () => {
     mockEnvironmentsApi.list.mockResolvedValue([
       makeEnvironment({ id: "local-1", name: "Local", driver: "local" }),
-      makeEnvironment({ id: "daytona-sbx", name: "Paperclip Sandbox", driver: "sandbox", config: { provider: "daytona" } }),
-      makeEnvironment({ id: "daytona-plugin", name: "Paperclip Sandbox (Daytona)", driver: "plugin", config: { pluginKey: "paperclip-cloud.plugin-agent-computer", driverKey: "daytona-tasks" } }),
-      makeEnvironment({ id: "unikraft-computer", name: "Paperclip Computer", driver: "plugin", config: { pluginKey: "paperclip-cloud.plugin-agent-computer", driverKey: "tasks" } }),
+      makeEnvironment({ id: "daytona-sbx", name: "WispOS Sandbox", driver: "sandbox", config: { provider: "daytona" } }),
+      makeEnvironment({ id: "daytona-plugin", name: "WispOS Sandbox (Daytona)", driver: "plugin", config: { pluginKey: "paperclip-cloud.plugin-agent-computer", driverKey: "daytona-tasks" } }),
+      makeEnvironment({ id: "unikraft-computer", name: "WispOS Computer", driver: "plugin", config: { pluginKey: "paperclip-cloud.plugin-agent-computer", driverKey: "tasks" } }),
     ]);
     mockInstanceSettingsApi.getExperimental.mockResolvedValue({
       enableEnvironments: true,
@@ -447,9 +447,9 @@ describe("AgentConfigForm session replay masking", () => {
       envTrigger!.click();
     });
     await flushReact();
-    expect(document.body.textContent).toContain("Paperclip Sandbox");
-    expect(document.body.textContent).toContain("Paperclip Sandbox (Daytona)");
-    expect(document.body.textContent).toContain("Paperclip Computer");
+    expect(document.body.textContent).toContain("WispOS Sandbox");
+    expect(document.body.textContent).toContain("WispOS Sandbox (Daytona)");
+    expect(document.body.textContent).toContain("WispOS Computer");
 
     await clickByText(container, "Save");
     expect(onSave).toHaveBeenCalledTimes(1);

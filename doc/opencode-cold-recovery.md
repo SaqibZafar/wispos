@@ -200,7 +200,7 @@ pnpm --filter @paperclipai/server exec vitest run --config vitest.config.ts \
   src/__tests__/native-harness-backup-expiration-config.test.ts
 ```
 
-The opt-in Linux qualification requires two locally cached Paperclip images with
+The opt-in Linux qualification requires two locally cached WispOS images with
 full immutable image IDs and different OpenCode proxy hashes. Both images must
 have the same Linux architecture and the standard qualified provider pack. The
 new image must include the packaged Runner binary at

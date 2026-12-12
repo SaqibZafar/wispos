@@ -1,6 +1,6 @@
 # Release Automation Setup
 
-This document covers the GitHub and npm setup required for the current Paperclip release model:
+This document covers the GitHub and npm setup required for the current WispOS release model:
 
 - automatic canaries from `master`
 - manual stable promotion from a chosen source ref
@@ -29,7 +29,7 @@ Required files:
 
 ## 2. Configure npm Trusted Publishing
 
-Do this for every public package that Paperclip publishes.
+Do this for every public package that WispOS publishes.
 
 At minimum that includes:
 
@@ -104,7 +104,7 @@ Only after that should you remove old token-based access.
 After trusted publishing works:
 
 1. revoke any repository or organization `NPM_TOKEN` secrets used for publish
-2. revoke any personal automation token that used to publish Paperclip
+2. revoke any personal automation token that used to publish WispOS
 3. if npm offers a package-level setting to restrict publishing to trusted publishers, enable it
 
 Goal:
@@ -467,7 +467,7 @@ checks and the debug warm-up. It looks the key up first and, on a miss, runs
 `cargo clean --release -p paperclip-runner-core` and then the package's
 `build:binary` (the exact command the readers run) before saving, so the entry
 carries no test-profile variants. In the trusted PR workflow, the Typecheck,
-Build and Canary Dry Run jobs and the two Verify Paperclip Runner lanes that
+Build and Canary Dry Run jobs and the two Verify WispOS Runner lanes that
 build the crate (`rust` and the final vitest shard) restore the entry
 read-only right after the dependency restore. On a hit, `mark-current` sets
 the mtime of every restored artifact to now, so cargo's freshness check sees

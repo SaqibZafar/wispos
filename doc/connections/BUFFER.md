@@ -2,7 +2,7 @@
 
 Updated: 2026-12-10. Status: `mcp-api-key` (personal Buffer API key sent as a
 Bearer token to `https://mcp.buffer.com/mcp`) is the sole active connection
-method for hosted and self-hosted Paperclip deployments (all 24 tools,
+method for hosted and self-hosted WispOS deployments (all 24 tools,
 including post analytics `get_aggregated_post_metrics`, live-verified on
 staging on 2026-12-10). Both OAuth paths (`managed` via Paperclip Cloud's
 `buffer.mcp` broker and `mcp-oauth` via local DCR) are omitted from
@@ -16,17 +16,17 @@ connection rows remain backward-compatible on the server.
 
 Buffer (`buffer.com`) manages social media channels, post drafts, queues,
 schedules, content ideas, reusable post templates, and post analytics. It
-appears in Apps and uses Paperclip's shared remote-MCP connection, vault,
+appears in Apps and uses WispOS's shared remote-MCP connection, vault,
 catalog, grants, policies, gateway, agent instructions, and audit trail. It is
-a resource connection, not Paperclip sign-in. No plugin, database migration, or
+a resource connection, not WispOS sign-in. No plugin, database migration, or
 provider-specific server adapter is required.
 
-Paperclip connects to Buffer's hosted MCP server at `https://mcp.buffer.com/mcp`
+WispOS connects to Buffer's hosted MCP server at `https://mcp.buffer.com/mcp`
 (Streamable HTTP) with a single method:
 
 - `mcp-api-key`: a personal Buffer API key created in **Settings → API**
   (`https://publish.buffer.com/settings/api`), sent in the
-  `Authorization: Bearer <key>` header. Works on hosted Paperclip deployments
+  `Authorization: Bearer <key>` header. Works on hosted WispOS deployments
   and local installs without Cloud enrollment or OAuth allowlisting, and
   includes all 24 tools including post metrics (`get_aggregated_post_metrics`).
   Matches Buffer's official guidance for non-listed AI tools
@@ -38,12 +38,12 @@ search and Browse prefer this built-in Buffer connector over Composio.
 
 ## Service involvement
 
-Buffer hosts the MCP resource at `https://mcp.buffer.com/mcp`. Paperclip stores
+Buffer hosts the MCP resource at `https://mcp.buffer.com/mcp`. WispOS stores
 the personal Buffer API key as a secret reference in the instance vault, sends
 it in the `Authorization: Bearer <key>` header to discover tools with
 `tools/list`, and sends credentials only through the governed gateway.
 
-Neither Paperclip ID nor Paperclip Cloud's OAuth broker participates for
+Neither WispOS ID nor Paperclip Cloud's OAuth broker participates for
 `mcp-api-key`; credentials stay instance-local. (The dormant `buffer.mcp` broker
 profile remains off in Paperclip Cloud because `https://mcp.buffer.com/mcp`
 rejects Buffer App Client OAuth tokens with HTTP `401`.)
@@ -86,7 +86,7 @@ Notes on Buffer's MCP endpoint (verified 2026-12-08 and 2026-12-10):
 - **`mcp-api-key` (sole active method):** Personal Buffer API keys do not use
   OAuth scope strings; a personal key carries the account's full Buffer MCP
   surface across all organizations and channels, including post metrics
-  (`get_aggregated_post_metrics`). Paperclip enforces per-tool access control
+  (`get_aggregated_post_metrics`). WispOS enforces per-tool access control
   (Allowed / Ask first / Off) and new-tool quarantine (`quarantineNewEntries:
   true`) in the gateway.
 
@@ -102,7 +102,7 @@ backward compatibility with previously persisted rows:
     `https://auth.buffer.com/.well-known/oauth-authorization-server`,
     authorize `https://auth.buffer.com/auth`, token
     `https://auth.buffer.com/token`, DCR `https://auth.buffer.com/reg`,
-    Paperclip callback `/api/tools/oauth/callback`.
+    WispOS callback `/api/tools/oauth/callback`.
   - Protocol behavior: `auth.buffer.com` advertises `authorization_code`,
     `refresh_token` (single-use rotating refresh tokens with ~1 hour access
     tokens), PKCE `S256`, public clients (`token_endpoint_auth_method: "none"`),
@@ -138,7 +138,7 @@ backward compatibility with previously persisted rows:
 
 1. In Buffer, open **Settings → API** (`https://publish.buffer.com/settings/api`)
    and create a personal API key.
-2. In Paperclip, open **Apps → Browse → Buffer**, paste the key, and connect.
+2. In WispOS, open **Apps → Browse → Buffer**, paste the key, and connect.
 3. On the connection's **Permissions** screen, verify the discovered actions
    (read and write actions start **Allowed**; switch any write or delete action
    to **Ask first** or **Off** if desired) and optionally run `get_account` or
@@ -148,7 +148,7 @@ backward compatibility with previously persisted rows:
    when you connect; the editor is kept on the settings page rather than the
    initial connect screen).
 
-To disconnect, remove the connection in Paperclip (and optionally revoke the
+To disconnect, remove the connection in WispOS (and optionally revoke the
 key in Buffer **Settings → API**).
 
 ## Provider consent, rate-limit, and safety notes
@@ -206,7 +206,7 @@ Permissions screen.
 
 Buffer's official vector icon from `https://buffer.com/icons/favicon.svg` uses
 a single `<path>` with a `<style>` media query switching between `#231F20`
-(light) and `#FFFFFF` (dark). Because Paperclip's brand asset validator rejects
+(light) and `#FFFFFF` (dark). Because WispOS's brand asset validator rejects
 inline `@media` theme queries, the exact official path and `viewBox="0 0 512 512"`
 were split into separate light and dark SVG assets:
 
@@ -247,7 +247,7 @@ were split into separate light and dark SVG assets:
     found 0 leaks across connection, grants, catalog, activity, and server logs.
 - **2026-12-10 live staging Cloud OAuth finding (`buffer.mcp`):**
   - End-to-end staging OAuth (`my-staging.paperclip.app`) confirmed Buffer's
-    registered App Client signs users in and returns sealed tokens to Paperclip
+    registered App Client signs users in and returns sealed tokens to WispOS
     when RFC 8707 `resource` is omitted, but `https://mcp.buffer.com/mcp`
     rejects Buffer App Client tokens with HTTP `401` (Buffer App Clients only
     authenticate against Buffer's GraphQL API at `https://api.buffer.com`,

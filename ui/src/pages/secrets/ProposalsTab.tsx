@@ -204,7 +204,7 @@ function PendingProposal({
                   disabled={!canDecide || decision.isBusy}
                   className="font-normal"
                 >
-                  {defaultVaultId ? null : <option value="">Paperclip</option>}
+                  {defaultVaultId ? null : <option value="">WispOS</option>}
                   {vaults.map((vault) => (
                     <option key={vault.id} value={vault.id}>
                       {vault.displayName}

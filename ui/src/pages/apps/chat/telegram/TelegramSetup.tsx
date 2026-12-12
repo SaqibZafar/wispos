@@ -382,7 +382,7 @@ export function TelegramSetup() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {repairing
-                ? "Verify this same BotFather bot and refresh its Paperclip transport and command menu. Leave the token blank to reuse the saved token."
+                ? "Verify this same BotFather bot and refresh its WispOS transport and command menu. Leave the token blank to reuse the saved token."
                 : "Create a dedicated bot with BotFather, then paste the HTTP API token below."}
             </p>
           </div>
@@ -415,7 +415,7 @@ export function TelegramSetup() {
               className="rounded-lg border border-border bg-muted/40 p-3.5 text-sm text-muted-foreground"
             >
               No public HTTPS webhook URL is configured on this server.
-              Paperclip will connect over{" "}
+              WispOS will connect over{" "}
               <strong className="text-foreground">
                 Telegram long-polling
               </strong>{" "}
@@ -551,7 +551,7 @@ export function TelegramSetup() {
             <p className="mt-1 text-sm text-muted-foreground">
               Optional. Give{" "}
               {cleanBotUsername ? `@${cleanBotUsername}` : agentName} the same
-              avatar used in Paperclip so it&apos;s easy to recognize in
+              avatar used in WispOS so it&apos;s easy to recognize in
               Telegram.
             </p>
           </div>

@@ -53,7 +53,7 @@ vi.mock("@/api/health", () => ({
 const MULTIPLE_ENVIRONMENTS = [
   {
     id: "env-sandbox-legacy",
-    name: "Paperclip Sandbox (Legacy)",
+    name: "WispOS Sandbox (Legacy)",
     driver: "sandbox",
     status: "active",
     config: { provider: "daytona" },
@@ -136,7 +136,7 @@ describe("AiConnectionCredentialStep", () => {
 
       expect(container.querySelector('[role="combobox"]')).toBeNull();
       expect(container.querySelector('[aria-label="Sign-in environment"]')).toBeNull();
-      expect(container.textContent).not.toContain("Paperclip Sandbox (Legacy)");
+      expect(container.textContent).not.toContain("WispOS Sandbox (Legacy)");
 
       const lastCall = agentProviderConnectionProps.mock.calls.at(-1)?.[0];
       expect(lastCall?.environmentId).toBe(

@@ -51,9 +51,9 @@ Also cover applicable variants under each ID: runtime input vs. composer vs. leg
 ## Choose and Record the Best Available Response Path
 
 Maintain a per-provider matrix linked from [CHAT-QUESTION-COVERAGE.md](../CHAT-QUESTION-COVERAGE.md):
-- Every applicable form needs a usable path from the originating conversation: native controls, structured reply flow, or an explicit link to the exact Paperclip question/review surface. Silently omitting a request is a defect.
-- Show the actual question and context, preserve validation and editable drafts, respect provider block/option/modal limits (with an excerpt + Paperclip link for oversized forms — never silent truncation), and keep saved answers/verdicts readable after controls settle.
-- Apply safe external-text projection and audience rules; keep secrets/restricted content on the authenticated Paperclip surface.
+- Every applicable form needs a usable path from the originating conversation: native controls, structured reply flow, or an explicit link to the exact WispOS question/review surface. Silently omitting a request is a defect.
+- Show the actual question and context, preserve validation and editable drafts, respect provider block/option/modal limits (with an excerpt + WispOS link for oversized forms — never silent truncation), and keep saved answers/verdicts readable after controls settle.
+- Apply safe external-text projection and audience rules; keep secrets/restricted content on the authenticated WispOS surface.
 - Bind responses to persisted question, conversation, and verified actor; recheck access, resolver audience, target freshness, and endpoint authority using the authoritative resolution service.
 - Persist once with idempotent continuation and delivery receipts; reflect accepted, rejected, expired, and superseded outcomes in the original card or follow-up; reconcile stale cards automatically.
 - Task links in chat must use the server-resolved public board origin (never internal API or webhook ingress URLs).

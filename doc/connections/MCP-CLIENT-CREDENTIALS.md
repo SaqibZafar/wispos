@@ -2,7 +2,7 @@
 
 Machine sign-in connects an **organization-owned** remote MCP server where no
 person signs in: service accounts, CI-style integrations, internal automation.
-Paperclip signs in as a client the provider registered for it, using the
+WispOS signs in as a client the provider registered for it, using the
 [MCP OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials)
 (`io.modelcontextprotocol/oauth-client-credentials`, revision 2026-07-28),
 which builds on [RFC 6749 §4.4](https://datatracker.ietf.org/doc/html/rfc6749#section-4.4)
@@ -17,33 +17,33 @@ press **Change** beside the sign-in line and choose **Machine sign-in**. The opt
 appears only when the connection is shared with the organization; personal
 connections sign in as the person.
 
-1. **Sign-in service.** Leave it blank and Paperclip asks the server where it
+1. **Sign-in service.** Leave it blank and WispOS asks the server where it
    signs in (its protected-resource metadata, then that service's metadata).
    Otherwise enter the sign-in service's address, or its token URL when the
    provider publishes no metadata.
-2. **How Paperclip proves who it is.**
-   - **Paperclip key (recommended).** Press **Create key**. Paperclip creates a
+2. **How WispOS proves who it is.**
+   - **WispOS key (recommended).** Press **Create key**. WispOS creates a
      signing key, keeps the private half in the company vault, and shows the
      public key as PEM and as JSON. Register it with the provider for the
-     Paperclip client. The public key isn't secret.
+     WispOS client. The public key isn't secret.
    - **Client secret.** For providers that only issue secrets. The secret goes
      straight into the vault and is never shown again.
 3. **Client ID and scopes.** Enter the client ID the provider shows for the
-   Paperclip client, and any scopes its docs list (space separated).
-4. **Test connection.** Paperclip asks the sign-in service for a token, then
+   WispOS client, and any scopes its docs list (space separated).
+4. **Test connection.** WispOS asks the sign-in service for a token, then
    lists the server's tools with it. Success turns the connection on and goes to
    the normal review step. A failed test keeps the draft and its key, so you
    can fix the provider side and test again.
 
 Errors say what to change: an unaccepted key or secret, refused scopes, a
 provider that doesn't accept keys (choose Client secret) or secrets (choose
-Paperclip key), or a sign-in service Paperclip couldn't find.
+WispOS key), or a sign-in service WispOS couldn't find.
 
 ## How tokens are requested
 
 - `grant_type=client_credentials`, with `scope` and the RFC 8707 `resource`
   (the MCP server address) on every request.
-- **Paperclip key:** `private_key_jwt`. Each request carries a fresh assertion
+- **WispOS key:** `private_key_jwt`. Each request carries a fresh assertion
   signed with RS256 (or ES256 when the service accepts only that):
   `iss` = `sub` = client ID, `aud` = the token endpoint, `exp` 60 seconds after
   `iat`, a unique `jti`, and `kid` = the key's RFC 7638 thumbprint. Per the
@@ -55,7 +55,7 @@ Paperclip key), or a sign-in service Paperclip couldn't find.
 
 Tokens live in the vault on the connection's organization grant, like any
 other OAuth token, and are reused until a minute before they expire. There is
-no refresh token: Paperclip asks for a new access token. The existing grant
+no refresh token: WispOS asks for a new access token. The existing grant
 refresh lease and in-process single flight mean concurrent agents, across
 server processes, share one token request. A `401` from the server requests a
 new token once; a second `401` reports the problem without touching the
@@ -70,7 +70,7 @@ deployment-wide OAuth client and never to a different service the server later
 advertises:
 
 - Test and rotation check the server's protected-resource metadata; if it now
-  lists other sign-in services and not the pinned one, Paperclip refuses and
+  lists other sign-in services and not the pinned one, WispOS refuses and
   asks you to set up machine sign-in again.
 - A rejected token at runtime never re-runs discovery or rewrites the
   connection's endpoints.
@@ -80,12 +80,12 @@ URL itself is the pin.
 
 ## Rotation without downtime
 
-- **New client secret:** enter it; Paperclip tests it against the sign-in
+- **New client secret:** enter it; WispOS tests it against the sign-in
   service first and only then replaces the stored secret (a new version of the
   same vault entry). A wrong secret changes nothing.
-- **New key:** start a key rotation; Paperclip creates a replacement key and
+- **New key:** start a key rotation; WispOS creates a replacement key and
   shows its public key while the current key keeps working. Register the new
-  public key with the provider, then complete the rotation: Paperclip tests the
+  public key with the provider, then complete the rotation: WispOS tests the
   new key and only then switches to it and deletes the old one.
 
 API: `POST /api/tool-connections/{id}/machine-sign-in/rotate` with

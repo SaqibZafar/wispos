@@ -40,7 +40,7 @@ External contributors additionally need **Allow automatic runs for external cont
 Their restricted guest profile and sponsor requirements are unchanged.
 
 The passing-score number field accepts a whole number from 1 to 5, defaulting to 5.
-Paperclip publishes a successful **Paperclip Review** check only after a complete
+WispOS publishes a successful **WispOS Review** check only after a complete
 assessment of the current commit meets the threshold; lower scores fail and
 incomplete assessments require action. To block merging, separately require this
 check from the dedicated App in GitHub branch protection or a ruleset. A new head
@@ -54,7 +54,7 @@ and inline-comment options have separate disclosures. The header shows the App
 identity, copyable mention, avatar download, and GitHub branding settings.
 
 Published review summaries use the GitHub bot's display name in their heading.
-The check name remains **Paperclip Review**. Multiple bots can review the same
+The check name remains **WispOS Review**. Multiple bots can review the same
 PR through separate GitHub Apps: each keeps its own task, summary, findings, and
 check. Check updates match both the App ID and the endpoint/PR/commit identity.
 Repository branch rules decide separately which App's check is required to merge.
@@ -70,7 +70,7 @@ managed connection. After approval, setup returns to the connect screen and cont
 GitHub without another instance approval or a service restart.
 
 If an unapproved enrollment link expires, return to setup and select
-**Continue**. Paperclip asks the server for a valid link. The server reuses a
+**Continue**. WispOS asks the server for a valid link. The server reuses a
 live pending enrollment or replaces an expired one; this does not revoke or
 repeat an existing instance approval.
 
@@ -100,7 +100,7 @@ organization defaults, and are installed only for that agent.
 The connection installation is the credential owner's consent boundary. A
 personal setup may target every agent or a selected set, and runtime resolution
 considers only an enabled, active connection installed for the current agent.
-Within that boundary, Paperclip treats the run's server-resolved
+Within that boundary, WispOS treats the run's server-resolved
 `responsibleUserId` as its credential principal, including for automated work;
 agents cannot choose or spoof this field. The owner must still be an active
 non-viewer company member at each use. A standing delegation is needed only
@@ -114,7 +114,7 @@ checked with GitHub's `/user` endpoint every 30 days, together with installation
 and repository summary refresh. Routine continuity requires no browser visit.
 
 If GitHub returns an expiring access token and rotating refresh token instead,
-Paperclip stores both encrypted and:
+WispOS stores both encrypted and:
 
 - refreshes at least one hour before access expiry;
 - forces a rotation at least every 30 days while the instance is active;
@@ -131,12 +131,12 @@ installation-health failure, not as token expiry.
 
 GitHub can return `403 Resource not accessible by integration` inside an MCP tool
 error even when the connection itself is healthy. When the target repository belongs
-to an account or organization where the Paperclip GitHub App is installed (or the
+to an account or organization where the WispOS GitHub App is installed (or the
 connected user's own personal account), a failed tool approval shows
 **GitHub access needed** and **Manage GitHub access**, which opens that connection's
 Permissions page. Check the connected account and the App's access to the intended
 account and repository there. When a managed GitHub App write targets an external
-organization or account outside the App's installations, Paperclip blocks approval
+organization or account outside the App's installations, WispOS blocks approval
 cards before asking the user to approve a doomed write and classifies runtime
 integration `403` denials as `github_repo_outside_app_installations` instead of
 `github_access_denied`. Suspended installations are preserved separately in the
@@ -151,7 +151,7 @@ installed on that organization, and advise posting directly on GitHub, using a
 personal access token connection, or having an organization administrator install
 the App and refresh access on the Permissions page before retrying.
 The original provider error remains in the action's
-error details and diagnostic record. Paperclip does not replay the write or hide
+error details and diagnostic record. WispOS does not replay the write or hide
 other working tools. Saved GitHub approval errors receive the same presentation.
 The agent's continuation wake carries server-written next steps and tells it
 not to retry until access is repaired. It must never automatically replay a
@@ -162,7 +162,7 @@ steps. A GitHub provider denial is an MCP tool error result, not an HTTP
 authentication failure for the gateway. Invalid gateway credentials still fail
 authentication before any provider call.
 Repair steps are attached after provider output passes content checks, so model
-checks inspect the provider's text without treating Paperclip's own instructions
+checks inspect the provider's text without treating WispOS's own instructions
 as untrusted output. Unsafe provider responses still fail those checks.
 
 For an App connection's `create_repository`, the agent checks the intended
@@ -173,7 +173,7 @@ needs App access to that personal account; organization creation needs App acces
 to that organization and the tool's `organization` argument. When the App is
 installed on exactly one account, and its access snapshot identifies that
 account as an organization, `create_repository` and `fork_repository` calls that omit `organization` use
-that organization, because the personal account is unavailable. Paperclip fills
+that organization, because the personal account is unavailable. WispOS fills
 it in before policy, approval, and audit, so approval cards and test results
 show the owner. An explicit owner is unchanged, and any other installation set
 keeps GitHub's personal-account default. The agent must
@@ -188,7 +188,7 @@ untrusted result.
 
 OAuth completion verifies `/user`, every page of `/user/installations`, and every
 page of each installation's accessible repositories. Setup remains incomplete
-until at least one installation and repository are available. Paperclip stores
+until at least one installation and repository are available. WispOS stores
 the authenticated username and a grant-scoped display snapshot containing only
 repository IDs, full names, installation IDs, and private-repository flags. GitHub stays authoritative:
 this snapshot never authorizes repository access.
@@ -231,7 +231,7 @@ and any workflow `inputs`. The workflow must declare `workflow_dispatch`.
 The GitHub App installation or fine-grained PAT needs **Actions: Read and
 write** for the repository. App owners set that permission on the GitHub App
 registration; installation owners must approve an increase before it takes
-effect. Paperclip's action controls do not grant GitHub permissions.
+effect. WispOS's action controls do not grant GitHub permissions.
 
 The tool also supports rerunning and cancelling runs and deleting run logs.
 It retains GitHub's destructive classification. Read tools include
@@ -264,7 +264,7 @@ For the shared GitHub account connector, Paperclip Cloud verifies
 `X-Hub-Signature-256` against the exact bounded request
 body before parsing, deduplicates by `X-GitHub-Delivery`, and persists a minimal
 normalized event before returning `202`. Raw webhook payloads are discarded.
-When registering an active binding, Paperclip sends the current user token only
+When registering an active binding, WispOS sends the current user token only
 inside the signed, payload-bound broker request so Cloud can verify access to
 that exact installation; Cloud neither logs nor persists that proof token.
 Deliveries fan out independently to every enrolled instance bound to the GitHub
@@ -274,7 +274,7 @@ The instance polls with backoff, stores a company-scoped idempotency receipt,
 and acknowledges only successful applications. A merged pull request updates
 its matching external-object snapshot and immediately runs the existing merge-
 confirmation resolver. It wakes the assignee only when that interaction's
-continuation policy requests it; unrelated Paperclip issues are not closed.
+continuation policy requests it; unrelated WispOS issues are not closed.
 The periodic GitHub merge sweep remains the reconciliation fallback.
 
 Installation lifecycle events refresh or invalidate installation summaries and
@@ -348,7 +348,7 @@ The `comment` tool replaces that same comment with the final answer.
 `submit_review` replaces it with the allowed review summary; checks, inline
 findings and explicitly permitted formal reviews remain separate. Corrected
 assessments can update the summary again. Delayed progress cannot overwrite a
-final answer. Native final text stays in Paperclip and creates no extra comment.
+final answer. Native final text stays in WispOS and creates no extra comment.
 Legacy connections without a saved review configuration retain automatic run
 progress and final replies until upgraded to this tool-owned response model.
 
@@ -367,7 +367,7 @@ that ends without a final reply clears a remaining working state honestly.
 Repository restrictions, person authorization and governed tool checks remain
 in effect for edits. Existing disabled or quarantined tools stay disabled.
 Existing native sessions refresh incompatible tool checkpoints so the agent
-can see `update_comment`. The same Paperclip task and saved history remain.
+can see `update_comment`. The same WispOS task and saved history remain.
 
 ### Explicit bot mentions and subscriptions
 
@@ -378,9 +378,9 @@ repository/thread identity and body hashes remain bound across restarts. Signed
 image URLs and credentials are never added to durable attachment descriptors.
 
 A manual message beginning with another recipient's @mention does not wake this
-bot through its thread subscription, including Apps outside Paperclip such as
+bot through its thread subscription, including Apps outside WispOS such as
 `@greptile review`. Mentions of other connected GitHub bots are also filtered
-elsewhere in the body. Paperclip filters that
+elsewhere in the body. WispOS filters that
 delivery before creating task work or adding an acknowledgement. Explicitly
 mentioning both bots allows both to receive the request, subject to their normal
 authorization and repository checks.

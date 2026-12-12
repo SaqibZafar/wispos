@@ -105,7 +105,7 @@ check `adapterConfig.env` against them:
 
 ### Harnesses a Runner environment supports
 
-A plugin environment driver that runs Paperclip Runner tasks can declare
+A plugin environment driver that runs WispOS Runner tasks can declare
 `supportedAdapters`: the harnesses its tasks can run. Create, hire, update and
 configuration rollback check a `paperclip_runner` agent's harness against that
 list, using the agent's environment (its `defaultEnvironmentId`, or the
@@ -182,7 +182,7 @@ Manually triggers a wakeup or heartbeat for the agent.
 POST /api/heartbeat-runs/{runId}/cancel
 ```
 
-Board only. Stops a run that is running or still waiting in line (`queued`). The caller must be able to read the run, or the response is 404. The run and its wake are cancelled, the task's execution lock is released, and a `heartbeat.cancelled` activity entry is logged. Paperclip does not start another run for that task by itself. The agent's next waiting task starts as usual.
+Board only. Stops a run that is running or still waiting in line (`queued`). The caller must be able to read the run, or the response is 404. The run and its wake are cancelled, the task's execution lock is released, and a `heartbeat.cancelled` activity entry is logged. WispOS does not start another run for that task by itself. The agent's next waiting task starts as usual.
 
 When the stopped run was still waiting in line, the task also returns from `in_progress` to `todo`, and an `issue.updated` activity entry is logged with the reason `stopped_while_waiting`. The task is left unchanged when any of these is true:
 
@@ -199,7 +199,7 @@ Send an empty body. The optional `cancellationRequestId` is only for native runs
 GET /api/companies/{companyId}/assigned-work-invariant
 ```
 
-Board only. Read-only. Classifies every open task assigned to an agent (`todo`, `in_progress`, `blocked`): it has a live run, a pending intent that will start one, a named wait that is someone else's move, or it is a violation. Paperclip continues violations automatically; after a deploy, `violationCount` should return to 0.
+Board only. Read-only. Classifies every open task assigned to an agent (`todo`, `in_progress`, `blocked`): it has a live run, a pending intent that will start one, a named wait that is someone else's move, or it is a violation. WispOS continues violations automatically; after a deploy, `violationCount` should return to 0.
 
 The response contains:
 
@@ -279,7 +279,7 @@ the history list.
 
 ## Computer File Uploads
 
-Upload large files directly into an agent's Paperclip Computer without buffering
+Upload large files directly into an agent's WispOS Computer without buffering
 payloads through Node.js or hitting the 10 MB attachment limit. All endpoints
 require **board authentication** and company access. Cross-company requests
 return `404` to avoid revealing agent or session existence.
@@ -309,7 +309,7 @@ Body fields:
 
 Returns `201 Created` with `{ transferId, uploadUrl, uploadMethod, uploadHeaders, uploadTarget, remotePath, sizeBytes, sha256, contentEncoding, overwrite, expiresAt }`.
 
-- When S3 storage is configured (`uploadTarget: "s3_presigned"`), `uploadUrl` is a short-lived SigV4 presigned `PUT` URL bound to the exact `Content-Length`. Send only `uploadHeaders` (never Paperclip's `Authorization` header) to S3.
+- When S3 storage is configured (`uploadTarget: "s3_presigned"`), `uploadUrl` is a short-lived SigV4 presigned `PUT` URL bound to the exact `Content-Length`. Send only `uploadHeaders` (never WispOS's `Authorization` header) to S3.
 - When local disk storage is configured (`uploadTarget: "local_stream"`), `uploadUrl` is `/api/computer-transfers/{transferId}/content`. Stream raw bytes via `PUT` with board credentials.
 - Sessions expire after 15 minutes; abandoned staged objects are deleted automatically. Per-company quotas bound concurrent active sessions and staged bytes (`429`).
 
@@ -319,7 +319,7 @@ Returns `201 Created` with `{ transferId, uploadUrl, uploadMethod, uploadHeaders
 POST /api/agents/{agentId}/computer/files/upload-sessions/{transferId}/commit
 ```
 
-Delivers the staged object into the agent's Paperclip Computer, decompresses if
+Delivers the staged object into the agent's WispOS Computer, decompresses if
 `contentEncoding` is `"gzip"`, verifies uncompressed `sizeBytes` and `sha256`,
 atomically installs the file at `$HOME/{remotePath}`, logs an
 `agent.computer_file_uploaded` activity event, and deletes all versions of the
@@ -333,6 +333,6 @@ Common error responses:
 - `409`: Target file already exists with `overwrite: false`, or commit already in progress.
 - `410`: Upload session expired.
 - `413`: File exceeds maximum upload size.
-- `422`: Agent does not have an active Paperclip Computer environment, checksum/size mismatch, or invalid gzip stream.
+- `422`: Agent does not have an active WispOS Computer environment, checksum/size mismatch, or invalid gzip stream.
 - `429`: Per-company active upload session or byte quota exceeded.
 

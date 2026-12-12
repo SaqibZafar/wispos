@@ -8,7 +8,7 @@ afterEach(() => {
 
 describe("provider limit messages", () => {
   const resetAt = "2099-11-18T20:17:34.353Z";
-  const message = `The provider usage limit for this agent is expected to reset at ${resetAt} (no reset time was reported, so Paperclip waits one hour). Paperclip will start this work then.`;
+  const message = `The provider usage limit for this agent is expected to reset at ${resetAt} (no reset time was reported, so WispOS waits one hour). WispOS will start this work then.`;
 
   it.each([
     { zone: "America/Los_Angeles", date: "Nov 18, 2099, 12:17 PM PST" },
@@ -18,7 +18,7 @@ describe("provider limit messages", () => {
     vi.stubEnv("TZ", zone);
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2099-11-18T19:33:34.353Z"));
-    expect(formatProviderLimitMessage(message)).toBe(`The provider usage limit for this agent is expected to reset in 44 minutes (${date}) (no reset time was reported, so Paperclip waits one hour). Paperclip will start this work then.`);
+    expect(formatProviderLimitMessage(message)).toBe(`The provider usage limit for this agent is expected to reset in 44 minutes (${date}) (no reset time was reported, so WispOS waits one hour). WispOS will start this work then.`);
   });
 
   it.each([
@@ -41,7 +41,7 @@ describe("provider limit messages", () => {
       `Waiting for the agent's provider usage limit to reset; the work starts at ${resetAt}.`,
       `This agent's provider usage limit has no reported reset time. Work is held; a retry can recheck availability after ${resetAt}; the limit may still apply then.`,
       `Waiting to recheck the provider usage limit after ${resetAt} before starting work`,
-      `Paperclip will recheck the agent's provider usage limit at ${resetAt} before starting work.`,
+      `WispOS will recheck the agent's provider usage limit at ${resetAt} before starting work.`,
     ]) {
       expect(formatProviderLimitMessage(text)).toContain("in 1 hour (");
       expect(formatProviderLimitMessage(text)).not.toContain(resetAt);

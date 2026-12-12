@@ -1,4 +1,4 @@
-// Wispos desktop: starts the local server from a Wispos checkout and shows the
+// WispOS desktop: starts the local server from a WispOS checkout and shows the
 // UI in an app window. Quitting the app shuts the server down in order.
 const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
 const { fork, execFileSync } = require("node:child_process");
@@ -112,7 +112,7 @@ function createMainWindow() {
     show: false,
     icon: iconPath(),
     autoHideMenuBar: true,
-    title: "Wispos",
+    title: "WispOS",
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
 
@@ -143,7 +143,7 @@ async function fail(title, message) {
   if (splashWindow && !splashWindow.isDestroyed()) splashWindow.hide();
   const { response } = await dialog.showMessageBox({
     type: "error",
-    title: `Wispos: ${title}`,
+    title: `WispOS: ${title}`,
     message: title,
     detail: `${message}\n\nLogs: ${logsDir()}`,
     buttons: ["Quit", "Open logs folder"],
@@ -191,7 +191,7 @@ function startServer(root, node) {
     serverProcess = null;
     serverExited = true;
     if (!quitting) {
-      fail("The Wispos server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
+      fail("The WispOS server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
     }
   });
 }
@@ -202,7 +202,7 @@ async function waitForServer() {
     if (quitting || serverExited) return false;
     const health = await probeHealth();
     if (health) {
-      setSplashStatus(health.status === "ok" ? "Opening Wispos…" : "Finishing startup…");
+      setSplashStatus(health.status === "ok" ? "Opening WispOS…" : "Finishing startup…");
       if (health.status !== "error") return true;
     }
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -241,7 +241,7 @@ async function boot() {
 
   const existing = await probeHealth();
   if (existing) {
-    log("a Wispos server is already running; attaching to it");
+    log("a WispOS server is already running; attaching to it");
     setSplashStatus("Connecting to the running server…");
     createMainWindow();
     return;
@@ -254,14 +254,14 @@ async function boot() {
   ].filter(parts => !fs.existsSync(path.join(root, ...parts)));
   if (missing.length > 0) {
     return fail(
-      "Wispos is not set up yet",
+      "WispOS is not set up yet",
       `Missing in ${root}:\n${missing.map(parts => "  " + parts.join("/")).join("\n")}\n\n` +
         "Open PowerShell in that folder and run:\n  pnpm install\n  node scripts/agent-preflight.mjs --deps-only\n  pnpm --filter @paperclipai/ui build",
     );
   }
   const node = findNode();
   if (!node) {
-    return fail("Node.js not found", `Wispos needs Node.js ${MIN_NODE.join(".")} or newer. Install it from nodejs.org and start Wispos again.`);
+    return fail("Node.js not found", `WispOS needs Node.js ${MIN_NODE.join(".")} or newer. Install it from nodejs.org and start WispOS again.`);
   }
 
   setSplashStatus("Starting the server…");
@@ -269,7 +269,7 @@ async function boot() {
   if (await waitForServer()) {
     createMainWindow();
   } else if (!quitting && !serverExited) {
-    fail("The Wispos server did not start", "It did not become ready in time. See server.log for details.");
+    fail("The WispOS server did not start", "It did not become ready in time. See server.log for details.");
   }
 }
 

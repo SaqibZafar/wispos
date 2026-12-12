@@ -53,7 +53,7 @@ Use this row schema:
 | Field | Required content |
 | --- | --- |
 | Inventory ID and variant | Q01–Q11 or a newly added ID, exact payload/source entry point, and required/optional/default/size variations. |
-| Provider capability and treatment | Native control, structured reply, or Paperclip handoff; official capability/limit reference and installed adapter behavior. Explain why this is the best feasible path. |
+| Provider capability and treatment | Native control, structured reply, or WispOS handoff; official capability/limit reference and installed adapter behavior. Explain why this is the best feasible path. |
 | Canonical mapping and authority | How the response maps to the saved question/decision, actor and conversation, including validation and current authorization. A review-link click is navigation, not a response or grant. |
 | Functional status | Pass, fail, not run, or not applicable with reason; expected versus actual saved result, canonical continuation policy/count, artifacts, and delivery receipts. |
 | Experience grades | Separate ✓/✕ for good experience and best feasible experience, with a short rationale after inspecting unanswered, answering, and settled states. Missing inspection is not run. |
@@ -120,7 +120,7 @@ The read-only preview exercised navigation, not a connection permission grant.
 Reference implementation and review:
 [PR #24217](https://github.com/paperclipai/paperclip/pull/24217) (issue `PAP-8003`).
 Captures were collected live in **Telegram Desktop (Linux x86_64)** on `:99`
-against a local Paperclip candidate running in `long_polling` mode (embedded
+against a local WispOS candidate running in `long_polling` mode (embedded
 PostgreSQL, no public HTTPS tunnel, `PAPERCLIP_PUBLIC_URL=http://127.0.0.1:3142`)
 with an isolated disposable `@BotFather` bot (`@paperclip_qa_pap8003_bot`) and a
 deterministic local `process` agent fixture (`Maya`).
@@ -134,7 +134,7 @@ restart polling-offset recovery, pause/resume/remove lifecycle (`deleteMyCommand
 confirmed empty via live Telegram API), secret leakage audit across logs/API, and
 all eleven Q01–Q11 interaction cases. Every Q01–Q11 case was visually inspected
 across unanswered, answering/toggled/validation-error, and settled states and
-correlated with persisted Paperclip DB records.
+correlated with persisted WispOS DB records.
 
 | ID | Path exercised in Telegram Desktop | Observed functional result | Good / best feasible | Scope notes |
 | --- | --- | --- | --- | --- |
@@ -146,14 +146,14 @@ correlated with persisted Paperclip DB records.
 | Q06 | Bound direct reply with regex validation (`^v\d+\.\d+\.\d+$`) | Pass | ✓ / ✓ | Invalid reply `"not-semver"` returned an inline validation error and kept the question open; corrected reply `"v2.5.0"` saved and settled in place. |
 | Q07 | Native inline **Accept** / **Reject** buttons | Pass | ✓ / ✓ | Ordinary confirmation accepted in 1 tap; settled in place to `Accepted`. Governed and reason-required handoff paths verified in Postgres integration tests. |
 | Q08 | Stateful `☐`/`☑` checklist toggles + **Save checks** / **Reject** | Pass | ✓ / ✓ | Pre-checked default (`☑ Staging`) and `Select 1–2` bounds visible; toggled `Canary` and saved exact `["staging", "canary"]`; settled to `Saved checks: Staging; Canary`. |
-| Q09 | Published item-verdicts card + Paperclip resolution + in-place settlement | Pass | ✓ / ✓ | Both items and descriptions rendered in Telegram; resolving via Paperclip API settled the Telegram card in place with each item's verdict (`Webhook + long-polling: approve`, `Dedicated setup wizard: approve`). |
+| Q09 | Published item-verdicts card + WispOS resolution + in-place settlement | Pass | ✓ / ✓ | Both items and descriptions rendered in Telegram; resolving via WispOS API settled the Telegram card in place with each item's verdict (`Webhook + long-polling: approve`, `Dedicated setup wizard: approve`). |
 | Q10 | Multi-proposal `☐`/`☑` toggles + **Create selected** / **Dismiss** | Pass | ✓ / ✓ | Toggled first task (`☑ Publish Telegram operator guide`), clicked **Create selected**, created child issue `TEL-4`, skipped unselected task, and settled card in place to `Created: TEL-4 — Publish Telegram operator guide`. |
 | Q11 | Connection request card + native **Not now** decline | Pass | ✓ / ✓ | Explained requesting agent (`Maya`) and service (`Notion`); clicking **Not now** settled to `Declined: Notion. No access was granted.` with `status: "rejected"` and zero connection grant. |
 
 **Remaining scope:**
 - **Localhost URL buttons:** Because the local candidate ran on
   `http://127.0.0.1:3142` and Telegram rejects non-public/localhost inline URL
-  buttons, Paperclip safely omitted external `Open in Paperclip` / `Review` URL
+  buttons, WispOS safely omitted external `Open in Paperclip` / `Review` URL
   buttons in the localhost run. HTTPS inline URL buttons for Q01, Q03, Q05, Q06,
   Q07 (governed), Q09, Q10, and Q11 are covered by automated Postgres integration
   tests (`server/src/__tests__/chat-channels/telegram-parity-and-questions.integration.test.ts`),

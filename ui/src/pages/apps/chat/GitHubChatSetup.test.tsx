@@ -178,7 +178,7 @@ describe("GitHubChatSetup verify UX", () => {
     expect(accessLink).toBeDefined();
   });
 
-  it("shows a direct Access settings link and GitHub installation link when GitHub has repositories but none are enabled in Paperclip", async () => {
+  it("shows a direct Access settings link and GitHub installation link when GitHub has repositories but none are enabled in WispOS", async () => {
     mocks.advance.mockResolvedValue({
       endpointId: "endpoint-1",
       state: "verify",
@@ -191,7 +191,7 @@ describe("GitHubChatSetup verify UX", () => {
             label: "Enabled repositories",
             ok: false,
             code: "no_enabled_repositories",
-            detail: "GitHub granted access to 1 repository, but none are enabled in Paperclip. Enable at least one repository in Access settings, then try again.",
+            detail: "GitHub granted access to 1 repository, but none are enabled in WispOS. Enable at least one repository in Access settings, then try again.",
           },
         ],
       },
@@ -200,7 +200,7 @@ describe("GitHubChatSetup verify UX", () => {
     await renderWizard();
 
     await vi.waitFor(() => {
-      expect(container.textContent).toContain("GitHub granted access to 1 repository, but none are enabled in Paperclip");
+      expect(container.textContent).toContain("GitHub granted access to 1 repository, but none are enabled in WispOS");
     });
     expect(container.textContent).not.toContain("Checking GitHub access…");
     const accessLink = [...container.querySelectorAll("a")].find(

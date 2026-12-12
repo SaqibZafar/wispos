@@ -1,8 +1,8 @@
 # Connection Authoring Playbook
 
-Audience: agents and engineers researching, designing, implementing, testing, and shipping Paperclip app connections.
+Audience: agents and engineers researching, designing, implementing, testing, and shipping WispOS app connections.
 
-Status: canonical router and universal contract for all Paperclip connectors (Apps v2 tool connections, reviewed REST adapters, managed OAuth suites, connector-provided skills, and chat channels).
+Status: canonical router and universal contract for all WispOS connectors (Apps v2 tool connections, reviewed REST adapters, managed OAuth suites, connector-provided skills, and chat channels).
 
 > **How to use this playbook:** Start with **Phase 0 (Research-First, Then Interview)** to establish what users actually expect and choose the right **Track** before writing any code. Then load **only** the track guide(s) that match your connector.
 >
@@ -39,7 +39,7 @@ Then read the vendor's **current official developer documentation and live proto
 
 ### 2. Proactive Recommendation & Product Alignment Interview (Mandatory Gate Before Coding)
 
-Present a concise **Connector Brief** (template in [`.agents/skills/create-connector/brief-template.md`](../../.agents/skills/create-connector/brief-template.md)) citing the official docs you read. **Proactively recommend the single best path** given Paperclip's known tracks (A–F) and the vendor's real constraints — including staged rollout options when vendor allowlisting or app review applies — rather than asking the user to pick an architecture cold. Then confirm only the decisions that require human product judgment:
+Present a concise **Connector Brief** (template in [`.agents/skills/create-connector/brief-template.md`](../../.agents/skills/create-connector/brief-template.md)) citing the official docs you read. **Proactively recommend the single best path** given WispOS's known tracks (A–F) and the vendor's real constraints — including staged rollout options when vendor allowlisting or app review applies — rather than asking the user to pick an architecture cold. Then confirm only the decisions that require human product judgment:
 
 1. **Product & scope disambiguation:** Confirm the exact product (e.g., Paper.design vs. Dropbox Paper) and, for suites (e.g., Microsoft 365), which sub-products are in v1 vs. deferred.
 2. **Top 3–5 user jobs:** What should a user be able to ask an agent to do on day one (reads, writes, proactive recall, rich task cards, inbound messages)?
@@ -48,7 +48,7 @@ Present a concise **Connector Brief** (template in [`.agents/skills/create-conne
    - Grant identity: personal (`user`), shared (`organization`), or both? (Default personal for private user data like email or 1:1 meeting notes.)
    - Standing guidance: should agents proactively know when to use this connector (`agentInstructions` or bundled skill)?
    - Rollout: public or behind `experimentalFeatureKey` (mandatory while vendor OAuth verification is pending)?
-5. **Human-gated blockers:** Call out up front if we need a Paperclip-registered OAuth app + `paperclip-cloud` broker profile, or a real test account for live proof.
+5. **Human-gated blockers:** Call out up front if we need a WispOS-registered OAuth app + `paperclip-cloud` broker profile, or a real test account for live proof.
 
 Do not start editing code until the requester confirms the Brief.
 
@@ -62,7 +62,7 @@ Choose the lightest track that actually satisfies the agreed user jobs. Tracks c
 | --- | --- | --- | --- |
 | **A — Curated Remote MCP** | Official, Cloud-reachable HTTP MCP server covers the agreed read/write jobs and fits the `AppDefinition` contract. | Manifest + icon + permission review + tests (zero server/UI code). | [tracks/remote-mcp.md](./tracks/remote-mcp.md) |
 | **B — Reviewed Native REST Adapter** | No hosted MCP, or official MCP is local-only / preview / missing core user jobs; vendor has a stable HTTPS REST API. | `server/src/services/connectors/<provider>/` + `rest-registry.ts` + catalog entry. | [tracks/rest-adapter.md](./tracks/rest-adapter.md) |
-| **C — Managed OAuth & Multi-Service Suite** | Vendor lacks DCR/CIMD and needs 1-click Paperclip-owned OAuth (`paperclip-cloud` broker), or bundles multiple apps under one connection with per-service consent. | Cross-repo (`paperclip` + `paperclip-cloud`), service picker, scope capping, optional experimental gate. | [tracks/managed-oauth-suite.md](./tracks/managed-oauth-suite.md) |
+| **C — Managed OAuth & Multi-Service Suite** | Vendor lacks DCR/CIMD and needs 1-click WispOS-owned OAuth (`paperclip-cloud` broker), or bundles multiple apps under one connection with per-service consent. | Cross-repo (`paperclip` + `paperclip-cloud`), service picker, scope capping, optional experimental gate. | [tracks/managed-oauth-suite.md](./tracks/managed-oauth-suite.md) |
 | **D — Skills & Agent Instructions** | Raw tools alone aren't enough — agents need standing guidance on *when* to use the connector (`agentInstructions`) or a bundled skill + resource assignment (`connector-runtime.ts`). | `agentInstructions` in `<slug>.json`, or `ConnectorDefinition` in `connector-runtime.ts`. | [tracks/connector-skills.md](./tracks/connector-skills.md) |
 | **E — Chat & Conversation Channel** | Users conduct two-way work with agents inside a messaging surface (Slack, Teams, email, voice), including questions, approvals, and delivery receipts. | Channel platform module + `CHAT-CONNECTOR-UX.md` + Q01–Q11 evidence gallery. | [tracks/chat-channel.md](./tracks/chat-channel.md) |
 | **F — Local-Only / Unreachable / Aggregator** | Provider is desktop/local-only (unreachable from Cloud), blocked on closed partner approval, or intentionally served via Composio/Arcade while native support is deferred. | Research record (`self-serve-mcp-research.json`) or verified aggregator routing (`connection-routing.ts`). | [tracks/local-and-aggregators.md](./tracks/local-and-aggregators.md) |
@@ -77,7 +77,7 @@ Choose the lightest track that actually satisfies the agreed user jobs. Tracks c
 Every connector on every track must uphold these non-negotiable rules:
 
 ### 1. Plane P2 Boundary (Rule D7)
-Every connector is a **plane P2** resource credential governed by the Paperclip instance — never a sign-in authenticator. **Sign-in tokens are never reused as resource tokens; `id.paperclip.ing` never stores resource tokens or hosts a connections hub.** Durable provider tokens live in the instance vault (`company_secrets` / user-scoped secrets), or in an operator's Vercel account for reviewed [Vercel Connect](./VERCEL-CONNECT.md) remote MCP methods. See [README.md#identity-vs-connections](./README.md#identity-vs-connections).
+Every connector is a **plane P2** resource credential governed by the WispOS instance — never a sign-in authenticator. **Sign-in tokens are never reused as resource tokens; `id.paperclip.ing` never stores resource tokens or hosts a connections hub.** Durable provider tokens live in the instance vault (`company_secrets` / user-scoped secrets), or in an operator's Vercel account for reviewed [Vercel Connect](./VERCEL-CONNECT.md) remote MCP methods. See [README.md#identity-vs-connections](./README.md#identity-vs-connections).
 
 ### 2. Read/Write Defaults & Permission Reviews
 - New tool connections request the provider-documented permissions needed for their supported **read and write** actions. Prefer write/draft capability as default; fold read-only switches under **Advanced**.
@@ -107,14 +107,14 @@ Every store-visible connector needs an official, sanitized local mark in `ui/pub
 - **Shared setup controller:** Inline task connection cards and Apps setup must share the same controller, fields, validation, OAuth popup + native sign-in link fallback, and recovery. New tool connections default to all agents (subject to the human's authority); task OAuth saves audience before sign-in and applies it atomically on completion.
 - **Permissions tab owns ongoing control:** Successful auth + catalog discovery finishes setup and lands on the standard **Permissions** page (searchable Actions list, Read/Write filters, Allowed / Ask first / Off controls, and per-action **Test** dialog). All discovered tools start Allowed under the central `recommendedDefaultsForApp` policy; reconnect and refresh preserve existing restrictions.
 - **Separate resource assignment from connect:** If a connector also assigns a resource to a specific agent (e.g., AgentMail inbox), launch that as a second wizard from Permissions reusing the saved credential.
-- **Keep work in tasks:** Use Paperclip tasks (and rich task-feed cards where helpful) for ongoing work — never invent a parallel provider dashboard.
+- **Keep work in tasks:** Use WispOS tasks (and rich task-feed cards where helpful) for ongoing work — never invent a parallel provider dashboard.
 - **Interactive Storybooks:** Cover the catalog card, connect screen, credential/error states, any resource-assignment wizard, and post-setup task journeys using production components.
 
 ---
 
 ## Step 9: Align With Production Validation
 
-Deterministic tests and Storybook prove Paperclip logic; every store-ready connector/method also requires an **account-bound live proof** in an isolated instance (`paperclipai worktree init && pnpm dev`).
+Deterministic tests and Storybook prove WispOS logic; every store-ready connector/method also requires an **account-bound live proof** in an isolated instance (`paperclipai worktree init && pnpm dev`).
 
 ### Live Proof Lifecycle
 1. **Preflight** — public metadata only; no registration or credentials.
@@ -123,7 +123,7 @@ Deterministic tests and Storybook prove Paperclip logic; every store-ready conne
 4. **Safe read** — run one narrow read in Permissions → **Test** (and through a real run-scoped agent gateway when runtime/adapter logic changed).
 5. **Write governance** — verify writes/destructive actions are classified accurately; run one authorized write on a disposable resource (or explicitly mark write execution untested).
 6. **Refresh & reconnect** — refresh catalog, force safe token refresh or reconnect, repeat safe read.
-7. **Revoke & remove** — revoke at provider or remove in Paperclip; confirm immediate fail-closed denial.
+7. **Revoke & remove** — revoke at provider or remove in WispOS; confirm immediate fail-closed denial.
 8. **Secret scan** — inspect API responses (`/api/tool-connections/:id`, `/catalog`, `/activity`, `/grants`), server logs, and screenshots for canary credentials. Must be absent.
 
 ### Validation Evidence Matrix (Record in PR)

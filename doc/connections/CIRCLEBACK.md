@@ -7,13 +7,13 @@ outstanding.
 Circleback (`circleback.ai`) records meetings and writes notes, action items
 and transcripts. Its hosted MCP server also searches the signed-in user's
 calendar, connected email, people and companies, and manages action items,
-tags, folders and sharing. It appears in Apps and uses Paperclip's shared
+tags, folders and sharing. It appears in Apps and uses WispOS's shared
 remote-MCP connection, vault, catalog, grants, policies, gateway, and audit
-trail. It is a resource connection, not Paperclip sign-in. No plugin or
+trail. It is a resource connection, not WispOS sign-in. No plugin or
 database migration is required. The only provider-specific runtime code is a
 reviewed risk classifier (see [Capabilities and policy](#capabilities-and-policy)).
 
-Paperclip connects to Circleback's hosted MCP server at
+WispOS connects to Circleback's hosted MCP server at
 `https://circleback.ai/api/mcp` (Streamable HTTP) with one method:
 
 - `mcp-oauth`: browser sign-in through Circleback's dynamic client
@@ -32,10 +32,10 @@ also be connected from **Connect your own MCP server**; see
 
 ## Service involvement
 
-Circleback hosts the MCP resource and the authorization server. Paperclip
+Circleback hosts the MCP resource and the authorization server. WispOS
 stores the OAuth tokens as secret references, discovers tools with
-`tools/list`, and sends the token on every governed call. Neither Paperclip ID
-nor Paperclip Connect participates: dynamic client registration is
+`tools/list`, and sends the token on every governed call. Neither WispOS ID
+nor WispOS Connect participates: dynamic client registration is
 instance-local, and cloud and self-hosted instances use the same path.
 
 ## Connection flow
@@ -72,7 +72,7 @@ sequenceDiagram
 | Authorize | `https://circleback.ai/api/oauth/authorize` |
 | Token | `https://circleback.ai/api/oauth/access-token` |
 | Dynamic client registration | `https://circleback.ai/api/oauth/register` |
-| Paperclip callback | `/api/tools/oauth/callback` |
+| WispOS callback | `/api/tools/oauth/callback` |
 
 `app.circleback.ai` serves the same paths with its own issuer and resource
 (`https://app.circleback.ai/api/mcp`). The definition uses the documented
@@ -85,7 +85,7 @@ Metadata Documents. Redirect constraint: `https-or-loopback-http`.
 
 ## Scopes
 
-Paperclip requests `user user:write`, Circleback's documented default and the
+WispOS requests `user user:write`, Circleback's documented default and the
 scope its unauthenticated 401 challenge names. `user` alone is read-only;
 write tools then return an error asking the user to reconnect with write
 access. This is recorded as an explicit review in
@@ -93,17 +93,17 @@ access. This is recorded as an explicit review in
 
 ## Administrator setup
 
-Nothing needs to be registered: Paperclip registers its own public client the
+Nothing needs to be registered: WispOS registers its own public client the
 first time someone connects. The instance needs an HTTPS or loopback origin.
 
-1. In Paperclip, open **Apps → Browse → Circleback** and click
+1. In WispOS, open **Apps → Browse → Circleback** and click
    **Continue to Circleback**. The screen lists the sharing warning first.
 2. Sign in to Circleback and approve access.
 3. On the connection's **Permissions** screen, set the share and delete
    actions to **Ask first** or **Off** if agents run unattended.
 
 To verify, run a read action such as `SearchMeetings` from its **Test** button.
-To disconnect, remove the connection in Paperclip.
+To disconnect, remove the connection in WispOS.
 
 ## Capabilities and policy
 
@@ -203,7 +203,7 @@ bitmap, so neither was used.
 ## Validation hook
 
 - Environment: definition review on 2026-11-12 against `origin/master`; no
-  Circleback account was connected to Paperclip.
+  Circleback account was connected to WispOS.
 - Metadata probe: an unauthenticated `initialize` on `/api/mcp` returned HTTP
   401 with `resource_metadata` and `scope="user user:write"`; both
   `.well-known` documents returned the endpoints and scopes above, on both

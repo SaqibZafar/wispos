@@ -14,12 +14,12 @@ token, install the app, verify Slack delivery, and try a conversation. Agent
 selection generates readable defaults for the Slack app name, bot display name,
 and slash command; edit them under **Advanced** if needed. **Get your App
 configuration token** opens Slack app settings. Enter the temporary token directly
-into Paperclip, then select **Create Slack app**. Paperclip creates the app,
+into WispOS, then select **Create Slack app**. WispOS creates the app,
 vaults its credentials, and attempts avatar upload before discarding the token.
 App details lock after creation dispatch, including an uncertain result.
 
 **Install in Slack** obtains the bot token through OAuth, links the installing
-Slack account to the Paperclip account that started installation, and sends one
+Slack account to the WispOS account that started installation, and sends one
 welcome DM. Approve with your own Slack account. After Slack verifies the Events
 Request URL, use **Open your Slack DM**, send the suggested message, and continue
 in the thread. **Done** finishes setup; the conversation test is optional.
@@ -58,7 +58,7 @@ separate strict connection-test API retains its conversation and delivery checks
 
 New Slack conversations receive default communication guidance that requires a
 clickable link to each task the agent creates. Agents use the public task URL
-from Paperclip tools or task context and report when a link is unavailable.
+from WispOS tools or task context and report when a link is unavailable.
 Existing conversations keep their original communication guidance snapshot.
 
 Slack catalog discovery uses `resolveSlackTaskAuthorization` to recheck the live
@@ -112,7 +112,7 @@ The first page refreshes automatically; older pages do not poll. Mutable action 
 entry forward in time, so this is a live ledger, not a historical snapshot. Requests without pagination
 parameters retain the recent-100 array response for existing clients.
 
-Slack callback diagnostics tolerate HTTP between a TLS proxy and Paperclip when the public host,
+Slack callback diagnostics tolerate HTTP between a TLS proxy and WispOS when the public host,
 port, and path still match. A changed authority or path remains stale. This comparison only affects
 health display; it does not trust forwarded headers or alter Slack signature verification.
 

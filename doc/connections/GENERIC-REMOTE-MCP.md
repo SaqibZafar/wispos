@@ -1,12 +1,12 @@
 # Connecting any remote MCP server
 
-Paperclip can connect a standards-compliant remote HTTP MCP server without a
-Paperclip code change. A curated `AppDefinition` is a **convenience layer** —
+WispOS can connect a standards-compliant remote HTTP MCP server without a
+WispOS code change. A curated `AppDefinition` is a **convenience layer** —
 branding, tailored fields, scoped defaults, support copy — not a prerequisite.
 
 This is the documented baseline for connecting anything. Read
 [Connection authoring runbook](./CONNECTOR-PLAYBOOK.md) when you want to add the branded
-convenience layer on top for a vendor Paperclip should promote.
+convenience layer on top for a vendor WispOS should promote.
 
 Accepted in the [generic remote MCP plan](/PAP/issues/PAP-17078#document-plan),
 implemented in [PAP-17087](/PAP/issues/PAP-17087).
@@ -15,8 +15,8 @@ implemented in [PAP-17087](/PAP/issues/PAP-17087).
 
 | Route | Where | Use it when |
 | --- | --- | --- |
-| Guided URL | **Apps → Connect an app → Connect your own MCP server** | You have the server's address. Paperclip probes it and walks you through whatever it needs. |
-| Paste a config | **Advanced → Paste a config** | A README gave you an `mcpServers` snippet, or the server needs headers with names Paperclip could not guess. |
+| Guided URL | **Apps → Connect an app → Connect your own MCP server** | You have the server's address. WispOS probes it and walks you through whatever it needs. |
+| Paste a config | **Advanced → Paste a config** | A README gave you an `mcpServers` snippet, or the server needs headers with names WispOS could not guess. |
 
 Both routes normalize through the same backend contract, so auth discovery,
 secret handling, catalog refresh and review cannot diverge between them.
@@ -28,13 +28,13 @@ Don't know the address or the headers? The question-mark control beside
 **Paste a config** gives you a request you can hand to an agent: it asks the
 agent to consult the vendor's current documentation and reply with one
 paste-ready `mcpServers` JSON object using credential *placeholders*, plus notes
-on how to obtain each credential. Paste only the JSON block back into Paperclip;
-Paperclip reads the header names from it and asks you for the values, which it
-stores as Paperclip secrets.
+on how to obtain each credential. Paste only the JSON block back into WispOS;
+WispOS reads the header names from it and asks you for the values, which it
+stores as WispOS secrets.
 
 ## What the guided URL flow does
 
-After you paste an address and press **Check link**, Paperclip probes the
+After you paste an address and press **Check link**, WispOS probes the
 endpoint and branches:
 
 | Endpoint says | You get |
@@ -51,9 +51,9 @@ state-changing actions start off; newly discovered actions are quarantined until
 reviewed. That is the same treatment a curated connection gets.
 
 For **Just me**, the first probe of a new URL with no supplied credentials runs
-before a personal authorization exists. If the server requires OAuth, Paperclip
+before a personal authorization exists. If the server requires OAuth, WispOS
 creates the personal grant only after sign-in succeeds. If the server is public,
-Paperclip creates a personal grant with no credentials after the probe succeeds.
+WispOS creates a personal grant with no credentials after the probe succeeds.
 That successful public probe saves the draft identity and its grant. A later
 catalog-refresh failure leaves them available for retry instead of undoing a
 grant that another setup attempt may already be using.
@@ -69,7 +69,7 @@ agent to connect the app. Runs start without probing optional apps or warning
 about another user's missing credentials. The installed app's cached tools stay
 available even when its shared health check needs attention.
 
-Authorization happens when the agent calls an app tool. Paperclip uses the run's
+Authorization happens when the agent calls an app tool. WispOS uses the run's
 responsible user, never another user's personal grant. If that user has not
 connected the app, the tool returns `user_authorization_required` and adds an
 inline connection request. Unrelated work can continue without using the app.
@@ -79,12 +79,12 @@ Optional assigned apps do not emit run-start connection warnings, including
 unavailable shared apps. Their health state and reconnect controls remain in
 Apps. An unrelated run does not need to act on that state.
 
-### Connecting another Paperclip instance
+### Connecting another WispOS instance
 
-Every Paperclip serves its assistant connection at `/mcp/paperclip` (see
-[Public Paperclip MCP connection](../public-mcp.md)). Pasting that address
+Every WispOS serves its assistant connection at `/mcp/paperclip` (see
+[Public WispOS MCP connection](../public-mcp.md)). Pasting that address
 connects your agents to another instance — for example a colleague's — so they
-can file and follow tasks there. Paperclip recognizes the address and, using
+can file and follow tasks there. WispOS recognizes the address and, using
 only the address you typed (nothing the other server says):
 
 - names the connection after that instance with its distinctive part first —
@@ -97,12 +97,12 @@ only the address you typed (nothing the other server says):
   keep their existing tool names. Setup records the prefix on the connection
   (`paperclipPeerToolNamespace`) when it is created, so renaming or
   reconnecting never changes tool names that saved tool-name rules, agents or
-  pending approvals refer to. Paperclip connections created before this keep
+  pending approvals refer to. WispOS connections created before this keep
   their original names;
 - adds agent instructions (template `paperclip.peer`, editable and
   resettable under **Agent instructions** on the connection's Permissions page)
   saying these tools act on a different
-  Paperclip, that agents keep using their own Paperclip tools for their own
+  WispOS, that agents keep using their own WispOS tools for their own
   work, and that links from the other instance must be quoted in full;
 - refuses the address of this same instance (`paperclip_self_connection`,
   422), because its tools are already built in.
@@ -114,37 +114,37 @@ supply yourself are kept.
 
 If Slack reports that MCP access is disabled for the app, ask the Slack app
 owner to enable MCP access in the app's Slack settings, then refresh the
-connection. Signing in alone does not enable that app setting. Paperclip shows
+connection. Signing in alone does not enable that app setting. WispOS shows
 this as a setup error and keeps the connection available for retry. See
 [Slack's MCP app requirements](https://docs.slack.dev/ai/slack-mcp-server/#app-identity).
 
 ### Choosing how the server signs in
 
-The connect screen states the sign-in choice in one line, **Paperclip asks the
+The connect screen states the sign-in choice in one line, **WispOS asks the
 server how to sign in.**, with a **Change** link, the same shape as the access
 line below it. **Change** lists five options (six for organization connections), each with its fields directly
 beneath it when selected:
 
-- **Let Paperclip check** — the default; Paperclip probes and walks you through it.
+- **Let WispOS check** — the default; WispOS probes and walks you through it.
 - **Key or token** — sent as an `Authorization` header.
 - **Browser sign-in** — you sign in at the provider. **Use your own client ID**
   reveals a client ID and secret, for providers that require you to register
-  Paperclip first.
+  WispOS first.
 - **Custom headers** — for servers that name their own headers.
 - **No sign-in needed** — the server is open to anyone with the address.
-- **Machine sign-in** — organization connections only. Paperclip signs in as a
-  client you registered with the provider, using a Paperclip key or a client
+- **Machine sign-in** — organization connections only. WispOS signs in as a
+  client you registered with the provider, using a WispOS key or a client
   secret, with no person involved. It runs its own setup and test in place of
   **Check link**. See [Machine sign-in](./MCP-CLIENT-CREDENTIALS.md).
 
 **Done** collapses the list back to a one-line summary of the choice. It stays
 open while the chosen option still needs a value.
 
-Every value you enter becomes a Paperclip secret. Values are write-only: they
+Every value you enter becomes a WispOS secret. Values are write-only: they
 never appear in stored config JSON, logs, activity details, API responses after
 write, or UI readback. Only header *names* are shown in review and diagnostics.
 
-Paperclip refuses to send header names it manages or that belong to the
+WispOS refuses to send header names it manages or that belong to the
 transport — `Host`, `Cookie`, `Content-Length`, `Transfer-Encoding`,
 hop-by-hop headers, and anything under `Proxy-*` or `Sec-*` — and rejects
 values containing line breaks or control characters. This is enforced in shared
@@ -154,7 +154,7 @@ real request.
 
 ## How sign-in gets a client
 
-You never choose this; Paperclip resolves it and the wizard shows none of it.
+You never choose this; WispOS resolves it and the wizard shows none of it.
 Recorded here for security review and diagnostics. In preference order:
 
 1. **Deployment-preconfigured client.** `PAPERCLIP_TOOL_OAUTH_<PROVIDER>_CLIENT_ID`
@@ -163,16 +163,16 @@ Recorded here for security review and diagnostics. In preference order:
    fixes. A pasted server never gets a deployment client. Add a client of your
    own to the connection, or use CIMD or dynamic registration.
 2. **Client ID Metadata Document (CIMD).** When the authorization server
-   advertises `client_id_metadata_document_supported`, Paperclip presents the URL
+   advertises `client_id_metadata_document_supported`, WispOS presents the URL
    of its own published metadata document as the `client_id`. Nothing is
    registered. **Requires a public HTTPS base URL** (`PAPERCLIP_PUBLIC_URL`):
    the authorization server has to fetch that document server-to-server, so
    loopback and plain-HTTP deployments fall through to the next tier.
    The document is served unauthenticated at `/api/tools/oauth/client-metadata`
    and contains only this deployment's callback and the grant/response/auth
-   methods Paperclip uses — no company, connection or secret data.
+   methods WispOS uses — no company, connection or secret data.
 3. **Dynamic client registration (RFC 7591).** When the authorization server
-   advertises a `registration_endpoint`. Paperclip registers a public client
+   advertises a `registration_endpoint`. WispOS registers a public client
    (`token_endpoint_auth_method: none`, `application_type: web`, PKCE S256).
 4. **Manual preregistered client.** The client ID and secret you paste under
    **Change → Browser sign-in → Use your own client ID**.
@@ -187,8 +187,8 @@ that merely returns a 401 does not earn a registration.
 Client material is bound to the authorization-server issuer, the MCP resource
 URL, the callback URI, and the company. If any of those change:
 
-- a Paperclip-minted client (CIMD or DCR) is **re-registered**;
-- a client you supplied yourself is **not** — Paperclip stops and asks you to
+- a WispOS-minted client (CIMD or DCR) is **re-registered**;
+- a client you supplied yourself is **not** — WispOS stops and asks you to
   re-enter it, because it cannot register on your behalf in a console it does
   not control.
 
@@ -206,7 +206,7 @@ navigation. All of them are parsed by one shared validator
   local-development policy (the same policy that allows private remote
   endpoints), and except for this deployment's own origin.
 - **Free of embedded credentials.** `https://accounts.google.com@evil.test/…`
-  reads as the wrong site to a human, so Paperclip refuses it.
+  reads as the wrong site to a human, so WispOS refuses it.
 - **Free of a fragment**, and a well-formed absolute URL.
 
 `javascript:`, `data:`, `file:` and friends are therefore refused before they can
@@ -246,11 +246,11 @@ falling back to `authKind: none` semantics.
 
 ### Staying connected after access-token expiry
 
-For generic MCP connections, Paperclip adds `offline_access` to the selected
+For generic MCP connections, WispOS adds `offline_access` to the selected
 tool scopes when the **authorization server** advertises it in
 `scopes_supported` and does not explicitly exclude the refresh-token grant.
 This works even when the MCP server's challenge or protected-resource metadata
-lists only tool scopes. Paperclip requests `prompt=consent`, stores the actual
+lists only tool scopes. WispOS requests `prompt=consent`, stores the actual
 requested scopes for callback completion and reconnect, and refreshes access
 tokens using its existing encrypted-vault and rotating-token lease paths.
 Curated Apps continue to use their reviewed scope and authorization-parameter
@@ -271,7 +271,7 @@ node scripts/mcp-fixtures/servers/oauth-refresh-fixture.mjs
 
 It binds only to `127.0.0.1` and prints an MCP URL. Add that URL through
 **Apps → Connect an app → Connect your own MCP server** on a local/private
-Paperclip instance with a loopback HTTP callback URL, approve the test consent
+WispOS instance with a loopback HTTP callback URL, approve the test consent
 page, and use **read_status**.
 Access tokens last two minutes; later calls should refresh without another
 sign-in. Stop the fixture with Ctrl-C; all provider state is in memory.
@@ -282,7 +282,7 @@ consent and a registered refresh grant, enforces PKCE/client/resource binding,
 rejects expired access tokens, and rotates refresh tokens after every use.
 Diagnostics record only protocol events and scope names, never token values.
 
-Run the fixture controls and Paperclip integration regressions:
+Run the fixture controls and WispOS integration regressions:
 
 ```sh
 node --test scripts/mcp-fixtures/servers/oauth-refresh-fixture.test.mjs
@@ -324,7 +324,7 @@ QA but is not required for deterministic verification.
 `pnpm smoke:notion-generic-live` exercises the generic **Advanced → Paste a
 config** route against `https://mcp.notion.com/mcp`. It is intentionally outside
 the normal unit, browser, and CI-required suites. Run it only against an
-already-running, browser-reachable HTTPS Paperclip instance with these bindings
+already-running, browser-reachable HTTPS WispOS instance with these bindings
 provided by the execution environment:
 
 - `PAPERCLIP_E2E_BASE_URL`, `PAPERCLIP_E2E_EMAIL`, and
@@ -350,7 +350,7 @@ pnpm smoke:notion-generic-live -- --dry-run
 ```
 
 The live command retrieves the credential only after the safe preflight and
-Paperclip login succeed. It disables trace, video, and HAR capture, takes only
+WispOS login succeed. It disables trace, video, and HAR capture, takes only
 post-callback screenshots, enables and invokes only `notion-get-self`, proves
 `notion-create-pages` remains locally denied, and removes its uniquely named
 connection in a `finally` cleanup. Its `summary.json` and PNG files contain

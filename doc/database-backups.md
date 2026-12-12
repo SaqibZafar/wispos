@@ -2,7 +2,7 @@
 
 How automatic logical backups run and how to restore one. Other database guidance is in [DATABASE.md](DATABASE.md).
 
-Paperclip can run automatic logical database backups on a timer. These backups cover
+WispOS can run automatic logical database backups on a timer. These backups cover
 non-system database schemas, including migration history and plugin-owned database
 schemas. Defaults:
 

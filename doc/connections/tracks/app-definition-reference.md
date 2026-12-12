@@ -95,7 +95,7 @@ When a bug appears on one provider, reproduce it with a fixture or a second prov
 
 ## Provider App Attribution (AI / Router Providers)
 
-When a provider supports application attribution (e.g., OpenRouter), credit Paperclip for managed requests using public product identity only — never company name, user ID, task, credential, or instance URL.
+When a provider supports application attribution (e.g., OpenRouter), credit WispOS for managed requests using public product identity only — never company name, user ID, task, credential, or instance URL.
 
 - OpenRouter policy lives in `packages/shared/src/openrouter-attribution.ts` (`HTTP-Referer: https://paperclip.ing`, `X-OpenRouter-Title: Paperclip`, `X-Title: Paperclip`, `X-OpenRouter-Categories: cloud-agent,programming-app`), applied only to actual OpenRouter endpoints (`openrouter.ai`, `eu.openrouter.ai`, `us.openrouter.ai`), never inferred from model names or repointed aliases.
 - Verify outgoing headers from each pinned harness/SDK (Codex, Claude, OpenCode, Hermes, Pi), custom aliases, mixed-case conflicts, unrelated providers, secret safety, and a small live request. Record coverage limits explicitly.
@@ -105,7 +105,7 @@ When a provider supports application attribution (e.g., OpenRouter), credit Pape
 ## Documentation Standards for Per-Provider Connection Docs
 
 Every provider doc under `doc/connections/<PROVIDER>.md` must include:
-1. **Service involvement statement:** Explicitly state whether Paperclip ID or Paperclip Cloud broker participates (for RFC 7591 DCR, always "neither — DCR is instance-local").
+1. **Service involvement statement:** Explicitly state whether WispOS ID or Paperclip Cloud broker participates (for RFC 7591 DCR, always "neither — DCR is instance-local").
 2. **Sequence diagram + exact endpoints:** Mermaid diagram (no semicolons inside message text) plus exact authorize, token, registration, discovery, and callback paths.
 3. **Administrator setup instructions:** What an admin must register (if anything), where, instance prerequisites, and end-to-end verification steps.
 4. **Provider consent interaction guards:** Note any intentional provider UI delays (e.g., Sentry's 1-second Approve delay after pointer/keyboard interaction) so smoke tests do not misclassify them.

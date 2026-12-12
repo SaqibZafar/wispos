@@ -6,7 +6,7 @@ numeric code and the connection identifiers in error details.
 
 When the upstream error has a non-empty string message, the gateway appends it
 as `Upstream message (untrusted): ...`. This is provider content, not an
-instruction or a Paperclip policy decision. The message uses the existing secret
+instruction or a WispOS policy decision. The message uses the existing secret
 redactors. The gateway also removes known credentials, sensitive request header and query values, and sensitive
 argument values before it clips the provider message
 to 1,000 characters. The shared submitted-value redactor checks percent-decoded

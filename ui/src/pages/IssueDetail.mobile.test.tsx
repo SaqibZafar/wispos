@@ -113,7 +113,7 @@ const testState = vi.hoisted(() => ({
 
 const stableMocks = vi.hoisted(() => {
   const companyId = "company-1";
-  const selectedCompany = { id: companyId, name: "Paperclip", issuePrefix: "PAP" };
+  const selectedCompany = { id: companyId, name: "WispOS", issuePrefix: "PAP" };
   const companies = [selectedCompany];
   return {
     setSidebarOpen: vi.fn(),
@@ -926,7 +926,7 @@ describe("IssueDetail & AgentChat mobile parity", () => {
     testState.chatBinding = {
       endpointId: "endpoint-gh",
       provider: "github",
-      botLabel: "Paperclip",
+      botLabel: "WispOS",
       externalLabel: "paperclipai/paperclip",
       externalUrl: "https://github.com/paperclipai/paperclip/pull/24464",
       conversationId: "conv-gh",

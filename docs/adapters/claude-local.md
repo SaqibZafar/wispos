@@ -43,7 +43,7 @@ On the CLI engine, version and `--effort` capability probes have a bounded
 
 The local ACP engine normally uses the Claude Code bundled with the ACP bridge.
 If that version is too old for the selected model, the task shows the bundled
-version and the minimum it needs. Paperclip saves follow-up messages while the
+version and the minimum it needs. WispOS saves follow-up messages while the
 incompatible ACP configuration is blocked. To continue, select a compatible model,
 set `CLAUDE_CODE_EXECUTABLE` in the agent's `env` to the absolute path of a compatible
 Claude Code executable, or set `engine: cli` to use a compatible local CLI.
@@ -54,7 +54,7 @@ An omitted, empty, or whitespace-only `model` uses Claude Opus 5
 (`claude-opus-5`) on both the CLI and ACP engines. This also applies to existing
 agents with an unset model, including agents created through the API and agents
 running in sandboxes. No database migration is needed. The editor shows the
-Paperclip default and leaves the setting unset until you select a model.
+WispOS default and leaves the setting unset until you select a model.
 
 An explicit `model` takes precedence over `ANTHROPIC_MODEL`. When only
 `ANTHROPIC_MODEL` is configured, the adapter keeps that override. Bedrock and
@@ -63,7 +63,7 @@ default because those providers use different model IDs. Host environment
 settings apply only to local targets when resolving the model.
 
 The default does not change explicitly configured agent models or the separate
-Paperclip Runner's qualified provider profiles.
+WispOS Runner's qualified provider profiles.
 
 ## Prompt Templates
 
@@ -93,7 +93,7 @@ Symptom in logs / issue thread:
 API Error: 400 diagnostics.previous_message_id: must be the `id` from a prior /v1/messages response (starts with `msg_`)
 ```
 
-What it means: the on-disk Claude Code transcript JSONL for that session contains a malformed (non-`msg_`-prefixed) `previous_message_id`. Anthropic's `/v1/messages` rejects every resume attempt against that transcript with a deterministic 400. Without guards, Paperclip would re-persist the same poisoned session id and the issue is stranded permanently — see [RED-976](../../../) / [RED-978](../../../).
+What it means: the on-disk Claude Code transcript JSONL for that session contains a malformed (non-`msg_`-prefixed) `previous_message_id`. Anthropic's `/v1/messages` rejects every resume attempt against that transcript with a deterministic 400. Without guards, WispOS would re-persist the same poisoned session id and the issue is stranded permanently — see [RED-976](../../../) / [RED-978](../../../).
 
 What the adapter does automatically:
 
@@ -109,14 +109,14 @@ On-call checklist if you see this in production:
 
 ## Skills Injection
 
-The adapter creates a temporary directory with symlinks to Paperclip skills and passes it via `--add-dir`. This makes skills discoverable without polluting the agent's working directory.
+The adapter creates a temporary directory with symlinks to WispOS skills and passes it via `--add-dir`. This makes skills discoverable without polluting the agent's working directory.
 
 ## Remote credential ownership
 
 When no API key or `CLAUDE_CODE_OAUTH_TOKEN` is configured,
 `claude_local` uses a snapshot-owns-auth topology for managed sandbox execution
 targets. When the run uses a sandbox execution target and no explicit
-`CLAUDE_CONFIG_DIR` is configured, Paperclip creates a remote
+`CLAUDE_CONFIG_DIR` is configured, WispOS creates a remote
 `CLAUDE_CONFIG_DIR` under the run's Claude runtime directory. It uploads
 sanitized host-side settings such as `settings.json` and `CLAUDE.md`, but the
 managed seed does not upload host Claude credential files.
@@ -128,7 +128,7 @@ into the managed `CLAUDE_CONFIG_DIR`. That means credentials baked into the
 sandbox image win for managed remote Claude runs.
 
 Worked example: a sandbox image contains `$HOME/.claude/.credentials.json` from
-its own Claude Code login. Paperclip starts a managed remote `claude_local` run,
+its own Claude Code login. WispOS starts a managed remote `claude_local` run,
 uploads only the sanitized config seed, and sets `CLAUDE_CONFIG_DIR` to the
 remote runtime config path. Because the managed config has no credential file,
 the adapter copies the sandbox image's `$HOME/.claude/.credentials.json` into
@@ -136,7 +136,7 @@ that path before invoking Claude. The sandbox snapshot owns the credential for
 the run.
 
 This differs from [`codex_local`](/adapters/codex-local), where a
-Paperclip-managed sandbox run uploads a host-owned `CODEX_HOME/auth.json` and
+WispOS-managed sandbox run uploads a host-owned `CODEX_HOME/auth.json` and
 therefore shadows any Codex login already present inside the sandbox image.
 
 ## Sandbox memory limits
@@ -152,7 +152,7 @@ For managed sandbox runs, the same materialization step installs a
 hook through that script. The script raises the command's `oom_score_adj` to
 1000 and then runs the command in the shell that Claude Code selects. The
 kernel then kills the tool command first, and Claude sees a failed command
-(exit 137) that it can recover from. Paperclip sets the variable only after the
+(exit 137) that it can recover from. WispOS sets the variable only after the
 sandbox confirms the install. An operator `CLAUDE_CODE_SHELL_PREFIX` in the
 adapter env is kept, and no script is installed.
 
@@ -162,7 +162,7 @@ For manual local CLI usage outside heartbeat runs (for example running as `claud
 npx paperclipai agent local-cli claudecoder --company-id <company-id>
 ```
 
-This installs Paperclip skills in `~/.claude/skills`, creates an agent API key, and prints shell exports to run as that agent.
+This installs WispOS skills in `~/.claude/skills`, creates an agent API key, and prints shell exports to run as that agent.
 
 ## Environment Test
 

@@ -84,7 +84,7 @@ selected skills, the effective default environment, or plugin requirements enque
 normal durable runtime events, so an idle ready computer receives updates without
 a new run. Failed synchronization retains the event for the existing retry path.
 
-The Paperclip app ships a curated catalog of company skills out of the box. The
+The WispOS app ships a curated catalog of company skills out of the box. The
 catalog is a workspace package at `packages/skills-catalog`:
 
 ```text
@@ -100,7 +100,7 @@ packages/skills-catalog/
 ```
 
 Server and CLI import the generated manifest; they do not crawl repository
-paths at request time. Root `skills/` remains reserved for Paperclip runtime
+paths at request time. Root `skills/` remains reserved for WispOS runtime
 skills and is not part of the catalog.
 
 Skill-capable legacy local adapters always select the bundled
@@ -194,7 +194,7 @@ to unique managed `.trash-<UUID>` names. Deletion runs outside the preparation
 lock and resumes after a crash. Saved version and repository snapshot rows are
 retained, and normal runtime use restores missing caches without upstream access.
 
-Paperclip Runner preparation skips this lock when the effective selection has no
+WispOS Runner preparation skips this lock when the effective selection has no
 skills or a saved selection is explicitly empty. It still records the empty
 version snapshot. Explicit skill references, selected versions, and the legacy
 operational skill keep their existing authorization and cache-lock requirements.

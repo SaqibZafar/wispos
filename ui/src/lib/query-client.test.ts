@@ -16,7 +16,7 @@ import {
   type MutationErrorToast,
 } from "./query-client";
 
-const gatewayDown = () => new ApiError("Paperclip is restarting", 503, { error: "tenant_app_unavailable" });
+const gatewayDown = () => new ApiError("WispOS is restarting", 503, { error: "tenant_app_unavailable" });
 
 describe("retry policy", () => {
   it("retries transient errors for about 30 seconds", () => {
@@ -72,7 +72,7 @@ describe("retry policy", () => {
     expect(shouldReportQueryError(new ApiError("Not found", 404, null))).toBe(false);
   });
 
-  it("does not report a remote MCP app's own failure answer, which Paperclip relays as a structured 502", () => {
+  it("does not report a remote MCP app's own failure answer, which WispOS relays as a structured 502", () => {
     const remoteFailure = (status: number) => new ApiError(`Remote app returned HTTP ${status}`, 502, {
       error: `Remote app returned HTTP ${status}`,
       details: { code: "mcp_remote_http_error", status },
@@ -274,7 +274,7 @@ describe("createAppQueryClient", () => {
     await observer.mutate().catch(() => undefined);
     expect(notifyMutationError).toHaveBeenCalledWith({
       title: "Connection interrupted",
-      body: "Paperclip is temporarily unavailable. Please try again in a moment.",
+      body: "WispOS is temporarily unavailable. Please try again in a moment.",
     });
   });
 

@@ -1,6 +1,6 @@
 # First agent chat: manual test drive
 
-Run this prototype from the first-chat greeting worktree, on a fresh loopback instance. Do not use your normal Paperclip database.
+Run this prototype from the first-chat greeting worktree, on a fresh loopback instance. Do not use your normal WispOS database.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,7 +13,7 @@ Open the `/onboarding` route in the local instance. If the local instance has no
 
 1. Create a fresh organization and name the first agent. Connect a test model. On **Review**, leave the wizard open for a few seconds. There should be no welcome text or question card on that screen.
 2. Click **Get started**. Watch the chat surface as it opens. After a short beat, the welcome should type into its agent bubble, a few characters at a time. Once the last character is visible, the native question card should fade and rise separately. The composer stays available throughout.
-3. Verify that the choices appear in this order: **Interview me about my goals**, **Tell me what Paperclip can do**, and **Help me accomplish a task**.
+3. Verify that the choices appear in this order: **Interview me about my goals**, **Tell me what WispOS can do**, and **Help me accomplish a task**.
 4. Pick **Interview me about my goals** and **Continue**. The answer should be recorded once and the agent should start the interview, not create a task. Reload. The transcript should still show the welcome, your selection, and the agent’s reply in that order, with one copy of each. The intro plays once.
 5. Create another organization and click **Get started** immediately. The welcome uses the name you entered. The app saves it and the card together, with zero agent runs. Select **Help me accomplish a task**. A text field appears. Entering a description keeps the agent idle. Clicking **Continue** sends the selection to the connected agent for its first reply.
 6. Repeat with the system's reduced-motion preference turned on. The greeting and card should appear in that order with motion disabled.

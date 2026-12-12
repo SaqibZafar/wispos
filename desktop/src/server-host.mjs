@@ -1,4 +1,4 @@
-// Runs the Wispos server as a child of the desktop app. The app sends
+// Runs the WispOS server as a child of the desktop app. The app sends
 // "shutdown" over IPC so the embedded PostgreSQL stops in order; a hard kill
 // leaves postgres.exe holding its port.
 import { pathToFileURL } from "node:url";

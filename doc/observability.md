@@ -12,7 +12,7 @@ that opens each span; search for the span name, or for `getTracer(` and
 `startActiveSpan(` under `server/src` and `packages`. Add a new span in code
 without adding it here.
 
-Paperclip ships with **opt-in** OpenTelemetry auto-instrumentation for the
+WispOS ships with **opt-in** OpenTelemetry auto-instrumentation for the
 server process. When activated it produces **traces only** — no metrics and no
 logs are exported by this integration.
 
@@ -36,7 +36,7 @@ server tests against; install that exact version. Our Dependabot cannot bump
 these versions: its npm parser reads only `dependencies`, `devDependencies`,
 and `optionalDependencies`, never `peerDependencies`. A peer version here is a
 compatibility claim, not an installed version, so raising it is a human
-decision. `@opentelemetry/api` is the one OpenTelemetry package Paperclip
+decision. `@opentelemetry/api` is the one OpenTelemetry package WispOS
 maintains as a dependency; once you install the packages below, they become
 normal dependencies of **your own** project, and your own Dependabot updates
 them.
@@ -124,14 +124,14 @@ returns a value:
    stamp. A failure here is not fatal.
 3. **The `OTEL_SERVICE_VERSION` environment variable.** This is the fallback
    for a build with no stamp and no reachable git — for example a tarball
-   build. `OTEL_SERVICE_VERSION` is a Paperclip-specific variable, not an
-   OpenTelemetry SDK variable, so Paperclip controls this precedence.
+   build. `OTEL_SERVICE_VERSION` is a WispOS-specific variable, not an
+   OpenTelemetry SDK variable, so WispOS controls this precedence.
 4. **`"unknown"`** when no source returns a value.
 
 The server logs the resolved `service.version` once at startup, so an operator
 can confirm the value.
 
-If `OTEL_EXPORTER_OTLP_PROTOCOL` is set to an unrecognized value, Paperclip
+If `OTEL_EXPORTER_OTLP_PROTOCOL` is set to an unrecognized value, WispOS
 logs a single warning and falls back to gRPC.
 
 Before it imports any OTel package, the server checks the four common
@@ -166,7 +166,7 @@ for this workload; everything else from
 
 ## Sentry Error Monitoring
 
-Paperclip ships with **opt-in** Sentry error monitoring for the server
+WispOS ships with **opt-in** Sentry error monitoring for the server
 process and the browser app. The operator activates it with two
 environment variables: `SENTRY_DSN_FRONTEND` for the browser and
 `SENTRY_DSN_BACKEND` for the server. Each variable is optional. A
@@ -295,7 +295,7 @@ Both runtimes use Sentry's privacy options. The server also adds saved-run
 navigation links through a bounded `beforeSend` hook.
 
 - `sendDefaultPii` is `false`, on both runtimes.
-- `tracesSampleRate` is `0`, on both runtimes. Paperclip sends no
+- `tracesSampleRate` is `0`, on both runtimes. WispOS sends no
   performance trace and no profile.
 - The server hook reads only saved run and company metadata for navigation.
   It copies no request data and preserves the event if the lookup fails.
@@ -316,7 +316,7 @@ server event captured inside a real HTTP request handler carries no
 request field").
 
 The reason is `skipOpenTelemetrySetup: true`. This feature sets that
-option so it never fights Paperclip's separate, independently opt-in
+option so it never fights WispOS's separate, independently opt-in
 OpenTelemetry feature for control of the global tracer. The same option
 turns off Sentry's per-request context tracking. Sentry's built-in
 `RequestData` integration needs that tracking to find a URL, a method, a
@@ -417,7 +417,7 @@ The optional indexed metadata lookup has a one-second reporting deadline and a
 limit of eight unfinished reads. A failed or slow lookup preserves the original
 event without navigation links.
 URLs longer than Sentry's 200-character tag limit remain in context only.
-Links require the viewer's normal Paperclip access and apply to newly captured
+Links require the viewer's normal WispOS access and apply to newly captured
 events; existing Sentry events are not rewritten.
 
 The bot should use the exact run ID to read `GET /api/heartbeat-runs/{runId}`,
@@ -433,7 +433,7 @@ passes through the existing secret redaction and size limits.
 
 Use the Sentry group to combine repeated investigations, and the instance and
 run ID to identify each occurrence. Automated retries or proposed code fixes
-must use normal Paperclip authority and approval checks. Receiving an event
+must use normal WispOS authority and approval checks. Receiving an event
 does not authorize a bot to replay a run. This change provides the reporting
 contract; it does not install a bot or configure Sentry alerts.
 
@@ -501,8 +501,8 @@ Firefox for iOS injects Reader-mode and helper scripts into each page, and
 these scripts read a `__firefox__` global. When such a script runs before its
 setup is complete, the page reports "Can't find variable: __firefox__" or
 "undefined is not an object (evaluating 'window.__firefox__.reader')". No
-Paperclip code defines or reads `__firefox__`, so these errors do not come
-from Paperclip. The built-in `ignoreErrors` option drops them. All other
+WispOS code defines or reads `__firefox__`, so these errors do not come
+from WispOS. The built-in `ignoreErrors` option drops them. All other
 errors from the same browser are still sent.
 
 The browser also does not send an error that a browser extension's own script
@@ -511,7 +511,7 @@ threw. The built-in `denyUrls` option lists the extension URL schemes
 `safari-web-extension://`, and `ms-browser-extension://`) and the Jam
 bug-capture extension's script URL (`webpack://jam-extension/`), which Jam
 reports instead of an extension URL. Sentry compares only the innermost stack
-frame that has a real file name, so an error that Paperclip code throws is
+frame that has a real file name, so an error that WispOS code throws is
 still sent when an extension frame is lower on the same stack. Jam's
 navigation listener can throw "RangeError: Invalid string length" when its
 recorded network events become too large to serialize.

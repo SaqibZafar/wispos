@@ -1,6 +1,6 @@
 # LinkedIn Connection
 
-Paperclip connects to LinkedIn through a reviewed native REST adapter (`server/src/services/connectors/linkedin/`) because LinkedIn does not publish an official remote MCP server.
+WispOS connects to LinkedIn through a reviewed native REST adapter (`server/src/services/connectors/linkedin/`) because LinkedIn does not publish an official remote MCP server.
 
 ## Scope & v1 vs. v2 Capabilities
 
@@ -15,8 +15,8 @@ LinkedIn separates its APIs into two approval tiers:
 
 ## Service Involvement Statement
 
-- **Managed method (`managed`, `platform_shared`):** Uses **Paperclip Cloud** (`my.paperclip.app/v1/connector/oauth/linkedin/callback`, profile `linkedin.share`) for the fixed LinkedIn OAuth callback and token exchange. Tokens are immediately sealed to the originating Paperclip instance's X25519 key and stored durably in the instance vault. **Paperclip ID (`id.paperclip.ing`)** never stores LinkedIn tokens.
-- **Customer-owned OAuth (`oauth-own-app`, `customer`):** Completely instance-local. Neither Paperclip ID nor Paperclip Cloud participates.
+- **Managed method (`managed`, `platform_shared`):** Uses **Paperclip Cloud** (`my.paperclip.app/v1/connector/oauth/linkedin/callback`, profile `linkedin.share`) for the fixed LinkedIn OAuth callback and token exchange. Tokens are immediately sealed to the originating WispOS instance's X25519 key and stored durably in the instance vault. **WispOS ID (`id.paperclip.ing`)** never stores LinkedIn tokens.
+- **Customer-owned OAuth (`oauth-own-app`, `customer`):** Completely instance-local. Neither WispOS ID nor Paperclip Cloud participates.
 
 ## Connection Flow
 
@@ -58,8 +58,8 @@ sequenceDiagram
 ### Customer-Owned OAuth (`oauth-own-app`)
 1. Create an app in the [LinkedIn Developer Portal](https://www.linkedin.com/developers/apps) with **Sign In with LinkedIn using OpenID Connect** and **Share on LinkedIn** enabled.
 2. Add `<your-paperclip-origin>/api/tools/oauth/callback` under **Auth → OAuth 2.0 settings**.
-3. Enter the Client ID and Client Secret in Paperclip's LinkedIn **Use your own OAuth app** setup form.
+3. Enter the Client ID and Client Secret in WispOS's LinkedIn **Use your own OAuth app** setup form.
 
 ## Token Lifetime & Revocation
 - Standard self-serve LinkedIn access tokens expire after **60 days** and do not include a `refresh_token`. Users reconnect when the token expires.
-- LinkedIn does not expose an RFC 7009 revocation endpoint for self-serve OAuth; removing the connection in Paperclip deletes the vaulted token immediately and blocks all subsequent tool calls.
+- LinkedIn does not expose an RFC 7009 revocation endpoint for self-serve OAuth; removing the connection in WispOS deletes the vaulted token immediately and blocks all subsequent tool calls.

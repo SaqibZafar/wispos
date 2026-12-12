@@ -11,7 +11,7 @@ const draft = {
 };
 
 describe("agentComputerHostsLogin", () => {
-  it("accepts a prepared draft only once it is saved as a Paperclip runner on the login environment", () => {
+  it("accepts a prepared draft only once it is saved as a WispOS runner on the login environment", () => {
     expect(agentComputerHostsLogin(draft, computer, null)).toBe(true);
     expect(agentComputerHostsLogin({ ...draft, lifecycleState: "preparing" }, computer, null)).toBe(false);
     expect(agentComputerHostsLogin({ ...draft, adapterType: "process" }, computer, null)).toBe(false);

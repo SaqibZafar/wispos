@@ -1,17 +1,17 @@
 # Gmail connection
 
-Paperclip connects to Google's hosted Gmail MCP server at
+WispOS connects to Google's hosted Gmail MCP server at
 `https://gmailmcp.googleapis.com/mcp/v1`. Gmail authorization is separate from
 Google sign-in:
 
-- Google sign-in identifies a Paperclip ID user and requests only
+- Google sign-in identifies a WispOS ID user and requests only
   `openid email profile`.
 - Gmail authorization lets that user's agents search and read mail and create
   drafts. It requests only `gmail.readonly` and `gmail.compose`.
 
-Do not add Gmail scopes to the Google sign-in client. The existing Paperclip
+Do not add Gmail scopes to the Google sign-in client. The existing WispOS
 Cloud application at `my.paperclip.app` hosts the public Gmail OAuth callback;
-Paperclip ID remains identity-only. The originating Paperclip instance remains
+WispOS ID remains identity-only. The originating WispOS instance remains
 the durable owner of the encrypted access and refresh tokens.
 
 > Google Workspace MCP is a Developer Preview. Enroll the required Workspace
@@ -29,12 +29,12 @@ Use a separate Google Cloud project and OAuth web client for each environment:
 | Production | `paperclip-gmail-prod` | `Paperclip Gmail Connection Production` | `https://my.paperclip.app/v1/connector/oauth/google/callback` |
 
 Replace the development port if the local Paperclip Cloud application uses another
-port. Do not register Tailscale, customer, or other self-hosted Paperclip
+port. Do not register Tailscale, customer, or other self-hosted WispOS
 instance URLs with Google. The browser always returns to Paperclip Cloud first;
 Cloud then sends an opaque, one-time claim identifier to the exact
 originating instance URL that was enrolled before the flow began.
 
-Keeping projects separate is a Paperclip release policy. It prevents a
+Keeping projects separate is a WispOS release policy. It prevents a
 development credential or consent-screen change from affecting production and
 keeps restricted-scope Gmail verification independent of Google sign-in.
 
@@ -42,7 +42,7 @@ keeps restricted-scope Gmail verification independent of Google sign-in.
 
 Repeat this procedure in development, staging, and production. Complete and
 test development first, then staging. Do not enable production authorization
-until Google verification and Paperclip Security review are complete.
+until Google verification and WispOS Security review are complete.
 
 ### 1. Create the project
 
@@ -79,16 +79,16 @@ Open **Google Auth Platform → Branding**. Set:
 
 - App name: `Paperclip`
 - User support email: a monitored support address
-- Logo: the approved Paperclip logo
-- Homepage: the public Paperclip product page
+- Logo: the approved WispOS logo
+- Homepage: the public WispOS product page
 - Privacy policy: the public policy that describes Gmail data handling
-- Terms of service: the public Paperclip terms
+- Terms of service: the public WispOS terms
 - Authorized domain: `paperclip.app`
 - Developer contact: a monitored security or engineering group
 
 The homepage, privacy policy, and terms must be live on the verified domain
 before production verification. The privacy policy must explain that the
-originating Paperclip instance stores Gmail credentials and that Paperclip Cloud
+originating WispOS instance stores Gmail credentials and that Paperclip Cloud
 performs bounded OAuth exchange, refresh, and provider-supported revocation
 without durable plaintext token storage.
 
@@ -141,8 +141,8 @@ deployment variables that receive them.
 ### 7. Configure the Paperclip Cloud broker deployment
 
 Set these on the existing Paperclip Cloud application that owns the redirect URI above. This is
-the broker half of the configuration; the originating Paperclip instance is
-configured separately under [Configure each originating Paperclip
+the broker half of the configuration; the originating WispOS instance is
+configured separately under [Configure each originating WispOS
 instance](#configure-each-originating-paperclip-instance).
 
 | Variable | Development | Staging | Production |
@@ -190,7 +190,7 @@ scope set with the two required scopes. If either is missing, leave that
 personal connection grant inactive and let the user retry deliberately.
 
 No access token, refresh token, Google authorization code, client secret, or
-token fragment may appear in a browser URL. The browser return from Paperclip
+token fragment may appear in a browser URL. The browser return from WispOS
 Cloud to the originating instance contains only an opaque one-time claim id and
 the instance's local state.
 
@@ -227,7 +227,7 @@ Before an instance can create a session:
    X25519 lets Paperclip Cloud encrypt token responses that only the instance can
    open.
 2. An instance administrator signs in to Paperclip Cloud through its existing
-   Paperclip ID OIDC login and enrolls the instance. Enrollment is
+   WispOS ID OIDC login and enrolls the instance. Enrollment is
    instance-global: ordinary company membership cannot start it, and the
    initiating administrator must complete the return callback.
 3. Paperclip Cloud binds the account, opaque instance id, both public keys,
@@ -250,20 +250,20 @@ request.
 Removing a managed Google profile asks Paperclip Cloud to revoke the grant.
 Google treats revocation as client-wide for the user, so the broker revokes at
 Google only when no other live binding it knows of could share the grant, and
-otherwise reports that other connections remain. Paperclip commits the local
+otherwise reports that other connections remain. WispOS commits the local
 removal first and calls the broker only after that; the answer never changes
 the local result. See "Removing a managed Google connection" in
 [GOOGLE-WORKSPACE.md](GOOGLE-WORKSPACE.md).
 
-### Configure each originating Paperclip instance
+### Configure each originating WispOS instance
 
-These steps apply to Paperclip Cloud workspaces. Paperclip's own Google
-sign-in is not available on a self-hosted Paperclip; a self-hosted instance
+These steps apply to Paperclip Cloud workspaces. WispOS's own Google
+sign-in is not available on a self-hosted WispOS; a self-hosted instance
 connects Gmail with its own Google OAuth client. See
 [Self-hosted instances: use your own Google client](GOOGLE-WORKSPACE.md#self-hosted-instances-use-your-own-google-client).
 
 Generate the two long-lived instance keys once. PEM-encoded PKCS#8 keys work
-directly with Paperclip:
+directly with WispOS:
 
 ```sh
 openssl genpkey -algorithm ED25519 -out paperclip-cloud-signing.pem
@@ -274,7 +274,7 @@ openssl pkey -in paperclip-cloud-sealing.pem -pubout -out paperclip-cloud-sealin
 
 Keep both private files in the instance secret manager. Enroll only the public
 files with Paperclip Cloud, together with the instance id, the matching environment,
-and every exact browser return origin. Then configure the originating Paperclip
+and every exact browser return origin. Then configure the originating WispOS
 deployment:
 
 | Variable | Development | Staging | Production |
@@ -293,22 +293,22 @@ must use HTTPS.
 Cloud-hosted stacks receive these values automatically through the existing
 per-stack secret-reference delivery path. A self-hosted instance does not use
 these keys for Google. Its Apps enrollment action still serves other
-Paperclip-managed providers, such as GitHub and Asana: it generates the keys
+WispOS-managed providers, such as GitHub and Asana: it generates the keys
 and writes them to the ignored instance secret directory with owner-only
 permissions.
 
-`PAPERCLIP_ID_CONNECTOR_*` values are not aliases for this protocol. Paperclip
+`PAPERCLIP_ID_CONNECTOR_*` values are not aliases for this protocol. WispOS
 ID used different endpoints, signing metadata, envelope purposes, and Google
 client credentials. An instance with only those legacy values fails with
 `CONNECTOR_MIGRATION_REQUIRED`. On Paperclip Cloud, deliver the new enrollment
 keys and reconnect each legacy Google grant. On a self-hosted instance, reconnect
 Gmail with your own Google OAuth client. A Google grant that a self-hosted
-instance already holds through Paperclip keeps refreshing until the Paperclip
-Cloud sunset date; after that date, Paperclip asks the user to reconnect with
+instance already holds through WispOS keeps refreshing until the WispOS
+Cloud sunset date; after that date, WispOS asks the user to reconnect with
 their own Google OAuth client. Cloud-hosted fleets must deliver the new
 enrollment keys before they deploy a binary that enables the Cloud connector.
 
-## Paperclip access defaults
+## WispOS access defaults
 
 Gmail uses the same credential ownership choice as the rest of the Apps setup:
 
@@ -374,7 +374,7 @@ seven-day testing-token expiry.
 ### Production
 
 1. Complete Developer Preview enrollment, restricted-scope verification, any
-   required security assessment, and Paperclip Security review.
+   required security assessment, and WispOS Security review.
 2. Configure only the production project credentials in production secrets.
 3. Start with an internal allowlist and read tools.
 4. Enable Ask-first draft and label tools only after production telemetry is
@@ -397,7 +397,7 @@ seven-day testing-token expiry.
 | The managed method is unavailable | Confirm the exact profile is in `CLOUD_HARNESS_CONNECTOR_GOOGLE_ENABLED_PROFILES` and its client id and secret reference are configured. |
 | Login starts asking for Gmail | Stop the rollout. The login and Gmail clients or route namespaces have been mixed. |
 | Connector is unavailable | Keep the grant in `needs_reauthorization` or an actionable unavailable state. Never use a login token or another environment's client. |
-| Refresh reports `reason=PROVIDER_REAUTHORIZATION_REQUIRED` | The provider revoked, expired, or already rotated the grant, or the grant no longer matches the profile. Paperclip marks it `needs_reauthorization`; the user reconnects. `reason=PROVIDER_OPERATION_FAILED` is a provider or Cloud outage; retry later. |
+| Refresh reports `reason=PROVIDER_REAUTHORIZATION_REQUIRED` | The provider revoked, expired, or already rotated the grant, or the grant no longer matches the profile. WispOS marks it `needs_reauthorization`; the user reconnects. `reason=PROVIDER_OPERATION_FAILED` is a provider or Cloud outage; retry later. |
 
 ## References
 

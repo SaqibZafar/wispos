@@ -255,7 +255,7 @@ describe("ExternallyConnectedTaskBanner publication truth", () => {
     mockChatEndpointsApi.getIssueBinding.mockResolvedValue({
       endpointId: "endpoint-1",
       provider: "github",
-      botLabel: "Paperclip",
+      botLabel: "WispOS",
       externalLabel: "paperclipai/paperclip",
       externalUrl: "https://github.com/paperclipai/paperclip/pull/24464",
       conversationId: "conversation-1",

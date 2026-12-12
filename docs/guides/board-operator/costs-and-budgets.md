@@ -3,7 +3,7 @@ title: Costs and Budgets
 summary: Cost tracking, budget limits, hard stops, and budget incidents
 ---
 
-Paperclip records the usage and cost of every agent run. You can set a budget for the company, for one agent, or for one project. When the recorded spend reaches a budget, Paperclip stops work in that scope until you act.
+WispOS records the usage and cost of every agent run. You can set a budget for the company, for one agent, or for one project. When the recorded spend reaches a budget, WispOS stops work in that scope until you act.
 
 <Warning>
 A budget counts dollars only. Usage on a Claude, ChatGPT, or other provider subscription is recorded at $0, so **subscription usage never moves a budget toward its limit**. A budget does not limit how much of a subscription an agent uses. A hard stop and the reserve per run still apply to subscription agents. See [What a Budget Counts](#what-a-budget-counts).
@@ -11,13 +11,13 @@ A budget counts dollars only. Usage on a Claude, ChatGPT, or other provider subs
 
 ## What a Budget Counts
 
-A budget adds up the billed cost that Paperclip records, in cents. The API calls this metric `billed_cents`. It is the only budget metric. There is no budget for tokens or for the number of runs.
+A budget adds up the billed cost that WispOS records, in cents. The API calls this metric `billed_cents`. It is the only budget metric. There is no budget for tokens or for the number of runs.
 
 Every cost event has a billing type. The billing type decides whether the event has a dollar cost:
 
 | Billing type | Recorded cost | Counts toward a budget |
 |--------------|---------------|------------------------|
-| `metered_api` | The cost the provider or Paperclip's price list reports | Yes |
+| `metered_api` | The cost the provider or WispOS's price list reports | Yes |
 | `subscription_included` | Always $0. Tokens are still recorded | No. It adds $0 |
 | `subscription_overage`, `credits`, `fixed` | The reported cost, if there is one | Yes, for the reported cost |
 | `unknown` | The reported cost, if there is one | Yes, for the reported cost |
@@ -53,7 +53,7 @@ Each agent run reports cost events with:
 
 Cost reports use the current UTC calendar month unless you pick another period.
 
-Paperclip cost accounting is not a provider invoice. Check the provider's own billing page for the amount you owe.
+WispOS cost accounting is not a provider invoice. Check the provider's own billing page for the amount you owe.
 
 ## Budget Scopes
 
@@ -76,7 +76,7 @@ The API calls a budget a budget policy. Each one has these settings:
 | `amount` | — | The limit in cents. `0` turns the budget off |
 | `warnPercent` | `80` | The percent of the limit at which the warning opens. From 1 to 99 |
 | `notifyEnabled` | `true` | Whether the warning opens |
-| `hardStopEnabled` | `true` | Whether Paperclip stops work when spend reaches the limit |
+| `hardStopEnabled` | `true` | Whether WispOS stops work when spend reaches the limit |
 | `reservationCents` | `0` | The reserve per run. See [Reserve per Run](#reserve-per-run) |
 | `unpricedUsagePolicy` | `block` | What to do when usage has no reliable price. See [Usage With No Reliable Price](#usage-with-no-reliable-price) |
 
@@ -134,13 +134,13 @@ The older calls still work. `PATCH /api/companies/{companyId}` and `PATCH /api/a
 | Spend | What happens |
 |-------|--------------|
 | Reaches `warnPercent` of the limit (default 80%) | A budget warning opens. Work continues |
-| Reaches the limit, with `hardStopEnabled` on (default) | A hard stop. Paperclip pauses the scope, refuses new work, and tells running work to stop |
+| Reaches the limit, with `hardStopEnabled` on (default) | A hard stop. WispOS pauses the scope, refuses new work, and tells running work to stop |
 
 ### The Warning
 
-At the warning threshold, Paperclip opens a budget warning and records it in the activity log. The warning does not pause work and Paperclip does not send a message to the agent.
+At the warning threshold, WispOS opens a budget warning and records it in the activity log. The warning does not pause work and WispOS does not send a message to the agent.
 
-Agents that use the Paperclip skill are instructed to focus on critical tasks when they are above 80% of their budget. That is guidance in the skill text. The agent reads its own budget and decides. It does not follow the `warnPercent` setting.
+Agents that use the WispOS skill are instructed to focus on critical tasks when they are above 80% of their budget. That is guidance in the skill text. The agent reads its own budget and decides. It does not follow the `warnPercent` setting.
 
 You can dismiss the warning or raise the budget. The warning also closes when the spend falls below the threshold.
 
@@ -148,7 +148,7 @@ You can dismiss the warning or raise the budget. The warning also closes when th
 
 When spend reaches the limit:
 
-1. Paperclip pauses the scope with the pause reason `budget`. For a company budget, the company is paused. For an agent budget, the agent is paused. For a project budget, the project is paused.
+1. WispOS pauses the scope with the pause reason `budget`. For a company budget, the company is paused. For an agent budget, the agent is paused. For a project budget, the project is paused.
 2. New runs in that scope are refused.
 3. Runs in progress are told to stop. A run can take a short time to stop, so the final spend can be above the limit.
 4. A budget incident opens, together with a pending approval, and the activity log records it.
@@ -159,17 +159,17 @@ If `hardStopEnabled` is off, none of this happens. Spend can go above the limit 
 
 Open the budget incident. It appears on the Budgets page and on the budget panel of the agent. The dashboard shows a notice with a link while an incident is open. The incident has two actions:
 
-- **Raise budget & resume** — enter a new limit. The new limit must be more than the current spend. Paperclip removes the budget pause and continues the runs that the stop cancelled.
+- **Raise budget & resume** — enter a new limit. The new limit must be more than the current spend. WispOS removes the budget pause and continues the runs that the stop cancelled.
 - **Keep paused** — dismiss the incident. The scope stays paused.
 
 You can also raise the limit directly on the budget card or with the API. This has the same effect on the pause.
 
 A paused scope also resumes when:
 
-- **A new month starts**, for a monthly budget. The spend of the new month is $0, so Paperclip closes the incident and removes the budget pause. This also applies after you select **Keep paused**. A lifetime project budget never resets.
+- **A new month starts**, for a monthly budget. The spend of the new month is $0, so WispOS closes the incident and removes the budget pause. This also applies after you select **Keep paused**. A lifetime project budget never resets.
 - **You turn the budget off** by setting the amount to `0`.
 
-Paperclip removes only the pause that the budget caused. A manual pause stays. If more than one budget stopped the work, each one must be resolved.
+WispOS removes only the pause that the budget caused. A manual pause stays. If more than one budget stopped the work, each one must be resolved.
 
 To resolve an incident with the API:
 
@@ -182,12 +182,12 @@ The other action is `"keep_paused"`. It needs no `amount`.
 
 ## Reserve per Run
 
-The reserve per run is an estimate of what one run costs. Paperclip holds this amount against the budget before each run starts and releases it when the cost of the run is recorded.
+The reserve per run is an estimate of what one run costs. WispOS holds this amount against the budget before each run starts and releases it when the cost of the run is recorded.
 
 If the recorded spend plus the amounts held for unfinished runs would go above the limit, the new run is refused. This keeps several runs that start together from all passing a budget that has room for only one.
 
 - The default is `0`, which turns the estimate off.
-- When more than one budget applies to a run, Paperclip uses the largest reserve.
+- When more than one budget applies to a run, WispOS uses the largest reserve.
 - The reserve is an estimate. The real cost of a run can be higher.
 - The reserve applies to every run, including a run on a subscription that records $0.
 
@@ -195,7 +195,7 @@ Set it under **Advanced settings** on the budget card, or with `reservationCents
 
 ## Usage With No Reliable Price
 
-Sometimes Paperclip has a complete usage receipt for a run but cannot give it a price. `unpricedUsagePolicy` controls what a budget with a hard stop does with that usage:
+Sometimes WispOS has a complete usage receipt for a run but cannot give it a price. `unpricedUsagePolicy` controls what a budget with a hard stop does with that usage:
 
 - `block` (default) — a hard stop opens, even when the known spend is under the limit. To resume, resolve the unpriced usage or change the setting to `allow`. You cannot raise the budget past this stop.
 - `allow` — the budget ignores the unpriced usage and counts known spend only.
@@ -215,13 +215,13 @@ In the UI, this setting is the **Block new work when usage has no reliable price
 
 ## Subscriptions and Provider Quota
 
-Budgets do not measure subscription usage. Paperclip shows subscription information in two other places.
+Budgets do not measure subscription usage. WispOS shows subscription information in two other places.
 
 ### Subscriptions
 
 On the Costs page, the **Subscriptions** card lists the subscription accounts that your agents use and their monthly fee. Select **View details** to see each account. You can enter or correct the price of an account you manage, and link two entries that are the same paid subscription.
 
-The fee is the full cost of the account, including use outside Paperclip. It is separate from recorded charges and from budgets. Ending tracking here does not cancel the subscription at the provider.
+The fee is the full cost of the account, including use outside WispOS. It is separate from recorded charges and from budgets. Ending tracking here does not cancel the subscription at the provider.
 
 ### Provider Quota Windows
 

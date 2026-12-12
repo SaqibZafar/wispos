@@ -9,7 +9,7 @@ locally authored/edited packages and unproven legacy packages keep a durable cop
 
 ## Installed content authority
 
-Paperclip-owned skills use `sourceType: managed`, `sourceLocator: null`, and an
+WispOS-owned skills use `sourceType: managed`, `sourceLocator: null`, and an
 immutable `currentVersionId`. Creation, edits, deletion of files, forks and restores
 prepare verified packages before a short transaction publishes the version, head,
 metadata and audit. A competing head returns `409`; it never overwrites another

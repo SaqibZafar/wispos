@@ -28,7 +28,7 @@ let client: QueryClient;
 const sampleProjects = [
   {
     id: "proj-paperclip",
-    name: "Paperclip",
+    name: "WispOS",
     description: "Control plane core",
     color: "var(--project-seed)",
     visibility: "company",
@@ -148,7 +148,7 @@ describe("ChatExecutionDefaults", () => {
     expect(container.textContent).toContain("New tasks use the project’s default workspace.");
     expect(mocks.workspaces).not.toHaveBeenCalled();
 
-    expect(projectTrigger()!.textContent).toContain("Paperclip");
+    expect(projectTrigger()!.textContent).toContain("WispOS");
 
     await openProjectPicker();
     await typeSearch("audit");

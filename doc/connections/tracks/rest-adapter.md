@@ -63,7 +63,7 @@ interface RestConnector {
    - Enforce a hard response byte ceiling (e.g., `2 MiB`) and respect `signal` / `deadlineAt` timeouts.
    - Pass error messages through `redactSensitiveText` (`server/src/redaction.ts`); never echo raw credentials or untrusted provider error bodies containing tokens.
    - Mark secret-bearing input fields in schemas so gateway argument summaries redact them and never return them.
-5. **Untrusted content / prompt-injection screening:** When tools return external user-authored content (emails, comments, docs, tickets, meeting notes), route results through Paperclip's prompt-injection guard where applicable (see [GOOGLE-WORKSPACE.md](../GOOGLE-WORKSPACE.md) and `doc/prompt-injection-prevention.md`).
+5. **Untrusted content / prompt-injection screening:** When tools return external user-authored content (emails, comments, docs, tickets, meeting notes), route results through WispOS's prompt-injection guard where applicable (see [GOOGLE-WORKSPACE.md](../GOOGLE-WORKSPACE.md) and `doc/prompt-injection-prevention.md`).
 6. **Resource boundary enforcement:** If the `AppDefinition` declares `tenantFields` (e.g., `projectRef`, `teamId`, `siteId`), read them from `connection.config.methodConfig` in the adapter and enforce them on every API call so an agent cannot pivot to another project/team.
 
 ## Catalog, Auth, and UX Pairing
@@ -71,7 +71,7 @@ interface RestConnector {
 A Track B adapter still ships through the standard catalog pipeline:
 - Official branding in `ui/public/brands/apps/` + `manifest.json` ([CONNECTOR-ICONS.md](../CONNECTOR-ICONS.md)).
 - Reviewed `AppDefinition` with `transport: "rest_api"`, auth mode (`oauth` or `api_key`), `tenantFields` / `credentialFields`, and entry in `doc/connections/tool-method-permission-reviews.json`.
-- If OAuth requires a Paperclip-owned fixed-callback app, pair this track with [Track C: Managed OAuth & Multi-Service Suites](./managed-oauth-suite.md).
+- If OAuth requires a WispOS-owned fixed-callback app, pair this track with [Track C: Managed OAuth & Multi-Service Suites](./managed-oauth-suite.md).
 - If agents need standing workflow guidance to chain the REST tools effectively, pair with [Track D: Connector-Provided Skills & Agent Instructions](./connector-skills.md).
 
 ## Verification Checklist (Track B Specific)

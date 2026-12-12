@@ -2,7 +2,7 @@
 
 Run-log events are rows in the `heartbeat_run_events` table
 (`packages/db/src/schema/heartbeat_run_events.ts`). They stay in the instance
-database. They are not Paperclip Telemetry events and not OpenTelemetry
+database. They are not WispOS Telemetry events and not OpenTelemetry
 exports, and they need no operator endpoint. See `rules/data-paths.mdc` for how
 the three data paths differ.
 

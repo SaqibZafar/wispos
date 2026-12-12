@@ -80,7 +80,7 @@ export function BoardClaimPage() {
             This instance is now linked to your authenticated user.
           </p>
           <Button asChild className="mt-4">
-            <Link to="/">Open Paperclip</Link>
+            <Link to="/">Open WispOS</Link>
           </Button>
         </Card>
       </div>

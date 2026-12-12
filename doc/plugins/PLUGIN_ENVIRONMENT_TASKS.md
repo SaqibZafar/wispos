@@ -599,7 +599,7 @@ most 10 MiB) and SHA-256 digest, and a `mode`:
   write before answering.
 
 The parent directory must already exist. Reject inactive tasks, path escapes,
-symlinks anywhere on the path, non-regular files, `.git` and Paperclip-owned
+symlinks anywhere on the path, non-regular files, `.git` and WispOS-owned
 paths, and protected credentials, as `read_file` does. For `created` and
 `identical`, return the byte size and SHA-256 digest of the file now at the path
 in a `file_write` result for the same task. Core verifies them against the
@@ -611,7 +611,7 @@ retry with the same identity.
 
 A task driver (`kind: "environment_driver"` with `supportsTasks: true`) lists
 the adapters it runs in `supportedAdapters`. Support is all or nothing: a listed
-adapter that has a Paperclip sign-in (Claude, Codex and Grok today) must also be
+adapter that has a WispOS sign-in (Claude, Codex and Grok today) must also be
 signed in on the driver, so the manifest must declare `supportsLoginPty` and
 `creationOperationVersion: 1`. Core checks the running worker for every method
 each listed adapter needs: `environmentTask`, `environmentAcquireLease` and

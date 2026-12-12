@@ -3,7 +3,7 @@ title: Repair Failed Runs from Sentry
 summary: Use a normal routine webhook and creation provenance to repair failed work without a repair loop
 ---
 
-This tutorial connects a Sentry alert to an ordinary Paperclip routine. Each
+This tutorial connects a Sentry alert to an ordinary WispOS routine. Each
 eligible failure starts a task for your repair agent. Failures of work created
 by that repair automation stay in Sentry, but do not start another repair task.
 
@@ -13,13 +13,13 @@ The flow is:
 Paperclip run failure → Sentry event and tag filters → ordinary routine webhook → repair agent
 ```
 
-Paperclip records creation provenance. Sentry uses it to decide whether to send
+WispOS records creation provenance. Sentry uses it to decide whether to send
 the webhook. The receiving URL is the normal `/fire` URL from the trigger wizard.
 
 ## What creation provenance records
 
 A routine-created task already identifies its receiving routine and execution.
-Paperclip follows that record, task parents, and the agent run that created a
+WispOS follows that record, task parents, and the agent run that created a
 task. This includes standalone follow-ups that have no parent. A verified caller
 run can carry the chain across another routine invocation.
 
@@ -27,7 +27,7 @@ The immediate receiving routine and its upstream routines remain separate
 records. Calling a second routine does not overwrite the first routine's
 involvement. Moving a task does not erase its recorded creator run.
 
-Before sending a run-failure event to Sentry, Paperclip adds these tags:
+Before sending a run-failure event to Sentry, WispOS adds these tags:
 
 | Tag | Meaning |
 | --- | --- |
@@ -67,7 +67,7 @@ Keep the routine paused while connecting it.
 
 The normal webhook attaches the sender's JSON to the execution task. Sentry puts
 its task and run identifiers inside `data.event.tags`; it does not supply
-Paperclip's top-level routine variables. Do not make `task_id`, `run_id`, or
+WispOS's top-level routine variables. Do not make `task_id`, `run_id`, or
 `task_identifier` required template variables for this setup.
 
 The normal webhook stores the sender's full JSON in company-readable routine
@@ -120,7 +120,7 @@ Sentry-specific receiver, signing-mode change, or CLI User login is needed.
 ## 4. Create the Sentry alert action
 
 In your Sentry organization, create an internal integration and enable
-**Alert Action**. Set its webhook URL to the URL from Paperclip. Add this custom
+**Alert Action**. Set its webhook URL to the URL from WispOS. Add this custom
 webhook header:
 
 ```text
@@ -130,7 +130,7 @@ Authorization: Bearer <the Paperclip trigger's secret key>
 An alert action does not need permission to read the Sentry API. Leave those
 API permissions at **No Access** unless another feature requires them. Store
 the trigger secret in the integration's header configuration, not in a task,
-source file, or public URL. Never put a Paperclip agent run token in Sentry.
+source file, or public URL. Never put a WispOS agent run token in Sentry.
 
 See Sentry's [webhook alert-action guide](https://www.sentry.help/en/articles/17443113-how-can-i-enable-webhooks-as-an-alert-action-in-sentry).
 
@@ -145,7 +145,7 @@ Require **all** of these tag conditions:
 | Tag | Comparison | Value |
 | --- | --- | --- |
 | `event_kind` | equals | `run_failure` |
-| `company_id` | equals | Your Paperclip company UUID |
+| `company_id` | equals | Your WispOS company UUID |
 | `task_url` | starts with | Your canonical instance URL followed by `/` |
 | `automation_origin_status` | equals | `complete` |
 | `task_shareable` | equals | `true` |
@@ -156,7 +156,7 @@ trigger, with no issue-level notification delay. This covers each matching
 occurrence, including occurrences in an old Sentry issue.
 
 The routine-ID condition is the loop guard. It also matches children and
-standalone follow-ups because Paperclip reads their creation chain. To keep
+standalone follow-ups because WispOS reads their creation chain. To keep
 multiple repair routines from repairing one another, exclude each repair
 routine's UUID in a separate **does not contain** condition under **all**.
 Other failure pollers must apply their own origin policy; an alert's filters
@@ -167,7 +167,7 @@ contain**. See its [alert conditions reference](https://docs.sentry.io/api/monit
 
 ## 6. Test, then enable
 
-1. Send a Sentry test notification while the Paperclip trigger is in setup mode.
+1. Send a Sentry test notification while the WispOS trigger is in setup mode.
 2. Open **Check connection**. Verify authentication passed and no task was created.
 3. Finish trigger setup, then enable the routine's automatic triggers.
 4. Inspect a new, eligible non-repair failure. Verify a routine run and task appear.
@@ -180,12 +180,12 @@ Do not break production work to exercise the alert. Test notifications may bypas
 alert filters, so do not send or redeliver one to an active repair routine merely
 to check connectivity.
 
-## Carry provenance across a Paperclip-to-Paperclip webhook
+## Carry provenance across a WispOS-to-WispOS webhook
 
 An external webhook starts a new receiving-routine origin. The server cannot
-infer a Paperclip caller from arbitrary JSON or a plain run-ID header.
+infer a WispOS caller from arbitrary JSON or a plain run-ID header.
 
-For a call made by a live Paperclip run to another webhook on the same instance
+For a call made by a live WispOS run to another webhook on the same instance
 and company, send its current standard run JWT in the optional source header:
 
 ```sh
@@ -198,7 +198,7 @@ curl --fail-with-body "$WEBHOOK_URL" \
   --data-binary '{"event":"build.failed","build_id":"123"}'
 ```
 
-The source credential must be a current, standard Paperclip run JWT. User keys,
+The source credential must be a current, standard WispOS run JWT. User keys,
 long-lived agent keys, and tokens from another company or instance do not qualify.
 An invalid, expired, or stopped caller is rejected before task creation. If your
 harness uses an opaque bridge credential, use its authenticated routine API
@@ -207,9 +207,9 @@ their validated caller run.
 
 The trigger still requires its own secret. Caller provenance does not replace
 that authentication or give the caller the receiving agent's permissions.
-Paperclip stores `createdByRunId` separately from the sender-controlled payload.
+WispOS stores `createdByRunId` separately from the sender-controlled payload.
 Payload fields named `createdByRunId` or `creationProvenance` remain ordinary data.
-Without verified caller context, do not claim upstream Paperclip ancestry across
+Without verified caller context, do not claim upstream WispOS ancestry across
 an external webhook boundary.
 
 ## Delivery retries and creation ancestry are different
@@ -232,7 +232,7 @@ answers whether a delivery already has an execution receipt.
 
 ## Missing or retained history
 
-Paperclip bounds the ancestry walk to 100 tasks, 16 levels, and 32 database reads.
+WispOS bounds the ancestry walk to 100 tasks, 16 levels, and 32 database reads.
 The Sentry lookup stops starting ancestry reads after a 750 ms budget; an
 in-flight query can finish, but the walk then stops. The SDK still waits at most
 one second for enrichment. Exhausted budgets, missing, foreign,
@@ -242,7 +242,7 @@ context but is also marked `unknown` for alert filtering. Slow or unavailable
 enrichment leaves the original Sentry error intact with unknown provenance.
 
 The **complete** filter prevents these cases from creating repair tasks. Inspect
-the source in Paperclip instead of removing that filter to make an alert fire.
+the source in WispOS instead of removing that filter to make an alert fire.
 Deletion of source runs or routine history can make previously known ancestry
 unavailable. Removing a trigger alone does not remove the routine execution's
 creation origin.

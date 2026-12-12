@@ -54,7 +54,7 @@ vi.mock("@/context/SidebarContext", () => ({
 
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({
-    selectedCompany: { id: "company-1", name: "Paperclip", issuePrefix: "PAP", status: "active" },
+    selectedCompany: { id: "company-1", name: "WispOS", issuePrefix: "PAP", status: "active" },
     selectedCompanyId: "company-1",
   }),
 }));

@@ -152,7 +152,7 @@ describe("Needs You keeps its toolbar between visits", () => {
 
   it("shows the decision recipient next to the timestamp, separately from who asked", async () => {
     fixture.boardAccess = member("admin");
-    const own = { ...card("ours", 1, { agentId: "agent-cos" }), originAgentName: "Paperclip QA" };
+    const own = { ...card("ours", 1, { agentId: "agent-cos" }), originAgentName: "WispOS QA" };
     const audienceCard = (id: string, audience: AttentionItem["audience"]) => ({
       ...own, id, subject: { ...own.subject, id: `${id}-subject` }, audience,
     });
@@ -176,7 +176,7 @@ describe("Needs You keeps its toolbar between visits", () => {
     expect(label("company")).toBeNull();
     expect(row("theirs").querySelector("[data-attention-type-label]")?.textContent).not.toContain("Dotta");
     const requester = row("theirs").querySelector("[data-attention-requester]");
-    expect(requester?.textContent).toContain("from Paperclip QA");
+    expect(requester?.textContent).toContain("from WispOS QA");
     expect(requester?.closest("[data-attention-context]")).toBeNull();
     const recipientContext = label("theirs")?.closest("[data-attention-context]");
     expect(recipientContext?.querySelector("time")).toBeTruthy();

@@ -46,12 +46,12 @@ broker's `slack.manager` profile until real Slack qualification has passed;
 fixture coverage does not prove Marketplace eligibility or a workspace's approval
 policy.
 
-Self-hosted instances do not need a Paperclip account, broker enrollment, manager
+Self-hosted instances do not need a WispOS account, broker enrollment, manager
 credentials, or hosted-service calls. They continue using the own-app flow.
 
 ## Personal workspace authorization
 
-Manager grants belong to a company **and one Paperclip user**, and bind a verified
+Manager grants belong to a company **and one WispOS user**, and bind a verified
 Slack user, workspace, and manager app. Another company member must authorize their
 own account, even for the same workspace. Access and rotating refresh tokens are
 user-scoped vault entries. Refreshes serialize across connections, persist the new
@@ -139,7 +139,7 @@ Set `NODE_ENV=development`, `PAPERCLIP_SLACK_MANAGED_SETUP_ENABLED=true`, and
 `PAPERCLIP_SLACK_MANAGER_DEVELOPMENT_CONFIG` to an absolute path outside the
 checkout containing a mode-0600 JSON file with `appId`, `clientId`, and
 `clientSecret`. Use only an authorized qualification manager app. No credentials
-are shipped with Paperclip. Production ignores this development configuration,
+are shipped with WispOS. Production ignores this development configuration,
 and Cloud runtime identity continues to select the Cloud broker.
 
 Configure the local instance for authenticated public access, with its public
@@ -159,10 +159,10 @@ used by other bots.
 
 **Send me a test message** sends a DM to the signed-in connection manager,
 using their linked identity in this workspace. If this bot is not linked yet,
-Paperclip can reuse that user's verified manager grant or another bot's linked
+WispOS can reuse that user's verified manager grant or another bot's linked
 identity in the same company and workspace. Otherwise, the user selects their
 Slack account and receives a private connection invitation in Slack. They must
-open that invitation, sign in, and confirm before Paperclip links the account and
+open that invitation, sign in, and confirm before WispOS links the account and
 sends the test DM. The account picker loads further workspace pages on request. Existing revoked or conflicting identity links are not overwritten.
 Direct messages must be enabled, and the user must be an active company operator.
 

@@ -1,6 +1,6 @@
 # CLI Reference
 
-Paperclip CLI now supports both:
+WispOS CLI now supports both:
 
 - installation and lifecycle management (`install`, `uninstall`, `update`, `upgrade`, `service`)
 - instance setup/diagnostics (`onboard`, `doctor`, `configure`, `env`, `allowed-hostname`, `env-lab`)
@@ -193,7 +193,7 @@ npx paperclipai run --instance dev
 ## Isolated Manual Test Drives
 
 `paperclipai test-drive` creates or reuses an isolated local data directory,
-ensures one usable CEO agent exists in a fresh database, starts Paperclip in the
+ensures one usable CEO agent exists in a fresh database, starts WispOS in the
 foreground, and opens the browser after initialization succeeds. It never
 installs a background service and never creates a goal, project, issue, task,
 or heartbeat.
@@ -213,14 +213,14 @@ Defaults are `Test Company`, a `CEO` agent with the `ceo` role, and the Claude
 harness. Without `--data-dir`, every invocation creates a unique OS temporary
 directory and prints its absolute path. The directory is retained after exit
 for inspection. An explicit data directory is reused and is never reset. The
-reused directory must use Paperclip's embedded database; `DATABASE_URL`,
+reused directory must use WispOS's embedded database; `DATABASE_URL`,
 `DATABASE_MIGRATION_URL`, and configs with `database.mode: postgres` are
 rejected so test-drive cannot mutate an external database. The server also
 ignores the invocation directory's `.env` for test-drive launches, while still
 loading the selected instance's own environment file. Reused directories also
-retain the normal guard against colliding with a managed Paperclip service. The
+retain the normal guard against colliding with a managed WispOS service. The
 server uses the first available loopback port at or above `3100`, so an
-unrelated local Paperclip process can remain running.
+unrelated local WispOS process can remain running.
 
 Harness configuration:
 
@@ -251,10 +251,10 @@ MY_ROUTER_KEY=... npx paperclipai test-drive \
   --api-key-env MY_ROUTER_KEY
 ```
 
-Credentials are stored through Paperclip's user-secret reference path and are
-redacted from Paperclip command output. Paperclip does not print `--api-key`,
+Credentials are stored through WispOS's user-secret reference path and are
+redacted from WispOS command output. WispOS does not print `--api-key`,
 and it removes the value from its JavaScript argument view immediately after
-Commander parses it. Paperclip does not put the raw argument list in telemetry,
+Commander parses it. WispOS does not put the raw argument list in telemetry,
 API metadata, or diagnostics. Command wrappers, operating-system process
 listings, and shell history can still expose values passed in arguments. This
 is an explicit tradeoff for the local test-drive workflow. Prefer an exported
@@ -373,7 +373,7 @@ API base resolution order:
 1. `--api-base <url>`
 2. `PAPERCLIP_API_URL`
 3. selected context profile `apiBase`
-4. local Paperclip config server port
+4. local WispOS config server port
 5. `http://localhost:3100`
 
 Connection failures include the attempted URL and a `GET /api/health` check hint.
@@ -478,7 +478,7 @@ npx paperclipai issue force-release <issue-id>
 
 `issue create` sent from an agent run bound to an ordinary execution task is parented under that task when `--parent-id` is omitted; pass `--standalone` to create intentionally top-level work (`parentId: null`). The two flags are mutually exclusive.
 
-Issue subresources are exposed as Paperclip API wrappers. Commands that map to broad server schemas accept JSON payloads and validate them with shared schemas before sending.
+Issue subresources are exposed as WispOS API wrappers. Commands that map to broad server schemas accept JSON payloads and validate them with shared schemas before sending.
 
 ```sh
 npx paperclipai issue child:create <issue-id> --payload-json '{"title":"Child task"}'
@@ -620,12 +620,12 @@ Granting a key replaces that key's scope with an unscoped company grant;
 revoking removes the key. Use `agent get <agent-id> --json` to inspect
 `access.grants`. These commands do not reactivate an inactive membership.
 
-Agent config, instructions, skills, project env, environment, secret, and workspace edits affect the next run. Active runs finish with the config they started with. When a saved session, reused workspace, or sandbox lease no longer matches the effective next-run config, Paperclip may start fresh execution and records non-sensitive freshness categories in run result JSON and workspace operation logs.
+Agent config, instructions, skills, project env, environment, secret, and workspace edits affect the next run. Active runs finish with the config they started with. When a saved session, reused workspace, or sandbox lease no longer matches the effective next-run config, WispOS may start fresh execution and records non-sensitive freshness categories in run result JSON and workspace operation logs.
 
-`agent local-cli` is the quickest way to run local Claude/Codex manually as a Paperclip agent:
+`agent local-cli` is the quickest way to run local Claude/Codex manually as a WispOS agent:
 
 - creates a new long-lived agent API key
-- installs missing Paperclip skills into `~/.codex/skills` and `~/.claude/skills`
+- installs missing WispOS skills into `~/.codex/skills` and `~/.claude/skills`
 - prints `export ...` lines for `PAPERCLIP_API_URL`, `PAPERCLIP_COMPANY_ID`, `PAPERCLIP_AGENT_ID`, and `PAPERCLIP_API_KEY`
 
 Example for shortname-based local setup:
@@ -656,7 +656,7 @@ npx paperclipai token board revoke <key-id>
 
 ## Run Commands
 
-`paperclipai run` without a subcommand still bootstraps and starts a local Paperclip instance. The subcommands below inspect and control API heartbeat runs.
+`paperclipai run` without a subcommand still bootstraps and starts a local WispOS instance. The subcommands below inspect and control API heartbeat runs.
 
 ```sh
 npx paperclipai run list --company-id <company-id> [--agent-id <agent-id>] [--limit 50]
@@ -693,7 +693,7 @@ npx paperclipai routine trigger:fire <public-id> [--payload-json '{...}']
 
 ## Prompt Handoff
 
-Prompt handoff creates Paperclip work. It does not create a chat session.
+Prompt handoff creates WispOS work. It does not create a chat session.
 
 ```sh
 npx paperclipai agent-prompt <agent-name-or-id> <agent-api-key> "Prompt here"
@@ -719,7 +719,7 @@ By default the command creates a `todo` issue assigned to the target agent and w
    with files on disk and reports an `AgentSkillSnapshot` (`skills agent list`).
    `skills agent sync` triggers this automatically after updating desired state.
 
-Required Paperclip runtime skills (heartbeat, etc.) remain server-enforced and
+Required WispOS runtime skills (heartbeat, etc.) remain server-enforced and
 are added on top of whatever the desired set names.
 
 Company skill mutations (`skills install`, `skills import`, `skills create`, and
@@ -731,7 +731,7 @@ also creates agents.
 
 ### Catalog (app-shipped skills)
 
-The Paperclip app ships a curated catalog under `@paperclipai/skills-catalog`.
+The WispOS app ships a curated catalog under `@paperclipai/skills-catalog`.
 Browse and inspect commands never mutate company state; `install` adds a catalog
 skill to the company library.
 
@@ -819,7 +819,7 @@ npx paperclipai skills agent clear <agent-id-or-shortname> --yes --company-id <c
 `AgentSkillSnapshot`. `add` preserves all unnamed assignments, `remove` deletes
 only named assignments, and `replace` destructively overwrites the complete
 non-required desired skill set.
-`skills agent clear` sends an empty desired list. Required Paperclip skills are
+`skills agent clear` sends an empty desired list. Required WispOS skills are
 still enforced by the server in both cases.
 
 ### Notes
@@ -859,7 +859,7 @@ Preview/install options:
   explicit value stay disabled).
 - `--request-approval-on-forbidden` turns a 403 install denial into a linked
   board approval request instead of a raw failed command; use
-  `--approval-issue-id <id>` to attach it to a specific issue. During Paperclip
+  `--approval-issue-id <id>` to attach it to a specific issue. During WispOS
   task runs with `PAPERCLIP_TASK_ID` set, this fallback is automatic so
   agent-run walkthroughs leave a pending approval path instead of a raw 403.
 - `--target-manager-agent-id <id>` or `--target-manager-slug <slug>` reparents
@@ -894,10 +894,10 @@ npx paperclipai secrets migrate-inline-env --company-id <company-id> [--apply]
 
 Secret listing and declarations never print secret values. `create` accepts
 `--value-env` so shell history does not capture the value. `link` records
-provider-owned references without copying the secret value into Paperclip.
+provider-owned references without copying the secret value into WispOS.
 For AWS-backed secrets, `secrets doctor` reports missing non-secret provider
 env and the expected AWS SDK runtime credential source; do not store AWS
-bootstrap credentials in Paperclip secrets.
+bootstrap credentials in WispOS secrets.
 
 Per-company provider vaults (multiple vault instances per provider, default
 vault selection, coming-soon GCP/Vault) can be configured from the board UI under
@@ -1176,7 +1176,7 @@ npx paperclipai heartbeat run --agent-id <agent-id> [--api-base http://localhost
 
 ## Local Storage Defaults
 
-Local Paperclip data lives under the selected instance root. `PAPERCLIP_HOME` chooses the home directory and `PAPERCLIP_INSTANCE_ID` chooses the instance.
+Local WispOS data lives under the selected instance root. `PAPERCLIP_HOME` chooses the home directory and `PAPERCLIP_INSTANCE_ID` chooses the instance.
 
 ```text
 ~/.paperclip/                                     # PAPERCLIP_HOME
@@ -1247,7 +1247,7 @@ See [CHANNELS-AND-QUEUES.md](./CHANNELS-AND-QUEUES.md) for the underlying domain
 
 ### Instant Local Startup (`up`)
 
-Boot a local Paperclip control plane and embedded PostgreSQL instance with zero interactive prompts or LLM API keys:
+Boot a local WispOS control plane and embedded PostgreSQL instance with zero interactive prompts or LLM API keys:
 
 ```sh
 npx paperclipai up [--local] [--port 3100] [--bind loopback|tailnet|lan] [--company-name <name>] [--no-context]

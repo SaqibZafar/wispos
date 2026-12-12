@@ -41,7 +41,7 @@ The optional `nextSnoozeAt` gives the earliest active snooze expiry.
 A provider-limit card carries `providerLimit`. Its `grouping` is
 `account_window` for a verified account and reset, or `retry_chain` for
 linked attempts on one task. Its `state` is `scheduled`, `retry_requested`,
-or `needs_retry`. The provider's `resetAt` and Paperclip's scheduled
+or `needs_retry`. The provider's `resetAt` and WispOS's scheduled
 `retryAt` can each be null.
 
 Routing uses explicit recipients, chat ownership, review participants, task

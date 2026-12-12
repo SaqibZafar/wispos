@@ -1,13 +1,13 @@
-# Paperclip Runner compatibility and rollout
+# WispOS Runner compatibility and rollout
 
 - Status: Proposed
 - Date: 2026-08-24
-- Parent decision: [Paperclip Runner architecture](paperclip-runner.md)
+- Parent decision: [WispOS Runner architecture](paperclip-runner.md)
 
 ## Purpose
 
 This document defines compatibility rules for introducing the experimental
-Paperclip Runner. These rules are acceptance criteria for each implementation
+WispOS Runner. These rules are acceptance criteria for each implementation
 change. They are not a migration plan for existing adapters.
 
 ## Compatibility invariants
@@ -102,7 +102,7 @@ app-server: initialize, thread start, and paginated thread resume passed.
 Codex `0.161.0` through `0.170.0` add the GPT-6.2 catalog entries; their release
 notes document no app-server protocol break. `0.169.0` keeps project
 configuration disabled for `codex exec` in untrusted directories, which does not
-affect Paperclip's app-server path or the `--skip-git-repo-check` CLI path. The
+affect WispOS's app-server path or the `--skip-git-repo-check` CLI path. The
 Linux CI qualification workflow covers the real startup and session-resume probes.
 Version-boundary and remote artifact-preparation regressions are covered by
 `codex-runtime-compatibility.test.ts` and `native-session-executor.test.ts`.
@@ -119,7 +119,7 @@ This rule applies to every built-in and plugin direct adapter. It includes:
 - gateway adapters; and
 - external adapter plugins.
 
-Adding Paperclip Runner must not add runner imports or runner branches inside a
+Adding WispOS Runner must not add runner imports or runner branches inside a
 direct adapter implementation. The heartbeat coordinator may select the
 explicit runner adapter at one narrow seam. All other adapters continue through
 their existing code.

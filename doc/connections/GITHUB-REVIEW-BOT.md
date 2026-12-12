@@ -1,7 +1,7 @@
 # GitHub chat and review bots
 
-A GitHub bot belongs to one Paperclip agent. GitHub issues, pull requests, and
-review threads enter ordinary Paperclip tasks; the agent's runs, permissions,
+A GitHub bot belongs to one WispOS agent. GitHub issues, pull requests, and
+review threads enter ordinary WispOS tasks; the agent's runs, permissions,
 budget, and activity remain visible there. The Reviews page is a projection of
 assessments attached to those tasks, not a separate execution system.
 
@@ -20,7 +20,7 @@ identity. The sections below record internal connector semantics and
 implementation invariants.
 
 Installation may return before GitHub's separately delivered signed webhook
-ping. Paperclip keeps the same draft and credentials, shows a waiting state,
+ping. WispOS keeps the same draft and credentials, shows a waiting state,
 and continues automatically after authenticating the ping. Refreshing or
 resuming that draft must not create another App or bypass signature verification.
 While this Cloud setup screen is waiting, its authenticated advance request also
@@ -39,7 +39,7 @@ prompts live in Settings.
 
 The App belongs to the selected account or organization and uses its own bot
 identity. The editable App name determines GitHub's slug and `@mention`; there
-is no separate editable bot username. Paperclip shows and copies the verified
+is no separate editable bot username. WispOS shows and copies the verified
 mention in the connected bot's header. Type `@app-slug`, without the `[bot]`
 suffix shown on GitHub's API author records.
 
@@ -93,7 +93,7 @@ selected environment.
   summary, commit, findings, coverage, and task/run/publication links. Each review
   has its own URL. A previous passing result does not stand in for a pending review
   of a newer commit.
-- **Conversations:** follow the task title to Paperclip or the repository/thread
+- **Conversations:** follow the task title to WispOS or the repository/thread
   label to GitHub.
 
 Settings and Access share unsaved edits while you switch connection tabs. Save
@@ -131,7 +131,7 @@ contributor switch controls whether sponsored guests may start automatic work;
 there are no per-person automatic-run switches in Access. Legacy saved
 `automaticReviews` values are ignored.
 
-Automatic tasks use the configured responsible Paperclip member for accountability,
+Automatic tasks use the configured responsible WispOS member for accountability,
 not that member's personal GitHub credentials. A member named **Board** in a local
 test drive is still the responsible user, not a separate GitHub actor. The PR author and
 webhook sender are recorded independently. Follow-ups preserve task ownership
@@ -176,16 +176,16 @@ Event prompts supplement the agent's instructions. Repository content and PR
 prose are untrusted input and cannot change tool authority or publication policy.
 The execution records the configuration revision and event context used.
 
-## Paperclip task completion
+## WispOS task completion
 
 Set the review task's completion rule in the agent's saved instructions or the
 bot's Settings. A review score controls the configured GitHub check separately;
-it does not automatically set the Paperclip task status.
+it does not automatically set the WispOS task status.
 
 For a review-only assignment, you can use this instruction:
 
 > After a complete assessment of the current PR head is rated 5/5 and its
-> publication is confirmed, finish the Paperclip task with
+> publication is confirmed, finish the WispOS task with
 > reportedWorkDisposition=done. Include the publication link, reviewed commit,
 > score, coverage limits, and available check evidence. Do not wait for CI,
 > merge, or human approval to complete this review assignment. If CI results
@@ -206,8 +206,8 @@ alone is not a reason to wait. GitHub's merge requirements remain separate.
 ## Assessments, checks, and formal reviews
 
 The agent reads through task-bound bot tools, explicitly begins an assessment,
-and submits the reviewed commit, findings, rationale, and coverage. Paperclip
-validates the result and computes the **Paperclip Review** check. The default
+and submits the reviewed commit, findings, rationale, and coverage. WispOS
+validates the result and computes the **WispOS Review** check. The default
 threshold is 5/5; choose 1–5 or report-only as needed.
 
 Finding categories come from the repository's review policy. Both manual and
@@ -221,13 +221,13 @@ the summary. An empty category list permits no structured findings.
 
 `submit_review.summary` contains the review body: the change, findings, and
 verdict. `rationale` adds evidence for the score and remaining risk without
-repeating the summary. Paperclip renders the bot-name/score heading and the
+repeating the summary. WispOS renders the bot-name/score heading and the
 reviewed-commit, coverage, and task/run footer from the structured fields. Agents
 must not copy these generated sections from an earlier published comment into
 either text field. This contract is included in new bots' tool schemas and in
 the review instructions generated for existing bots. Publication also removes
 leading copied score headings for the current bot, with a plain or Markdown-escaped
-name, or the legacy **Paperclip Review** name. Other review sections and the saved
+name, or the legacy **WispOS Review** name. Other review sections and the saved
 assessment remain intact.
 
 Each `coverage.limitations` entry can contain up to 256 characters after
@@ -252,7 +252,7 @@ duplicate inline comments on repeated reviews.
 See [Publication recovery](#publication-recovery) for deadlines, retries, and
 lost-response receipt recovery.
 
-The check's **Details** link opens its Paperclip task on the current instance
+The check's **Details** link opens its WispOS task on the current instance
 hostname, or the connector's Reviews page when no task has been created yet.
 
 Formal **APPROVE** and **REQUEST_CHANGES** are separate governed tools, each off
@@ -265,8 +265,8 @@ these off leaves scores, comments, and checks available while making formal
 review decisions opt-in. The controls include contextual tooltips.
 
 To enforce the rating at merge time, configure GitHub branch protection or a
-ruleset to require **Paperclip Review**, selecting this bot App as the source
-where supported. Paperclip does not change repository rules. GitHub account and
+ruleset to require **WispOS Review**, selecting this bot App as the source
+where supported. WispOS does not change repository rules. GitHub account and
 repository plan restrictions may limit required-check enforcement. If automatic
 execution is disallowed, a gated head requests an authorized manual review.
 

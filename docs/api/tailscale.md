@@ -30,7 +30,7 @@ ten minutes; progress requests do not extend that deadline.
 
 The `201` response contains `connection` and `expiresAt`, plus `authorizationUrl`
 when the sign-in link is ready. Open that link so the user can approve the
-Paperclip device in their tailnet. `needsApproval: true` means a tailnet
+WispOS device in their tailnet. `needsApproval: true` means a tailnet
 administrator must approve the device. `expiresAt` is null when no sign-in is
 pending. No Cloud handoff is returned.
 

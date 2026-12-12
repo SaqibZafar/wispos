@@ -1,12 +1,12 @@
 # MCP elicitation: an app's question, answered in the task chat
 
-When a connected MCP app needs to ask the person something in the middle of a tool call, Paperclip handles it in five steps:
+When a connected MCP app needs to ask the person something in the middle of a tool call, WispOS handles it in five steps:
 
 1. The question appears in the task chat as a card that names the app.
 2. The agent's call stops with a message telling it to wait.
 3. A person answers the card.
 4. Answering wakes the agent.
-5. The agent repeats the call with the same arguments, and Paperclip sends the answer to the app exactly once.
+5. The agent repeats the call with the same arguments, and WispOS sends the answer to the app exactly once.
 
 Nothing blocks while the person thinks, and nothing is held only in memory. A deploy or restart while a question waits loses nothing.
 
@@ -14,11 +14,11 @@ The design and its alternatives are in [`doc/plans/2026-11-13-mcp-elicitation.md
 
 ## What is supported
 
-| App asks | Paperclip does |
+| App asks | WispOS does |
 | --- | --- |
 | A form question, from a stateless (2026-07-28) server (`input_required`) | Shows a question card. The repeated call sends `inputResponses` together with the server's exact `requestState` |
-| A form question, from an older (2025-06-18 / 2025-11-25) server (`elicitation/create` on the open stream) | Answers `cancel` at once, so the server never waits, and shows the card. When the same question arrives on the repeated call, Paperclip answers it from the card |
-| A URL step (any version) | Shows the provider link, as before. Paperclip never claims the person's consent ([MCP-PROTOCOL-VERSIONS.md](./MCP-PROTOCOL-VERSIONS.md)) |
+| A form question, from an older (2025-06-18 / 2025-11-25) server (`elicitation/create` on the open stream) | Answers `cancel` at once, so the server never waits, and shows the card. When the same question arrives on the repeated call, WispOS answers it from the card |
+| A URL step (any version) | Shows the provider link, as before. WispOS never claims the person's consent ([MCP-PROTOCOL-VERSIONS.md](./MCP-PROTOCOL-VERSIONS.md)) |
 | A form beside a URL step | The link goes first. On the next call the app asks for the form again |
 | A form question inside a background MCP Task | Shows the same card. The answer goes back with `tasks/update` ([MCP-TASKS.md](./MCP-TASKS.md)) |
 | A password, key, token, card number or one-time code in a form | Refused. No card is shown, and the agent is told the app must use a secure link |
@@ -26,7 +26,7 @@ The design and its alternatives are in [`doc/plans/2026-11-13-mcp-elicitation.md
 
 ## Capability
 
-Paperclip declares `elicitation: { form: {}, url: {} }` in two places:
+WispOS declares `elicitation: { form: {}, url: {} }` in two places:
 
 - **2026-07-28:** per request, only on HTTP `tools/call` requests that belong to a task, because that is where a person can answer.
 - **Older HTTP sessions:** at `initialize`, only on the session that tool calls use, because that is the path that answers questions. Sessions that only read (resources, prompts, listing) declare none, so they are never asked a question they would leave waiting. A 2025-06-18 session gets `{}`, which means form only. Questions that arrive outside a task are answered `cancel` at once.
@@ -53,7 +53,7 @@ Each form field maps to one card field:
 | `array` with `items.enum` or `items.anyOf` (`minItems`, `maxItems`, `default`) | Multiple choice |
 | No properties | One **Continue** choice |
 
-Paperclip refuses the following shapes rather than showing part of the form:
+WispOS refuses the following shapes rather than showing part of the form:
 
 - Nested objects.
 - Arrays of anything but choices.
@@ -74,14 +74,14 @@ Paperclip refuses the following shapes rather than showing part of the form:
 
 | Moment | Result |
 | --- | --- |
-| The app asks | `elicitation_required`: "*App* asked a question, and it is waiting for a person in the task chat. Paperclip wakes you when it is answered; then call this tool again with the same arguments to continue." |
+| The app asks | `elicitation_required`: "*App* asked a question, and it is waiting for a person in the task chat. WispOS wakes you when it is answered; then call this tool again with the same arguments to continue." |
 | Repeated before every card is resolved | The same message. The app is not contacted |
 | Repeated after | The app's own result for the answer, decline or cancel |
 | A secret was asked for | `elicitation_sensitive_refused` |
 | An unsupported form | `elicitation_unsupported` |
 | 10 questions already waiting on the task | `elicitation_limit_reached` |
 
-The agent never receives the person's answers from Paperclip, only the app's result. Within one run, a repeated side-effecting call normally replays the earlier result. A call that stopped for a question runs again instead.
+The agent never receives the person's answers from WispOS, only the app's result. Within one run, a repeated side-effecting call normally replays the earlier result. A call that stopped for a question runs again instead.
 
 ## Storage and recovery
 

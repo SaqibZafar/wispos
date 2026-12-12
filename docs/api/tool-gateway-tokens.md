@@ -3,7 +3,7 @@ title: Tool Gateway Tokens
 summary: Create, reveal and revoke gateway client tokens
 ---
 
-A tool gateway exposes a company's tool access profile to external MCP clients. A client connects with a gateway client token. Paperclip stores only a hash of each token value.
+A tool gateway exposes a company's tool access profile to external MCP clients. A client connects with a gateway client token. WispOS stores only a hash of each token value.
 
 ## Create a Token
 
@@ -19,7 +19,7 @@ POST /api/tool-gateway/gateways/{gatewayId}/tokens
 
 The caller needs `tools:admin` in the company.
 
-A person (user session) receives the value once, in the `token` field of the `201` response. Copy it then: Paperclip cannot show it again.
+A person (user session) receives the value once, in the `token` field of the `201` response. Copy it then: WispOS cannot show it again.
 
 An agent with delegated connection management can create a token for its responsible person. The agent never receives a value. The `201` response contains:
 
@@ -39,7 +39,7 @@ POST /api/tool-gateway/gateway-tokens/{tokenId}/reveal
 { "companyId": "{companyId}" }
 ```
 
-Person-only. Paperclip generates the value at this moment, stores its hash, and returns it once in the `token` field. The Tokens page calls this route from its **Reveal token** button.
+Person-only. WispOS generates the value at this moment, stores its hash, and returns it once in the `token` field. The Tokens page calls this route from its **Reveal token** button.
 
 | Status | Reason code | Meaning |
 |--------|-------------|---------|

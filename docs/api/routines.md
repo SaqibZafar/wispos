@@ -212,7 +212,7 @@ A run an agent starts through this endpoint is always recorded with source `manu
 POST /api/routine-triggers/public/{publicId}/fire
 ```
 
-Fires a webhook trigger from an external system without a Paperclip login. Send
+Fires a webhook trigger from an external system without a WispOS login. Send
 `Content-Type: application/json` and a JSON object. The trigger authenticates the
 request using its own secret; an agent or user API key is not a substitute.
 
@@ -284,10 +284,10 @@ execution controls still apply, including the isolated-worktree execution gate.
 ### Verified creation provenance
 
 The receiving routine and its run are recorded as the new task's direct origin.
-Paperclip can also retain the run that invoked the routine. Authenticated agent
+WispOS can also retain the run that invoked the routine. Authenticated agent
 calls to the routine run API record a validated caller run. For an ordinary
 public webhook, optionally send `X-Paperclip-Source-Run-Token` containing a
-current, standard Paperclip run JWT from the same instance and company. The
+current, standard WispOS run JWT from the same instance and company. The
 trigger still authenticates with its own secret. Invalid, expired, foreign, or
 stopped caller credentials return `401` before dispatch.
 

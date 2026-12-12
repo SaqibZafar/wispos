@@ -1,7 +1,7 @@
 # AWS
 
 The AWS connection lets agents work in an AWS account through AWS's hosted MCP
-server (`https://aws-mcp.<region>.api.aws/mcp`). Paperclip stores no long-lived
+server (`https://aws-mcp.<region>.api.aws/mcp`). WispOS stores no long-lived
 AWS key for the role method. For each connection, the control plane mints a
 one-hour bearer token at call time. Agents see the AWS tools like any other
 connector's tools and never receive AWS credentials.
@@ -17,7 +17,7 @@ and [the workload identity issuer](../plans/2026-11-17-workload-identity-issuer.
 - App key: `aws`
 - App name: AWS
 - Reuse classification: MCP-direct (AWS-hosted MCP server), with credentials
-  minted by Paperclip.
+  minted by WispOS.
 - Security tier: S4
 - Plugin needed? No
 
@@ -82,8 +82,8 @@ sequenceDiagram
 
 - Issuer discovery: `GET /oidc/companies/<companyId>/.well-known/openid-configuration`
 - Issuer keys: `GET /oidc/companies/<companyId>/jwks.json`
-- Paperclip callback: none.
-- Paperclip ID / Paperclip Connect involvement: none. The instance is its own
+- WispOS callback: none.
+- WispOS ID / WispOS Connect involvement: none. The instance is its own
   OIDC issuer.
 
 ## Administrator setup
@@ -94,7 +94,7 @@ already exists. The setup screen walks through them:
 1. In Connectors, open AWS. Choose the endpoint region and the access level,
    then click **Connect**. There is no role ARN to enter yet: the role does not
    exist until the next step creates it.
-2. Paperclip saves a draft without contacting AWS and publishes the company's
+2. WispOS saves a draft without contacting AWS and publishes the company's
    issuer. The role is named after the connection (`paperclip-<connection id>`),
    and CloudFormation fills in the account, so nothing is typed by hand. The
    screen shows one thing by default:
@@ -133,13 +133,13 @@ already exists. The setup screen walks through them:
    If the instance's address changed after the draft was saved, the screen
    shows no steps and asks you to go back and click **Connect** again, which
    saves the draft with the current address.
-3. Click **Test connection**. Paperclip saves the role ARN, mints a token, lists the tools and
+3. Click **Test connection**. WispOS saves the role ARN, mints a token, lists the tools and
    finishes setup. If AWS refuses, the screen shows why, in place.
 
 The screen reads `GET /api/tool-connections/{connectionId}/aws-setup`, which
 returns the issuer, audience, subject, trust policy and template, and never a
 secret. AWS hosts quick-create links only for templates stored in Amazon S3, so
-Paperclip offers a download instead of a hosted template.
+WispOS offers a download instead of a hosted template.
 
 For the access-key method, create a dedicated IAM user with
 `AWSMCPSignInOAuthAccessPolicy`, `sts:GetFederationToken` and the agents'
@@ -179,8 +179,8 @@ error text is never shown, because it can contain account IDs and ARNs.
 
 ## Verification record
 
-On 2026-11-18, the integrated path ran against the Paperclip dev AWS account.
-It used Paperclip's own setup, catalog and gateway code, real STS and Sign-in,
+On 2026-11-18, the integrated path ran against the WispOS dev AWS account.
+It used WispOS's own setup, catalog and gateway code, real STS and Sign-in,
 and AWS's MCP server. The issuer was behind a temporary public tunnel.
 
 - **Access key, read only:** 8 tools listed. `run_script` `ListBuckets`

@@ -6,7 +6,7 @@ setup, vault, discovery, grants, policy, audit and revocation paths.
 ## Setup
 
 Open Apps, select **21st Dev**, choose agent access, and connect with a fresh
-API key created at https://21st.dev/mcp. Paperclip sends the key in `x-api-key`
+API key created at https://21st.dev/mcp. WispOS sends the key in `x-api-key`
 to `https://21st.dev/api/mcp`; the key is stored through the existing connection
 credential writer. Keys from the retired Magic console no longer work.
 
@@ -33,7 +33,7 @@ account; the connector does not hard-code the legacy Magic tool inventory.
 - Artwork: https://21st.dev/logo-icon.svg, linked from the official product
   homepage, copied with SVG attribute names normalized to `ui/public/brands/apps/21st-dev.svg`. The blue vendor mark
   uses a 400×400 viewBox and no external references or executable content.
-  The same artwork serves both themes inside Paperclip's existing icon frame.
+  The same artwork serves both themes inside WispOS's existing icon frame.
 - Brand aliases: 21st, 21st.dev, Magic MCP.
 
 ## Acceptance and evidence limits

@@ -184,7 +184,7 @@ describe("AppsConnect Antigravity routing and branding", () => {
       expect(host.querySelector('input[type="password"][aria-label="Your Buffer key"]')).not.toBeNull();
     });
     expect(host.textContent).not.toContain("Buffer sign-in is unavailable");
-    expect(host.textContent).not.toContain("Connect with Paperclip");
+    expect(host.textContent).not.toContain("Connect with WispOS");
     expect(host.querySelector('a[href="https://publish.buffer.com/settings/api"]')).not.toBeNull();
     expect(host.textContent).not.toContain("Continue to sign in");
     expect(host.textContent).not.toContain("Sign in with Buffer");
@@ -219,7 +219,7 @@ describe("AppsConnect Antigravity routing and branding", () => {
       expect(host.querySelector('input[type="password"][aria-label="Your Buffer key"]')).not.toBeNull();
     });
     expect(host.textContent).not.toContain("Buffer sign-in is unavailable");
-    expect(host.textContent).not.toContain("Connect with Paperclip");
+    expect(host.textContent).not.toContain("Connect with WispOS");
     expect(host.textContent).not.toContain("Continue to sign in");
   });
 

@@ -102,7 +102,7 @@ without rerunning the request. This change adds no first-party Telemetry.
 
 Email bodies, documents, files and calendar events returned by the built-in
 Google Workspace connection are treated as untrusted. Before an agent receives
-a Google result, Paperclip checks the whole result, including structured data,
+a Google result, WispOS checks the whole result, including structured data,
 text inside embedded file resources and error text from Google. If it finds
 instructions aimed at the agent, such as "ignore previous instructions" or a
 request to send credentials, it withholds the entire result and the agent gets a

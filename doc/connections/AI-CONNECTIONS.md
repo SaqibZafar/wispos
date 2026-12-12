@@ -207,7 +207,7 @@ and authentication paths are never account labels.
 
 Permissions shows account details separately from the connection's maintenance
 controls: the provider account email and organization when available, the sign-in
-method, and personal or company-shared access. A Paperclip owner name is not
+method, and personal or company-shared access. A WispOS owner name is not
 evidence of the provider login. Anthropic setup tokens can permit inference while
 denying profile access; in that case the screen explains that Anthropic did not
 permit reading the account email. A profile denial does not mark a connected
@@ -216,7 +216,7 @@ credential as disconnected.
 OpenAI subscription connections also show the selected **ChatGPT workspace**.
 The lookup uses OpenAI's Codex accounts endpoint and matches the workspace ID
 saved with that connection. It does not select the first or default workspace,
-or infer a workspace from an email or Paperclip access. A personal workspace
+or infer a workspace from an email or WispOS access. A personal workspace
 without a provider name shows **Personal workspace** only when OpenAI reports
 its type. Missing names, ambiguous matches, and denied lookups show an unavailable
 state while keeping the saved email and connection controls. API keys and routed
@@ -458,7 +458,7 @@ reconnect from a late test result. Claude ACP's typed `access` failure is its
 provider `auth_required` signal and enters the existing sign-in recovery path,
 including when only the generic terminal-access fallback message is available.
 Claude ACP validates working directories on the selected execution target. A
-sandbox directory does not need to exist on the Paperclip server. When the agent
+sandbox directory does not need to exist on the WispOS server. When the agent
 has no configured directory, the test uses the remote target's working directory.
 It checks responsible identity, membership, compatibility, connection health,
 human audience and agent installation before reading credentials.
@@ -512,9 +512,9 @@ whose credential identity changed must restart as a new execution.
 
 New SSH environments use the agent's configured AI account, including
 subscriptions. Account selection and
-authorization remain in Paperclip. The remote computer supplies the harness
+authorization remain in WispOS. The remote computer supplies the harness
 executable and workspace. In this mode, the SSH user's provider login is not a
-fallback, and Paperclip does not replace that user's saved credentials. A
+fallback, and WispOS does not replace that user's saved credentials. A
 missing or unavailable agent account prevents execution and provider probes.
 
 The **Use authentication configured on the remote machine** option under
@@ -534,8 +534,8 @@ Other native providers, and Claude with stricter permissions, retain their
 supported isolated home mode on SSH. Explicitly unsupported preconfigured
 provider configurations outside this SSH compatibility choice still fail.
 
-Codex CLI host-auth runs also receive the current Paperclip MCP configuration
-and authorized skills. Paperclip merges its managed block into the remote
+Codex CLI host-auth runs also receive the current WispOS MCP configuration
+and authorized skills. WispOS merges its managed block into the remote
 user's configuration and preserves other settings and manually installed skills.
 The native remote home retains authentication and conversation files; they are
 not uploaded from or copied back to the controller. This mode shares the remote
@@ -667,7 +667,7 @@ runner chooses "Sign in with Grok" and shows the Cursor-hosted sign-in link,
 or the x.ai device code from older CLI releases. The user does not run a shell
 command. Each
 local runner requires Python 3 for its pseudo-terminal (included in the Docker
-image) and the corresponding provider CLI on the Paperclip host. Each
+image) and the corresponding provider CLI on the WispOS host. Each
 attempt retains a private credential home. The home is never seeded with the
 operator's existing login: copying a rotating refresh token would
 allow managed runs to invalidate credentials still used by legacy agents or the
@@ -675,7 +675,7 @@ operator's terminal. The user completes browser sign-in, then clicks Connect.
 
 Google Antigravity sign-in uses the pinned native ACP runtime installed with
 `paperclipai runtime setup antigravity`. Its browser redirect returns to a
-loopback listener; no code is pasted into Paperclip. Setup sends only initialize
+loopback listener; no code is pasted into WispOS. Setup sends only initialize
 and authenticate, verifies the Google account email, then saves the credential
 through the existing encrypted connection grant. It never imports an existing
 Google CLI, browser, Workspace, or Drive credential. Connection readiness waits
@@ -684,13 +684,13 @@ expiry await retirement before removing the private home. After a server restart
 start a new Google sign-in attempt.
 
 Disconnecting a Google Antigravity account, or removing its connection, deletes
-the sign-in that Paperclip saved for it. Paperclip does not revoke the sign-in at
+the sign-in that WispOS saved for it. WispOS does not revoke the sign-in at
 Google. The sign-in uses the OAuth client of Google's own Antigravity runtime, not
-a Paperclip client, and Google revocation removes the grant for the whole client.
+a WispOS client, and Google revocation removes the grant for the whole client.
 A revoke would also sign the person out of their own Antigravity app or CLI and
-out of every other Paperclip connection for that Google account. The disconnect
+out of every other WispOS connection for that Google account. The disconnect
 says that the sign-in stays valid at Google until the person removes it in their
-Google account. Paperclip keeps a saved sign-in that another connection or target
+Google account. WispOS keeps a saved sign-in that another connection or target
 still uses. If the delete fails, the grant keeps its reference, and disconnecting
 again retries the delete. A reconnect that saves a new version first is never
 deleted. The disconnect also releases work held by that account's usage limits in
@@ -943,19 +943,19 @@ remote URLs; loopback endpoints may use HTTP. Localhost refers to the agent’s
 execution environment, including when it is a sandbox. URLs cannot contain user
 credentials, query parameters, or fragments.
 
-Managed Grok uses a disposable runtime home. Paperclip does not retain or restore
+Managed Grok uses a disposable runtime home. WispOS does not retain or restore
 Grok transcript files into host temporary directories: private file modes do not
 isolate agents running as the same OS user. Archives from earlier development
 builds are ignored. Provider session metadata still saves normally. If the selected
 session has no history in its current execution environment, Grok starts a fresh
-session with the Paperclip task handoff rather than attempting remote subscription
+session with the WispOS task handoff rather than attempting remote subscription
 recovery. Transcript continuation requires an isolated provider history solution
 and is not qualified by this change.
 
 Runtime projection clears alternate provider credentials and routing overrides,
 uses disposable homes, and never falls back to host authentication. Codex probes
 retain the selected provider home. The new runner copies only the validated
-Paperclip provider stanza into its isolated Codex home, preserves its own tool
+WispOS provider stanza into its isolated Codex home, preserves its own tool
 and sandbox policy, and disables shell snapshots. TypeScript and Rust launch
 boundaries explicitly allow only the corresponding provider credential and
 routing fields. Keys remain outside model-issued command environments on the
@@ -1021,7 +1021,7 @@ retaining the saved endpoint, protocol, model aliases, and connection identity.
 
 The Costs page shows metered API spend beside the **current monthly subscription
 commitment**. API dollars and both token totals follow the selected date range;
-monthly subscription fees do not. Tokens measure Paperclip work only, while a
+monthly subscription fees do not. Tokens measure WispOS work only, while a
 subscription fee covers the entire provider account, including other usage.
 Recorded subscription overages remain separate from the recurring fee.
 
@@ -1048,7 +1048,7 @@ in `packages/shared/src/subscriptions.ts`. The UI labels these **Estimated** (or
 OpenAI Pro, Claude Max, team, or enterprise entitlement does not reliably
 identify the price: it stays **Price unknown** until its owner enters an amount.
 Annual prices are divided by 12 using exact decimal arithmetic. Supported
-currencies are totaled separately; Paperclip does not estimate exchange rates.
+currencies are totaled separately; WispOS does not estimate exchange rates.
 
 Use **Subscriptions → View details → Edit price** to record the amount paid,
 billing cadence, and tracking status. Personal prices are editable by their

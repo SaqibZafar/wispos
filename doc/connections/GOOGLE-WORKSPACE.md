@@ -1,13 +1,13 @@
 # Google Workspace connections
 
 New Google Workspace setup uses one `google-workspace` connection and the
-`workspace.all` OAuth profile. Paperclip first offers Gmail, Drive (including
+`workspace.all` OAuth profile. WispOS first offers Gmail, Drive (including
 Docs, Sheets, and Slides), and Calendar. All three start enabled with read and
 write access. Users can disable a group or choose read-only access. New setup
 does not offer Chat, Contacts/directory, or cross-service Search.
 
 The built-in connector is behind the default-off `enableGoogleWorkspaceConnector`
-experimental setting while Paperclip's Google app verification is pending. When
+experimental setting while WispOS's Google app verification is pending. When
 the setting is off, the Apps page hides the built-in connector, and the server
 blocks its setup, discovery, and execution. Google apps from MCP aggregators
 (for example Composio Gmail, Google Calendar, and Google Drive) then appear in
@@ -22,7 +22,7 @@ permissions; discovery skips services without grants and excludes unsupported
 actions. The gateway checks actual grant scopes again before each call, including
 after refresh. Requested scopes alone never authorize an action.
 
-Before managed or customer-owned OAuth opens, Paperclip saves the validated
+Before managed or customer-owned OAuth opens, WispOS saves the validated
 service choice as non-secret setup intent on the draft. It is bound to the
 company, connection, initiating actor, grant kind, and credential subject.
 Declined or expired authorization and a cold **Finish setup** return restore
@@ -63,13 +63,13 @@ Google made its hosted Workspace MCP servers generally available on
 (<https://workspace.google.com/terms/ai-tools>) requires a tool that is, or is
 driven by, an AI agent to use them instead of the REST APIs, and Google's MCP
 servers reject an OAuth client that is not marked "Use this client for an
-AI-powered agent" in the Google Console. The app endpoints remain separate. Paperclip namespaces actions by service and routes them
+AI-powered agent" in the Google Console. The app endpoints remain separate. WispOS namespaces actions by service and routes them
 to a closed endpoint registry using the combined grant. It does not create child
-connections or send provider tokens through Paperclip ID.
+connections or send provider tokens through WispOS ID.
 
 Each service has a tool transport, set in `GOOGLE_WORKSPACE_TOOL_TRANSPORT`
 (`packages/shared/src/google-workspace-connectors.ts`). `google_mcp` sends calls
-to Google's hosted MCP server for that service. `paperclip_rest` runs Paperclip's
+to Google's hosted MCP server for that service. `paperclip_rest` runs WispOS's
 own tools over Google's REST APIs, in the server process
 (`server/src/google-workspace-rest-tools/`), with the same tool names, inputs
 and results. Every service runs on `google_mcp` (since 2026-11-24; Gmail,
@@ -83,10 +83,10 @@ the closed list of Docs and Slides edit kinds, and, for a Calendar delete, a
 read of the event that refuses a whole recurring series. A confirmation question
 from Google's server goes to a person on the task's question card. When a
 connection saved on `paperclip_rest` is refreshed on `google_mcp`, Google's
-definitions replace Paperclip's without holding any action for review, and Off
+definitions replace WispOS's without holding any action for review, and Off
 and Ask first stay. A service can move to
-`paperclip_rest` only when Paperclip implements every tool on its allowlist; a
-test enforces that. Actions of a service on `paperclip_rest` are Paperclip's
+`paperclip_rest` only when WispOS implements every tool on its allowlist; a
+test enforces that. Actions of a service on `paperclip_rest` are WispOS's
 own definitions. Agents receive them at once, also for a connection saved
 before the switch, and the next catalog refresh saves them without holding
 any for review. That refresh also clears the review hold of held actions,
@@ -113,14 +113,14 @@ The catalog reuses the existing reviewed Google mark (`google-people.svg`),
 registered under its own `google-workspace` brand identity. No new artwork is
 downloaded or substituted for a product logo.
 
-## Who can use Paperclip's Google sign-in
+## Who can use WispOS's Google sign-in
 
-Paperclip's own Google sign-in ("Connect with Paperclip") is available only on
+WispOS's own Google sign-in ("Connect with WispOS") is available only on
 Paperclip Cloud workspaces. Google's restricted-scope verification and security
-assessment cover Paperclip's infrastructure, so Paperclip does not give
+assessment cover WispOS's infrastructure, so WispOS does not give
 restricted-scope Google tokens to servers it does not run.
 
-A self-hosted Paperclip connects Google with its own Google OAuth client (the
+A self-hosted WispOS connects Google with its own Google OAuth client (the
 "Use your own Google OAuth app" method). See
 [Self-hosted instances: use your own Google client](#self-hosted-instances-use-your-own-google-client).
 
@@ -131,18 +131,18 @@ behavior uses, through `paperclipGoogleSignInAvailable()`
 health response's `cloud` block (`useCloudInstance`), which the server fills
 from the same check. On a self-hosted instance:
 
-- The gallery and setup validation leave out every Paperclip-managed Google
+- The gallery and setup validation leave out every WispOS-managed Google
   method (`appDefinitionForDeployment` in
   `packages/shared/src/google-sign-in-deployment.ts`). Setup shows only the
   customer-owned Google client, with a short explanation and a link to
   Google's client setup guide. It never offers instance enrollment for Google.
-- Starting a Paperclip-managed Google authorization fails with
+- Starting a WispOS-managed Google authorization fails with
   `google_sign_in_cloud_only` before any call to Paperclip Cloud.
 - A broker refusal with `PROVIDER_CLOUD_ONLY` (for example a broker that
   sees the instance as self-hosted) maps to the same message on start.
 
 Google connections that a self-hosted instance already made through
-Paperclip keep refreshing until a sunset date the owner sets on the broker.
+WispOS keep refreshing until a sunset date the owner sets on the broker.
 After it, a refresh fails with `oauth_reauthorization_required` and reason
 `google_sign_in_cloud_only`, the grant is marked for reconnection, and the
 message tells the user to reconnect with their own Google OAuth client.
@@ -165,14 +165,14 @@ Refresh binds the 14 scopes submitted for Google verification
 its registry. The encrypted credential payload preserves Google's actual
 nonempty subset. An authorization request with any scope outside the 14 is
 rejected. Callback and refresh use one contract on both managed and
-customer-owned OAuth: Paperclip caps Google's reported scopes to the 14 and to
+customer-owned OAuth: WispOS caps Google's reported scopes to the 14 and to
 the saved request, and continues. A scope outside the 14 (for example a former
 Chat, Contacts, Directory, profile or `calendar.readonly` grant) is ignored and
 never enables an action. Only missing scope evidence or an empty result needs
 reconnecting, and reconnecting with a new service choice always works.
 Individual legacy profiles retain exact matching.
 
-Paperclip's own Google client never starts consent for a profile outside the
+WispOS's own Google client never starts consent for a profile outside the
 14: `gmail.archive` (`gmail.modify`), `chat.read`, `chat.write`, `people.read`
 and `workspace-search.read`. Their Apps methods are no longer offered for new
 setup even when the broker advertises them, and reconnecting a saved connection
@@ -233,7 +233,7 @@ Enrollment does not authorize every user of an OAuth client. Additional tester
 emails and Cloud projects must be added through Google's member request forms.
 Google's preview terms also prohibit making a pre-GA integration available to
 end users outside the enrolled company or domain unless Google grants explicit
-permission. Consequently, Paperclip-managed Google OAuth is limited to
+permission. Consequently, WispOS-managed Google OAuth is limited to
 registered internal testers during preview. Other companies must enroll their
 own Workspace testers and Cloud project and use a customer-owned OAuth app until
 Google makes Workspace MCP generally available.
@@ -257,18 +257,18 @@ Workspace setup has one capability and asks for service groups before Google
 consent. The endpoint table also documents legacy connections; it is not the
 new-account service list.
 When the managed method is
-available, it uses Paperclip by default. A small **Use your own Google OAuth app**
-link reveals the custom client fields; **Use Paperclip instead** returns to the
+available, it uses WispOS by default. A small **Use your own Google OAuth app**
+link reveals the custom client fields; **Use WispOS instead** returns to the
 managed method. The available authentication methods are:
 
-- **Connect with Paperclip** uses the Paperclip Cloud broker when that exact
+- **Connect with WispOS** uses the Paperclip Cloud broker when that exact
   profile is returned for this enrolled instance by the signed
   `POST https://my.paperclip.app/v1/connector/instance-status` request. The
   anonymous capabilities document is global discovery only and never enables
   an internal-pilot method locally.
 - **Use your own Google OAuth app** uses customer-supplied OAuth credentials and
   the app definition's exact reviewed scopes.
-- **Use the Paperclip robot account** remains an additional Google Sheets-only
+- **Use the WispOS robot account** remains an additional Google Sheets-only
   option for explicitly shared spreadsheets.
 
 Before Google consent, the setup flow shows the credential's human and agent
@@ -288,13 +288,13 @@ owner when the new method supports that owner.
 
 ## Legacy product-specific broker profiles
 
-The Paperclip-managed method signs every broker request with one explicit
+The WispOS-managed method signs every broker request with one explicit
 profile. The broker binds that profile into sessions, one-time claims, sealed
 token envelopes, and refresh.
 
 ### Removing a managed Google connection
 
-Removing a Paperclip-managed Google connection, or one of its per-user,
+Removing a WispOS-managed Google connection, or one of its per-user,
 organization or per-agent grants, sends each removed grant's refresh token to
 Paperclip Cloud's signed `POST /v1/connector/revoke`. Revoke signs with the
 subject that consented to the grant (`providerTenant.externalId`, saved by the
@@ -364,7 +364,7 @@ distinct tokens sent:
 | Outcomes | `result` | Message |
 | --- | --- | --- |
 | Every token `revoked` | `ended` | Access was ended at Google |
-| Any retryable code (`provider_revocation_failed`, `revocation_in_progress`, `broker_unavailable`, `broker_error`, `unexpected_error`) and the token was kept for a retry | `retrying` | Google has not confirmed yet; Paperclip keeps trying automatically. No link, no action. |
+| Any retryable code (`provider_revocation_failed`, `revocation_in_progress`, `broker_unavailable`, `broker_error`, `unexpected_error`) and the token was kept for a retry | `retrying` | Google has not confirmed yet; WispOS keeps trying automatically. No link, no action. |
 | Any other code (`binding_not_known`, `provider_revocation_disabled`, `revocation_not_available`, `credential_unavailable`), or a retryable code whose token could not be kept | `not_ended` | Could not end access; link to https://myaccount.google.com/connections |
 | Only `other_connections_remain` | `other_connections_remain` | Other connections keep access |
 | At least one `revoked`, the rest `other_connections_remain` | `ended_unconfirmed` | Access was ended; check Google if more than one account was connected; link to the same page |
@@ -372,7 +372,7 @@ distinct tokens sent:
 ### Pending revocation (retry until Google answers)
 
 Owner decision, 2026-11-23: when access must end and Google cannot be reached
-or does not confirm, the app keeps the refresh token and retries. Paperclip
+or does not confirm, the app keeps the refresh token and retries. WispOS
 Cloud still stores no provider token.
 
 - Before the broker call, the app copies the sent token version's encrypted
@@ -402,7 +402,7 @@ Cloud still stores no provider token.
   check: no connection may use the token then. After 30 days
   the row is deleted without a call (`gave_up`). Google already expires a
   refresh token unused for six months, and only the broker can refresh this one,
-  so the 30-day hard stop limits how long Paperclip holds a token nobody uses.
+  so the 30-day hard stop limits how long WispOS holds a token nobody uses.
 - When a retry ends, the connection gets a `connection.google_access_retry`
   audit event (`reasonCode` `ended`, `other_connections_remain`, `not_ended` or
   `gave_up`) and an activity entry `tool_connection.google_access_ended` or
@@ -446,9 +446,9 @@ whose provider, profile, or exact scope set does not match its closed registry.
 
 ## Instance configuration
 
-All Paperclip-managed Google methods use the existing enrolled-instance keys.
+All WispOS-managed Google methods use the existing enrolled-instance keys.
 Only Paperclip Cloud workspaces use them for Google; see
-[Who can use Paperclip's Google sign-in](#who-can-use-paperclips-google-sign-in).
+[Who can use WispOS's Google sign-in](#who-can-use-paperclips-google-sign-in).
 
 ```dotenv
 PAPERCLIP_CLOUD_CONNECTOR_BASE_URL=https://my.paperclip.app
@@ -458,7 +458,7 @@ PAPERCLIP_CLOUD_CONNECTOR_SIGN_PRIVATE_KEY=...
 PAPERCLIP_CLOUD_CONNECTOR_SEAL_PRIVATE_KEY=...
 ```
 
-No per-app client secret is stored on the Paperclip instance for the managed
+No per-app client secret is stored on the WispOS instance for the managed
 path. For customer-owned OAuth, the setup flow collects that customer's Google
 OAuth client ID and secret and stores them through the normal instance-vault
 path.
@@ -467,12 +467,12 @@ Cloud-hosted stacks receive these values through the existing per-stack secret
 delivery path. A self-hosted instance does not enroll with Paperclip Cloud
 for Google: it uses its own Google OAuth client (see
 [Self-hosted instances: use your own Google client](#self-hosted-instances-use-your-own-google-client)).
-Enrollment of a self-hosted instance still serves other Paperclip-managed
+Enrollment of a self-hosted instance still serves other WispOS-managed
 providers, such as GitHub and Asana. The former `PAPERCLIP_ID_CONNECTOR_*`
-values use an incompatible Paperclip ID protocol and are not read aliases.
+values use an incompatible WispOS ID protocol and are not read aliases.
 
 The gallery requests the broker capability document with a short cache. A
-Paperclip-managed method is omitted unless its exact profile is enabled at the
+WispOS-managed method is omitted unless its exact profile is enabled at the
 broker; the independent app card and customer-owned OAuth method remain
 available. This supports profile-by-profile rollout and rollback without
 collapsing the nine cards into one app.
@@ -486,12 +486,12 @@ profiles.
 1. In the Google Cloud console, create or choose a project and enable the APIs
    for the services you want (Gmail, Drive, Docs, Sheets, Slides, Calendar).
 2. Configure the OAuth consent screen. Add the scopes for the services you
-   will select. Paperclip asks only for the services you choose.
-3. Create an OAuth client of type "Web application". Add Paperclip's callback
+   will select. WispOS asks only for the services you choose.
+3. Create an OAuth client of type "Web application". Add WispOS's callback
    URL as an authorized redirect URI. The setup screen shows the exact URL to
    copy.
-4. In Paperclip, open **Apps**, choose **Google Workspace**, and enter the
-   client ID and client secret. Paperclip stores them in the instance vault.
+4. In WispOS, open **Apps**, choose **Google Workspace**, and enter the
+   client ID and client secret. WispOS stores them in the instance vault.
 5. Choose the services and sign in with Google.
 
 Google's guide:

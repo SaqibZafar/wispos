@@ -24,7 +24,7 @@ Read & write Calendar adds `calendar.events.freebusy` to the per-service
 Grants made before that change still count as read & write Calendar.
 Drive file creation is limited to app-opened/app-created files; Docs, Sheets,
 and Slides have their respective editor scopes. Gmail uses `gmail.compose`
-for draft creation; Google permits sending under that scope, but Paperclip's
+for draft creation; Google permits sending under that scope, but WispOS's
 closed tool allowlist still excludes sending.
 
 Every selectable combination stays inside the 14 scopes submitted for Google

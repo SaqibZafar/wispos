@@ -1,9 +1,9 @@
 {
   "name": "wispos-desktop",
-  "productName": "Wispos",
+  "productName": "WispOS",
   "version": "0.3.1",
   "private": true,
-  "description": "Windows desktop app for Wispos (Paperclip): runs the local server and shows the UI in its own window.",
+  "description": "Windows desktop app for WispOS: runs the local server and shows the UI in its own window.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "com.wispos.desktop",
-    "productName": "Wispos",
+    "productName": "WispOS",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -40,7 +40,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Wispos"
+      "shortcutName": "WispOS"
     }
   }
 }

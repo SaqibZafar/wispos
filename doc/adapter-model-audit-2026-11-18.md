@@ -10,8 +10,8 @@ selections are migrated.
 
 | Adapter | Changes from the audit |
 | --- | --- |
-| Claude Code (direct and Bedrock) | Add Claude Fable 5.2 (`claude-fable-5-2`; Bedrock `global.anthropic.claude-fable-5-2`) at the top of the picker. Fable 5.1 stays selectable after the current-generation models. Fable 5.2 supports all five effort levels and needs Claude Code 2.1.321 or later. The CLI-lane Test and launch report that minimum. Paperclip Runner (ACPX Claude) now rejects a model whose minimum is above the Claude Code that its Agent SDK bundles, with a named version error. |
-| Codex | Add `gpt-6.2-sol` and `gpt-6.2-astra` with Fast mode and the `low` to `ultra` efforts. Both need Codex 0.169.1 or later. On an older CLI, native Codex runs fall back to `gpt-6.1-sol` or `gpt-6-astra` and show a message. ACPX Codex in Paperclip Runner rejects them before launch with a named version error. The default stays `gpt-6.1-sol`. |
+| Claude Code (direct and Bedrock) | Add Claude Fable 5.2 (`claude-fable-5-2`; Bedrock `global.anthropic.claude-fable-5-2`) at the top of the picker. Fable 5.1 stays selectable after the current-generation models. Fable 5.2 supports all five effort levels and needs Claude Code 2.1.321 or later. The CLI-lane Test and launch report that minimum. WispOS Runner (ACPX Claude) now rejects a model whose minimum is above the Claude Code that its Agent SDK bundles, with a named version error. |
+| Codex | Add `gpt-6.2-sol` and `gpt-6.2-astra` with Fast mode and the `low` to `ultra` efforts. Both need Codex 0.169.1 or later. On an older CLI, native Codex runs fall back to `gpt-6.1-sol` or `gpt-6-astra` and show a message. ACPX Codex in WispOS Runner rejects them before launch with a named version error. The default stays `gpt-6.1-sol`. |
 | OpenCode | Add `openai/gpt-6.2-sol`, `openai/gpt-6.2-astra`, `anthropic/claude-fable-5-2`, `google/gemini-4-carbon`, and `google/gemini-4-hydrogen` to the static fallback. All five IDs are in the OpenCode model registry (models.dev). |
 | Gemini CLI | No change. Gemini CLI 0.68.0 still registers no Gemini 4 model. Deferred. |
 | Grok Build, Kimi Code, Cursor, Pi, Hermes | No new verified model IDs. |
@@ -34,9 +34,9 @@ These pins change only the evaluation image's sandbox layer. They must stay
 aligned with the fleet sandbox image definition. Native Grok uses its separate
 1.0.13 prerequisite and does not use the global Grok CLI.
 
-Fable 5.2 and GPT-6.2 do not run on Paperclip Runner in managed sandboxes
-until a Paperclip release with newer provider-pack harnesses is rolled out and
-a sandbox image that carries it is promoted. On Paperclip Runner, Fable 5.2
+Fable 5.2 and GPT-6.2 do not run on WispOS Runner in managed sandboxes
+until a WispOS release with newer provider-pack harnesses is rolled out and
+a sandbox image that carries it is promoted. On WispOS Runner, Fable 5.2
 fails before launch with the named Claude Code version error, and GPT-6.2
 falls back as described above. The legacy Claude CLI lane already installs a
 private Claude Code at the model minimum when the sandbox can reach the npm
@@ -67,7 +67,7 @@ Research date: November 18, 2026.
   `google/gemini-4-carbon`, and `google/gemini-4-hydrogen`.
 - Gemini CLI 0.68.0 `packages/core/src/config/models.ts` has no Gemini 4
   entry. The 0.66.0 to 0.68.0 release notes contain fixes only for the
-  `-p`, `--model`, and settings paths that Paperclip uses.
+  `-p`, `--model`, and settings paths that WispOS uses.
 - Grok CLI 1.0.89 and Gemini CLI 0.68.0 are the npm `latest` tags.
 - Cursor CLI 2026.11.17-f532c45 is the version `https://cursor.com/install`
   resolves. The archive SHA-256 was computed from the versioned Linux x64 tarball.
