@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import {
   mkdir,
@@ -12,7 +13,7 @@ import { resolve } from "node:path";
 import { renderRunnerWorkflowWithCanonicalEvalbook } from "./render-runner-workflow-evalbook.mjs";
 
 const packageRoot = resolve(import.meta.dirname, "..");
-const evals = await import(resolve(packageRoot, "dist/eval/index.js"));
+const evals = await import(pathToFileURL(resolve(packageRoot, "dist/eval/index.js")).href);
 const packageManifest = JSON.parse(
   await readFile(resolve(packageRoot, "package.json"), "utf8"),
 );
