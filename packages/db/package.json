@@ -39,8 +39,8 @@
   ],
   "scripts": {
     "check:migrations": "tsx src/check-migration-numbering.ts && tsx src/check-migration-safety.ts && tsx scripts/migration-compatibility.ts --check",
-    "build": "pnpm run check:migrations && tsc && rm -rf dist/migrations && mkdir -p dist/migrations/meta && cp src/migrations/*.sql dist/migrations/ && cp src/migrations/meta/_journal.json dist/migrations/meta/",
-    "clean": "rm -rf dist",
+    "build": "pnpm run check:migrations && tsc && shx rm -rf dist/migrations && shx mkdir -p dist/migrations/meta && shx cp src/migrations/*.sql dist/migrations/ && shx cp src/migrations/meta/_journal.json dist/migrations/meta/",
+    "clean": "shx rm -rf dist",
     "typecheck": "pnpm run check:migrations && tsc --noEmit",
     "generate": "pnpm run check:migrations && pnpm run clean && tsc -p tsconfig.json && drizzle-kit generate && pnpm run prune:snapshots",
     "prune:snapshots": "ls src/migrations/meta/*_snapshot.json | sort -r | tail -n +6 | xargs rm -f",

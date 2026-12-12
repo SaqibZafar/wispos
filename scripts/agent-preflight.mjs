@@ -30,7 +30,7 @@
 //
 // Usage: node scripts/agent-preflight.mjs [--no-cache] [--force-install] [--deps-only] [--skip-rust-debug] [--explain]
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -53,9 +53,22 @@ function log(message) {
   console.log(`[agent:preflight] ${message}`);
 }
 
+// Windows installs pnpm as a .cmd shim, which Node only launches through a shell.
+const WINDOWS_SHIM_COMMANDS = new Set(["pnpm", "mise"]);
+function needsShell(command) {
+  return process.platform === "win32" && WINDOWS_SHIM_COMMANDS.has(command);
+}
+
+// Through a shell, pass one quoted command line instead of an argument array.
+function shellCommandLine(command, args) {
+  return [command, ...args].map(arg => (/^[\w@%+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`)).join(" ");
+}
+
 function exec(command, args, cwd, env = process.env) {
   const started = Date.now();
-  const result = spawnSync(command, args, { cwd, env, stdio: "inherit" });
+  const result = needsShell(command)
+    ? spawnSync(shellCommandLine(command, args), { cwd, env, stdio: "inherit", shell: true })
+    : spawnSync(command, args, { cwd, env, stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed with exit ${result.status ?? result.signal}`);
   return (Date.now() - started) / 1000;
@@ -78,9 +91,9 @@ function stateDirectory(root) {
 
 // Existing pnpm installations (including Corepack shims) keep precedence.
 function resolvePnpm(root, env) {
-  const version = () => execFileSync("pnpm", ["--version"], {
-    cwd: root, env, encoding: "utf8", stdio: "pipe",
-  }).trim();
+  const version = () => (needsShell("pnpm")
+    ? execSync("pnpm --version", { cwd: root, env, encoding: "utf8", stdio: "pipe" })
+    : execFileSync("pnpm", ["--version"], { cwd: root, env, encoding: "utf8", stdio: "pipe" })).trim();
   let pnpmVersion;
   try {
     pnpmVersion = version();

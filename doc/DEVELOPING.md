@@ -12,6 +12,26 @@ subsystem behaves belong in that subsystem's doc; see
 - Node.js 24.11+
 - pnpm 9+
 
+### Windows (native)
+
+Dev setup runs natively from PowerShell or `cmd`. You don't need WSL or Git Bash.
+
+- Install Node.js 24.11+, pnpm 9.15.4 (`npm i -g pnpm@9.15.4`), Git, and the
+  Rust toolchain with the MSVC build tools (the runner binary is built with
+  `cargo` on the first `pnpm dev`, which takes a few minutes).
+- `.gitattributes` checks text files out with LF even when `core.autocrlf=true`.
+  Migration SQL is verified by sha256, so a clone made before that rule
+  existed needs `git add --renormalize . && git checkout -- .`.
+- Package scripts use `shx` for `rm`, `mkdir` and `cp`, so they run under
+  `cmd.exe`. Keep new build, clean and pack scripts shell-neutral the same way.
+- Release, smoke, Docker and AWS scripts (`*.sh`) stay POSIX-only.
+
+```powershell
+pnpm install
+node scripts/agent-preflight.mjs --deps-only
+pnpm dev   # http://localhost:3100
+```
+
 ## Start Dev
 
 From repo root:

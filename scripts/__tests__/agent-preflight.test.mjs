@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const target = path.dirname(process.argv[3]);
 if (fs.existsSync("fail")) process.exit(2);
-fs.appendFileSync("builds", path.relative(process.cwd(), target) + "\\n");
+fs.appendFileSync("builds", path.relative(process.cwd(), target).split(path.sep).join("/") + "\\n");
 fs.mkdirSync(path.join(target, "dist"), { recursive: true });
 fs.writeFileSync(path.join(target, "dist/index.js"), "export {};\\n");
 `);

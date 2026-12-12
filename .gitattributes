@@ -1,1 +1,10 @@
+# Check out text files with LF on every platform. Migration SQL is verified by
+# sha256 and shell scripts break with CRLF, so Windows clones with
+# core.autocrlf=true must not rewrite line endings.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+adapter-plugin.md -text
+
 patches/*.patch whitespace=-space-before-tab
