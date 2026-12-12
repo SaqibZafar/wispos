@@ -16,6 +16,7 @@ let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null; // null when attached to a server started elsewhere
 let quitting = false;
+let serverExited = false; // the exit handler already reported it
 let logStream = null;
 
 function appRoot() {
@@ -161,7 +162,9 @@ function startServer(root, node) {
   const serverLog = fs.createWriteStream(path.join(logsDir(), "server.log"), { flags: "a" });
   serverLog.write(`\n===== ${new Date().toISOString()} starting ${entry} with node ${node.version} =====\n`);
 
-  serverProcess = fork(path.join(__dirname, "server-host.mjs"), [entry], {
+  // System Node can't read inside app.asar; the host script ships unpacked.
+  const hostScript = path.join(__dirname, "server-host.mjs").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+  serverProcess = fork(hostScript, [entry], {
     cwd: path.join(root, "server"),
     execPath: node.path,
     execArgv: ["--import", "tsx"],
@@ -186,6 +189,7 @@ function startServer(root, node) {
   serverProcess.on("exit", (code, signal) => {
     log(`server exited code=${code} signal=${signal}`);
     serverProcess = null;
+    serverExited = true;
     if (!quitting) {
       fail("The Wispos server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
     }
@@ -195,7 +199,7 @@ function startServer(root, node) {
 async function waitForServer() {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (quitting) return false;
+    if (quitting || serverExited) return false;
     const health = await probeHealth();
     if (health) {
       setSplashStatus(health.status === "ok" ? "Opening Wispos…" : "Finishing startup…");
@@ -264,7 +268,7 @@ async function boot() {
   startServer(root, node);
   if (await waitForServer()) {
     createMainWindow();
-  } else if (!quitting) {
+  } else if (!quitting && !serverExited) {
     fail("The Wispos server did not start", "It did not become ready in time. See server.log for details.");
   }
 }

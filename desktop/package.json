@@ -27,6 +27,9 @@
       "app-root.json",
       "package.json"
     ],
+    "asarUnpack": [
+      "src/server-host.mjs"
+    ],
     "win": {
       "target": "nsis",
       "icon": "build/icon.png"
