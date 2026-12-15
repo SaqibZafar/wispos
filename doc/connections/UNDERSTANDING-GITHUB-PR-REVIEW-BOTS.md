@@ -110,7 +110,7 @@ bot's comment and infer that “3/5” should prevent merging. The score belongs
 WispOS's assessment format and rating policy.
 
 To make the result usable by GitHub's merge rules, WispOS translates the
-assessment into a **check run** named **WispOS Review**. This is the same
+assessment into a **check run** named **Paperclip Review**. This is the same
 kind of GitHub object you see for a build or a test result.
 
 The agent submits a structured assessment containing the reviewed commit,
@@ -130,7 +130,7 @@ Agent submits a complete assessment: 5/5
     → Paperclip reports success to GitHub
 ```
 
-You can therefore see both a comment saying “3/5” and a red **WispOS Review**
+You can therefore see both a comment saying “3/5” and a red **Paperclip Review**
 check on the PR. The comment explains the result to a person. The check gives
 GitHub a result its rules can use. The check is attached to the exact commit
 the agent reviewed.
@@ -158,7 +158,7 @@ See [GitHub's Checks API guide](https://docs.github.com/en/rest/guides/using-the
 
 ## 4. GitHub's repository rules decide whether the check blocks merging
 
-Our example PR now has a red **WispOS Review** check. We still have one choice
+Our example PR now has a red **Paperclip Review** check. We still have one choice
 left: should that result prevent merging?
 
 **A bot can publish a failing check without preventing a merge.** GitHub allows
@@ -170,14 +170,14 @@ merge requirement. You might want to try a reviewer and inspect its feedback
 before making the whole team's merges depend on it.
 
 To make its result mandatory, a repository administrator configures a rule
-that means: **“PRs into `main` need a passing WispOS Review check.”**
+that means: **“PRs into `main` need a passing Paperclip Review check.”**
 
 A typical setup is:
 
-1. Install and configure the bot, then let it publish its first **WispOS Review** check.
+1. Install and configure the bot, then let it publish its first **Paperclip Review** check.
 2. Open the repository's **Settings → Rules → Rulesets**.
 3. Create or edit a branch ruleset targeting the branch you merge into, such as `main`.
-4. Enable **Require status checks to pass** and add **WispOS Review**.
+4. Enable **Require status checks to pass** and add **Paperclip Review**.
 5. Select the bot App as the expected source where available, so a result from a different integration does not satisfy the requirement.
 6. Set the ruleset's enforcement to **Active** and choose bypass permissions deliberately.
 
@@ -213,7 +213,7 @@ We can now put the two behavior choices next to each other. This is why
 “the bot reviews PRs” does not, by itself, tell you whether it runs automatically
 or whether its result is mandatory:
 
-| Review trigger | GitHub requires WispOS Review? | What happens |
+| Review trigger | GitHub requires Paperclip Review? | What happens |
 | --- | --- | --- |
 | Mentions only | No | Optional review when someone asks. Its failing check alone does not block merging. |
 | Automatic | No | Automatic feedback. Its failing check alone does not block merging. |
@@ -255,12 +255,18 @@ discussion, it uses `comment`. For a review, `submit_review` publishes the
 assessment summary and updates the check. It should not add another comment
 just to announce that the review is complete.
 
-WispOS keeps one main comment per bot per PR, beginning with “Review queued…”.
-Pushes and repeat requests reuse it. The agent can periodically edit it with `update_comment` as it makes
-progress. Its final `comment` or review summary replaces the same comment;
-inline-only reviews close it with a link to the finding. Coalesced PR requests
-share the main comment; issue and inline threads keep per-request responses. New requests
-no longer create eyes reactions.
+WispOS keeps one main comment per bot per PR, posted only once results (or
+a terminal status notice) are ready rather than creating a placeholder
+“Working on this…” or “Review queued…” comment up front. Automatic PR reviews
+show live progress on the GitHub check run (`in_progress` as soon as the review
+is admitted, using either **Paperclip Review** or the bot’s configured check
+name), while comment `@mentions` are acknowledged immediately with an `eyes`
+reaction that is cleared when the bot replies. Pushes and repeat requests reuse
+the main PR comment. The agent can optionally post or edit progress with
+`update_comment` during longer work, and its final `comment` or review summary
+replaces that comment; inline-only reviews close any existing progress comment
+with a link to the finding. Coalesced PR requests share the main comment; issue
+and inline threads keep per-request responses.
 
 The runner's final text stays inside the WispOS task. If a run ends without
 a tool reply, WispOS updates the working comment with a safe notice and a
@@ -293,7 +299,7 @@ Three things can therefore appear on the same PR:
 | Item | What it means |
 | --- | --- |
 | A summary comment saying “5/5” | The bot's explanation of its assessment. |
-| A successful **WispOS Review** check | The validated assessment satisfied the configured rating policy for that commit. |
+| A successful **Paperclip Review** check | The validated assessment satisfied the configured rating policy for that commit. |
 | A formal **Approved** review | The bot explicitly performed GitHub's approval action under separately enabled permissions. |
 
 A 5/5 does not automatically submit a formal approval. A formal approval does
@@ -311,7 +317,7 @@ See [GitHub's protected-branch and review requirements](https://docs.github.com/
 - Install the App on the intended repositories and enable them in WispOS.
 - Enable reviews on new PRs and updated commits, plus authorized repeat mentions.
 - Set the minimum score to 5/5.
-- In GitHub, require **WispOS Review** for the target branch, using the bot App as its expected source where available.
+- In GitHub, require **Paperclip Review** for the target branch, using the bot App as its expected source where available.
 - Keep formal bot approvals off unless you specifically want that separate action.
 - Configure any human approval requirements independently.
 

@@ -1,5 +1,10 @@
 import { dashboardConversationCondition, dashboardConversationReadable } from "./responsibility-privacy.js";
 import { readOncePerAuthorizationCheck, readOncePerRequest } from "./authorization-read-scope.js";
+import {
+  readCachedActiveMembership,
+  readCachedInstanceAdmin,
+  readCachedPermissionGrant,
+} from "./membership-read-cache.js";
 import { and, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { agentInteractionDenial, type AgentInteractionDenial, type AgentInteractionOperation } from "./agent-interaction-policy.js";
@@ -795,12 +800,12 @@ export async function canActorReadIssuePrivacy(db: Db | DbTransaction, actor: Au
 
 /** Filter every externally reachable task query with the same privacy predicate. */
 export async function readInstanceAdmin(db: Db | DbTransaction, userId: string): Promise<boolean> {
-  return db
+  return readCachedInstanceAdmin(db, userId, () => db
     .select({ id: instanceUserRoles.id })
     .from(instanceUserRoles)
     .where(and(eq(instanceUserRoles.userId, userId), eq(instanceUserRoles.role, "instance_admin")))
     .limit(1)
-    .then((rows) => rows.length > 0);
+    .then((rows) => rows.length > 0));
 }
 
 export async function issueReadSqlCondition(db: Db | DbTransaction, actor: AuthorizationActor): Promise<SQL<boolean>> {
@@ -929,11 +934,29 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
     return result as Promise<T>;
   }
 
-  async function decideReads(actor: AuthorizationActor, resources: ReadAuthorizationResource[]): Promise<AuthorizationDecision[]> {
-    return (await decideReadsForActors([actor], resources))[0];
+  async function decideReads(
+    actor: AuthorizationActor,
+    resources: ReadAuthorizationResource[],
+    options?: {
+      wrapDecision?: (
+        resource: ReadAuthorizationResource,
+        run: () => Promise<AuthorizationDecision>,
+      ) => Promise<AuthorizationDecision>;
+    },
+  ): Promise<AuthorizationDecision[]> {
+    return (await decideReadsForActors([actor], resources, options))[0];
   }
 
-  async function decideReadsForActors(actors: AuthorizationActor[], resources: ReadAuthorizationResource[]): Promise<AuthorizationDecision[][]> {
+  async function decideReadsForActors(
+    actors: AuthorizationActor[],
+    resources: ReadAuthorizationResource[],
+    options?: {
+      wrapDecision?: (
+        resource: ReadAuthorizationResource,
+        run: () => Promise<AuthorizationDecision>,
+      ) => Promise<AuthorizationDecision>;
+    },
+  ): Promise<AuthorizationDecision[][]> {
     if (!actors.length) return [];
     const memo = new Map<string, Promise<unknown>>();
     const runs: ReadAuthorizationSnapshot["runs"] = new Map();
@@ -948,7 +971,7 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
       for (const id of ids) runs.set(id, null);
       const rows = await db.select({ id: heartbeatRuns.id, companyId: heartbeatRuns.companyId, agentId: heartbeatRuns.agentId,
         contextSnapshot: sql<Record<string, unknown>>`jsonb_build_object('executionPolicy', ${heartbeatRuns.contextSnapshot}->'executionPolicy')`,
-      }).from(heartbeatRuns).where(inArray(heartbeatRuns.id, ids));
+      }).from(heartbeatRuns).where(ids.length === 1 ? eq(heartbeatRuns.id, ids[0]!) : inArray(heartbeatRuns.id, ids));
       for (const row of rows) runs.set(row.id, row);
     }
     const privacyKey = (actor: AuthorizationActor) => JSON.stringify([actor.type, actor.agentId, actor.userId, actor.onBehalfOfUserId]);
@@ -990,9 +1013,13 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
       // per resource (a low-trust boundary's ancestry and mention grants) run
       // a few at a time, so a long list neither waits on them one by one nor
       // takes every pool connection at once.
-      results.push(await mapWithConcurrency(resources, READ_DECISION_CONCURRENCY, resource => batch.decide({
-        actor: batchActors[index], resource,
-        action: resource.type === "issue" ? "issue:read" : resource.type === "project" ? "project:read" : "company_scope:read" })));
+      results.push(await mapWithConcurrency(resources, READ_DECISION_CONCURRENCY, resource => {
+        const runDecision = () => batch.decide({
+          actor: batchActors[index], resource,
+          action: resource.type === "issue" ? "issue:read" : resource.type === "project" ? "project:read" : "company_scope:read",
+        });
+        return options?.wrapDecision ? options.wrapDecision(resource, runDecision) : runDecision();
+      }));
     }
     return results;
   }
@@ -1008,8 +1035,10 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
     principalId: string,
   ) {
     const key = `membership:${companyId}:${principalType}:${principalId}`;
-    return batchRead(key, () => readOncePerRequest(key, async () => {
-      return db
+    return batchRead(key, () => readOncePerRequest(key, () => readCachedActiveMembership(
+      db,
+      { companyId, principalType, principalId },
+      () => db
         .select()
         .from(companyMemberships)
         .where(
@@ -1020,34 +1049,26 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
             eq(companyMemberships.status, "active"),
           ),
         )
-        .then((rows) => rows[0] ?? null);
-    }));
+        .then((rows) => rows[0] ?? null),
+    )));
   }
 
   async function loadResponsibleUserSnapshot(companyId: string, userId: string): Promise<ResponsibleUserSnapshot> {
-    const [user, membership] = await Promise.all([
+    const [user, membershipRow] = await Promise.all([
       db
         .select({ id: authUsers.id })
         .from(authUsers)
         .where(eq(authUsers.id, userId))
         .then((rows) => rows[0] ?? null),
-      db
-        .select({
-          companyId: companyMemberships.companyId,
-          membershipRole: companyMemberships.membershipRole,
-          status: companyMemberships.status,
-        })
-        .from(companyMemberships)
-        .where(
-          and(
-            eq(companyMemberships.companyId, companyId),
-            eq(companyMemberships.principalType, "user"),
-            eq(companyMemberships.principalId, userId),
-            eq(companyMemberships.status, "active"),
-          ),
-        )
-        .then((rows) => rows[0] ?? null),
+      getActiveMembership(companyId, "user", userId),
     ]);
+    const membership = membershipRow
+      ? {
+          companyId: membershipRow.companyId,
+          membershipRole: membershipRow.membershipRole,
+          status: membershipRow.status,
+        }
+      : null;
     return {
       userId,
       companyId,
@@ -1098,18 +1119,19 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
     principalId: string,
     permissionKey: PermissionKey,
   ) {
-    return readOncePerAuthorizationCheck(`grant:${companyId}:${principalType}:${principalId}:${permissionKey}`, () => db
-      .select()
-      .from(principalPermissionGrants)
-      .where(
-        and(
-          eq(principalPermissionGrants.companyId, companyId),
-          eq(principalPermissionGrants.principalType, principalType),
-          eq(principalPermissionGrants.principalId, principalId),
-          eq(principalPermissionGrants.permissionKey, permissionKey),
-        ),
-      )
-      .then((rows) => rows[0] ?? null));
+    return readOncePerAuthorizationCheck(`grant:${companyId}:${principalType}:${principalId}:${permissionKey}`, () =>
+      readCachedPermissionGrant(db, { companyId, principalType, principalId, permissionKey }, () => db
+        .select()
+        .from(principalPermissionGrants)
+        .where(
+          and(
+            eq(principalPermissionGrants.companyId, companyId),
+            eq(principalPermissionGrants.principalType, principalType),
+            eq(principalPermissionGrants.principalId, principalId),
+            eq(principalPermissionGrants.permissionKey, permissionKey),
+          ),
+        )
+        .then((rows) => rows[0] ?? null)));
   }
 
   async function decidePrincipalGrant(input: {

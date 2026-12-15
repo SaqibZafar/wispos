@@ -40,7 +40,7 @@ External contributors additionally need **Allow automatic runs for external cont
 Their restricted guest profile and sponsor requirements are unchanged.
 
 The passing-score number field accepts a whole number from 1 to 5, defaulting to 5.
-WispOS publishes a successful **WispOS Review** check only after a complete
+WispOS publishes a successful **Paperclip Review** check only after a complete
 assessment of the current commit meets the threshold; lower scores fail and
 incomplete assessments require action. To block merging, separately require this
 check from the dedicated App in GitHub branch protection or a ruleset. A new head
@@ -54,7 +54,7 @@ and inline-comment options have separate disclosures. The header shows the App
 identity, copyable mention, avatar download, and GitHub branding settings.
 
 Published review summaries use the GitHub bot's display name in their heading.
-The check name remains **WispOS Review**. Multiple bots can review the same
+The check name remains **Paperclip Review**. Multiple bots can review the same
 PR through separate GitHub Apps: each keeps its own task, summary, findings, and
 check. Check updates match both the App ID and the endpoint/PR/commit identity.
 Repository branch rules decide separately which App's check is required to merge.
@@ -330,13 +330,17 @@ catalog on the task's next run. Both conversation mappings remain available for
 authorized follow-up replies.
 
 The main PR conversation shares one App-owned comment across pushes, mentions,
-and repeat reviews. A new request updates that comment to **Review queued…**;
-agent progress and the final assessment update the same comment. Its identity
-survives restarts and reconnects. Existing request comments can be adopted without
-creating another main comment. Issue conversations and inline-review threads
-retain one editable response per request. Description mentions and automatic
-tasks also receive an acknowledgement. No new eyes
-reaction is added; cleanup still handles receipts created by older versions.
+and repeat reviews. WispOS does not post a placeholder **Working on this…**
+or **Review queued…** comment when work starts: automatic PR reviews report
+live progress on the GitHub check run (using `in_progress` immediately on
+admission, with an optional per-bot check name defaulting to **Paperclip
+Review**), and comment mentions are acknowledged with an `eyes` reaction that
+is removed once the bot responds. The first comment is posted when the agent
+publishes its assessment or reply (or a terminal status notice if execution
+stops without publishing), and repeat reviews update that same main PR comment.
+Its identity survives restarts and reconnects. Existing request comments can be
+adopted without creating another main comment. Issue conversations and
+inline-review threads retain one editable response per request.
 
 The agent's `update_comment` tool edits the current request's working comment.
 It takes a body and a stable idempotency key, with no caller-selected comment ID

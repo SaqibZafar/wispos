@@ -53,6 +53,7 @@
   "scripts": {
     "build": "tsc && shx mkdir -p dist/cliplab && shx cp src/cliplab/LICENSE src/cliplab/PROVENANCE.md dist/cliplab/",
     "clean": "shx rm -rf dist",
+    "test": "pnpm -w exec vitest run --project @paperclipai/shared",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

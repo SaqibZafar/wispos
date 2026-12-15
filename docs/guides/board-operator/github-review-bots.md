@@ -93,10 +93,10 @@ Installing the bot or enabling automatic reviews **never** modifies your GitHub 
 
 To require a passing review before merging into a branch such as `main`:
 
-1. Let the bot complete at least one review so GitHub recognizes the **WispOS Review** check name.
+1. Let the bot complete at least one review so GitHub recognizes the **Paperclip Review** check name.
 2. In your repository on GitHub, open **Settings → Rules → Rulesets** (or classic branch protection).
 3. Create or edit a branch ruleset targeting the protected branch (for example, `main`).
-4. Enable **Require status checks to pass** and add **WispOS Review**.
+4. Enable **Require status checks to pass** and add **Paperclip Review**.
 5. Select your bot's GitHub App as the expected source where supported so another integration cannot satisfy the check.
 6. Set enforcement to **Active** and configure bypass rules deliberately.
 
@@ -113,15 +113,15 @@ If automatic execution is disallowed for a PR on a branch requiring the check, W
 
 ### Formal Approve and Request changes reviews are separate
 
-GitHub's formal **Approve** and **Request changes** review actions are separate from the **WispOS Review** status check. Under **Settings → Approvals and change requests**, both **Allow approvals** and **Allow request changes** are **off by default**.
+GitHub's formal **Approve** and **Request changes** review actions are separate from the **Paperclip Review** status check. Under **Settings → Approvals and change requests**, both **Allow approvals** and **Allow request changes** are **off by default**.
 
-- A `5/5` score or green **WispOS Review** check never submits a formal GitHub approval on its own.
+- A `5/5` score or green **Paperclip Review** check never submits a formal GitHub approval on its own.
 - Enabling either toggle grants the agent access to a governed tool that it may invoke explicitly after completing an assessment.
 - Keeping both off leaves scores, summary comments, inline findings, and commit checks active while reserving formal PR approvals for humans.
 
 ## 3. Structured assessments and the `Paperclip Review` check
 
-GitHub has no built-in concept of a `3/5` or `5/5` review comment. WispOS bridges that gap by validating a structured assessment from the agent and publishing a commit-bound GitHub check run named **WispOS Review**.
+GitHub has no built-in concept of a `3/5` or `5/5` review comment. WispOS bridges that gap by validating a structured assessment from the agent and publishing a commit-bound GitHub check run named **Paperclip Review**.
 
 ### How WispOS validates an assessment
 
@@ -161,6 +161,7 @@ Under **Settings → Review results**, **Passing score** defaults to `5` out of 
 ### Commit-bound guarantees and inline findings
 
 - **Strict head binding:** Every check run attaches to the exact commit SHA reviewed. Pushing new commits requires a fresh assessment (automatically when **Updated commits** is enabled, or via `@app-slug`). An earlier passing result never stands in for a newer commit, and stale runs cannot overwrite the latest head.
+- **Corrections in discussion:** When a reviewer verifies that withdrawing a finding changes its verdict on the current head, it can submit the corrected assessment during the discussion. WispOS updates the commit's check and keeps both assessments in review history. An ordinary discussion reply leaves the check as it stands.
 - **Incomplete assessments cannot pass:** If the agent cannot inspect required files or a build/tool fails, the assessment cannot satisfy a score threshold.
 - **Inline comment controls:** Under **Settings → Review results** and **Inline comment options**, toggle **Post a review summary**, **Post inline findings**, and **Minimum inline severity** (`Info`, `Warning`, or `Error`; defaults to `Warning`). Filtering which findings appear as inline comments does not remove them from the saved assessment or score. Stable finding keys prevent duplicate inline comments across repeat reviews.
 - **Traceability:** Clicking **Details** on the GitHub check opens the WispOS task (or the bot's **Reviews** view before a task exists), giving reviewers immediate access to the full execution trace, tool calls, token usage, and cost.

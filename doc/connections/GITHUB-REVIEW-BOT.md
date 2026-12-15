@@ -159,6 +159,10 @@ permissions. Ordinary discussion does not change a review score. Repeat review
 mentions and pushes continue the existing task; inline replies return to the
 task owning that thread.
 
+When WispOS stops a review because a newer review is queued, it can start
+the saved request after the old run settles. The request must still be
+authorized for the same conversation and must be new to the agent.
+
 A successful native execution can still be resolving its visible response.
 Without a confirmed reply for that run, maintenance waits for its committed
 presentation decision before choosing a completion fallback. It then uses the same saved request to settle the wait,
@@ -207,7 +211,7 @@ alone is not a reason to wait. GitHub's merge requirements remain separate.
 
 The agent reads through task-bound bot tools, explicitly begins an assessment,
 and submits the reviewed commit, findings, rationale, and coverage. WispOS
-validates the result and computes the **WispOS Review** check. The default
+validates the result and computes the **Paperclip Review** check. The default
 threshold is 5/5; choose 1–5 or report-only as needed.
 
 Finding categories come from the repository's review policy. Both manual and
@@ -227,7 +231,7 @@ must not copy these generated sections from an earlier published comment into
 either text field. This contract is included in new bots' tool schemas and in
 the review instructions generated for existing bots. Publication also removes
 leading copied score headings for the current bot, with a plain or Markdown-escaped
-name, or the legacy **WispOS Review** name. Other review sections and the saved
+name, or the legacy **Paperclip Review** name. Other review sections and the saved
 assessment remain intact.
 
 Each `coverage.limitations` entry can contain up to 256 characters after
@@ -265,7 +269,7 @@ these off leaves scores, comments, and checks available while making formal
 review decisions opt-in. The controls include contextual tooltips.
 
 To enforce the rating at merge time, configure GitHub branch protection or a
-ruleset to require **WispOS Review**, selecting this bot App as the source
+ruleset to require **Paperclip Review**, selecting this bot App as the source
 where supported. WispOS does not change repository rules. GitHub account and
 repository plan restrictions may limit required-check enforcement. If automatic
 execution is disallowed, a gated head requests an authorized manual review.
