@@ -17,6 +17,8 @@ export const DEVICE_STORAGE_KEYS = {
   sharedPollPrefix: "paperclip:shared-poll:",
   legacyUi: "paperclip.legacy-ui",
   theme: "paperclip.theme",
+  // Command or classic interface, assistant voice and graphics quality.
+  commandInterface: "wispos.command-interface",
   analyticsConsent: "paperclip.analyticsConsent",
   // This browser's sign-in to a local board as the operator of this computer.
   localOperatorToken: "paperclip.localOperatorToken",

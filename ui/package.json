@@ -80,6 +80,7 @@
     "react-router-dom": "^7.18.4",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.3",
+    "three": "0.182.0",
     "yaml": "^2.8.1",
     "yjs": "13.6.32"
   },
@@ -99,6 +100,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
+    "@types/three": "0.182.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
     "oxc-parser": "0.155.0",
