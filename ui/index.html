@@ -55,6 +55,25 @@
         }
       })();
     </script>
+    <script>
+      // Command interface (ui/src/features/command): dress the page before the
+      // first paint. It is always dark; the saved theme above stays untouched.
+      (() => {
+        let saved = null;
+        try {
+          saved = JSON.parse(window.localStorage.getItem("wispos.command-interface"));
+        } catch {}
+        if (saved?.interfaceMode === "classic") return;
+        const persona = saved?.persona === "ultron" ? "ultron" : "jarvis";
+        const root = document.documentElement;
+        root.dataset.command = persona;
+        root.classList.add("dark");
+        root.style.colorScheme = "dark";
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute("content", persona === "ultron" ? "#0e0708" : "#070d13");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

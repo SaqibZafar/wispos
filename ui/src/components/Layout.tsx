@@ -33,6 +33,7 @@ import { OverlayVisibilityProvider } from "./ui/overlay-visibility";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
 import { SidebarConnectApps } from "./SidebarConnectApps";
+import { CommandDockSlot } from "@/features/command/hud/dock-slot";
 import { useDialogActions } from "../context/DialogContext";
 import { usePanel } from "../context/PanelContext";
 import { useCompany } from "../context/CompanyContext";
@@ -672,6 +673,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
               {sidebarOpen ? (
                 <AnnouncementWell health={health} placement="sidebar" />
               ) : null}
+              <CommandDockSlot open={sidebarOpen} />
               <SidebarConnectApps paused={!sidebarOpen} />
               <SidebarAccountMenu
                 deploymentMode={health?.deploymentMode}

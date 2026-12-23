@@ -15,6 +15,7 @@ const OWNERS: Record<keyof typeof DEVICE_STORAGE_KEYS, string[]> = {
   sharedPollPrefix: ["lib/cross-tab-poll.ts"],
   legacyUi: ["lib/ui-refresh.ts"],
   theme: ["context/ThemeContext.tsx"],
+  commandInterface: ["features/command/preferences.ts"],
   analyticsConsent: ["lib/analytics/product-analytics.ts"],
   localOperatorToken: ["lib/local-operator.ts"],
   sidebarWidth: ["components/SidebarShell.tsx", "components/SidebarShell.production.tsx"],

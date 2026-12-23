@@ -1,0 +1,67 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #04060a;
+  color: #aab4c2;
+  font: 12px/1.5 Inter, system-ui, sans-serif;
+}
+
+.bench {
+  position: fixed;
+  inset: 0;
+}
+
+.bench__core {
+  position: absolute;
+  inset: 0;
+}
+
+.bench[data-mini] {
+  display: grid;
+  place-items: center;
+}
+
+.bench__mini {
+  width: 56px;
+  height: 56px;
+}
+
+.bench__panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 8px;
+  width: 260px;
+}
+
+.bench__panel label {
+  display: grid;
+}
+
+.bench__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bench__panel button {
+  padding: 2px 8px;
+  border: 1px solid #263041;
+  border-radius: 4px;
+  background: #0b1018;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bench__panel button[aria-pressed="true"] {
+  border-color: #6d86ab;
+  color: #fff;
+}
+
+.bench__panel output {
+  white-space: pre-wrap;
+  font-family: ui-monospace, Consolas, monospace;
+}

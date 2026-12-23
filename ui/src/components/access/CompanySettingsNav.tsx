@@ -25,6 +25,7 @@ interface CompanySettingsNavItem {
 
 const builtInPrefixItems: readonly CompanySettingsNavItem[] = [
   { value: "general", label: "General", href: "/company/settings" },
+  { value: "interface", label: "Interface & voice", href: "/company/settings/interface" },
   { value: "instance-profile", label: "Profile", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`, hiddenKey: "instance.profile" },
   { value: "members", label: "Members", href: "/company/settings/members", hiddenKey: "company.members" },
 ];
@@ -43,6 +44,7 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
 
 export type CompanySettingsTab =
   | "general"
+  | "interface"
   | "export"
   | "import"
   | "members"
@@ -72,6 +74,10 @@ export function getCompanySettingsTab(
 
   if (matchesSettingsPath(normalizedPath, "/company/settings/connections")) {
     return "connections";
+  }
+
+  if (matchesSettingsPath(normalizedPath, "/company/settings/interface")) {
+    return "interface";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`)) {

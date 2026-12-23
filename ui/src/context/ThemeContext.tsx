@@ -9,6 +9,7 @@ import {
 } from "react";
 import { uiRefresh } from "@/lib/ui-refresh";
 import { DEVICE_STORAGE_KEYS } from "@/lib/device-storage";
+import { commandTheme, useCommandTheme } from "@/features/command/hud/command-theme";
 
 type Theme = "light" | "dark";
 type ThemePreference = Theme | "system";
@@ -28,6 +29,18 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 function resolveThemeFromDocument(): Theme {
   if (typeof document === "undefined") return "dark";
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+/** The command interface forces dark on the page, so there the page says nothing about the user's own choice. */
+function resolveInitialTheme(): Theme {
+  if (!commandTheme()) return resolveThemeFromDocument();
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "light" || stored === "dark") return stored;
+  } catch {
+    // Storage is blocked: follow the system, as the boot script does.
+  }
+  return window.matchMedia?.(DARK_MEDIA_QUERY).matches ? "dark" : "light";
 }
 
 function hasStoredTheme(): boolean {
@@ -61,9 +74,11 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => resolveThemeFromDocument());
+  const [theme, setThemeState] = useState<Theme>(resolveInitialTheme);
   const [hasExplicitChoice, setHasExplicitChoice] = useState(hasStoredTheme);
   const preference = hasExplicitChoice ? theme : "system";
+  const command = useCommandTheme();
+  const shown = command ? "dark" : theme;
 
   const setTheme = useCallback((nextTheme: ThemePreference) => {
     setHasExplicitChoice(nextTheme !== "system");
@@ -80,8 +95,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    applyTheme(shown);
+  }, [shown, command]);
 
   useEffect(() => {
     try {
@@ -107,12 +122,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      theme,
+      theme: shown,
       preference,
       setTheme,
       toggleTheme,
     }),
-    [theme, preference, setTheme, toggleTheme],
+    [shown, preference, setTheme, toggleTheme],
   );
 
   return (

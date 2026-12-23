@@ -1,0 +1,220 @@
+/* The command interface as a theme: <html data-command="jarvis|ultron"> re-points
+   the existing design tokens. Nothing here applies in the classic interface. */
+
+/* Persona palettes. `accent` marks the machine and what is live, `operator`
+   marks you and what waits for you. */
+:root[data-command="jarvis"] {
+  --command-void: #03070b;
+  --command-page: #070d13;
+  --command-raised: #0c161e;
+  --command-lifted: #13222d;
+  --command-ink: #e4f0f5;
+  --command-ink-muted: #9ab0bc;
+  --command-accent: #6fdcff;
+  --command-on-accent: #03202b;
+  --command-operator: #e6bc68;
+  --command-on-operator: #241803;
+  --command-interactive: #63cbff;
+  --command-info: #8fd0ff;
+  --command-running: #4fb2ff;
+  --command-running-label: #7cc4ff;
+  --command-problem: #ff9b96;
+  --command-problem-surface: #3a1c1f;
+  --command-blocked: #ff6a6e;
+  --command-blocked-label: #ff8b8d;
+  --command-bubble: #12394b;
+  --command-smoke: brightness(0.13) sepia(1) hue-rotate(168deg) saturate(1.15);
+}
+
+:root[data-command="ultron"] {
+  --command-void: #070304;
+  --command-page: #0e0708;
+  --command-raised: #180c0d;
+  --command-lifted: #261415;
+  --command-ink: #f5eae7;
+  --command-ink-muted: #bfa8a4;
+  --command-accent: #ff6352;
+  --command-on-accent: #240503;
+  --command-operator: #ffb85c;
+  --command-on-operator: #2a1602;
+  --command-interactive: #ff8a78;
+  /* Live and problem keep their meaning beside a red accent: steel blue and rose. */
+  --command-info: #a9c4f5;
+  --command-running: #7fabf7;
+  --command-running-label: #a0c1fa;
+  --command-problem: #ff96b0;
+  --command-problem-surface: #3f1526;
+  --command-blocked: #ff6d95;
+  --command-blocked-label: #ff92ae;
+  --command-bubble: #551c18;
+  --command-smoke: brightness(0.13) sepia(1) hue-rotate(-42deg) saturate(1.15);
+}
+
+/* `.dark` and the coordinator shell declare tokens on their own elements, so
+   they are named here as well. */
+:root[data-command],
+:root[data-command] .dark,
+:root[data-command] .coordinator-workspace {
+  --command-line: color-mix(in srgb, var(--command-accent) 17%, var(--command-page));
+  --command-line-strong: color-mix(in srgb, var(--command-accent) 42%, var(--command-page));
+
+  /* Cut glass, like the panels of the command screen. */
+  --radius: 0.25rem;
+  --radius-nav: 0.1875rem;
+  --radius-dialog: 0.5rem;
+  --radius-task-composer: 0.375rem;
+  --artifact-tile-radius: 0.25rem;
+  --artifact-row-radius: 0.1875rem;
+
+  --background: var(--command-page);
+  --background-alt: var(--command-void);
+  --foreground: var(--command-ink);
+  --muted: var(--command-raised);
+  --muted-foreground: var(--command-ink-muted);
+  --muted-highlight: var(--command-lifted);
+  --border: var(--command-line);
+  --input: color-mix(in srgb, var(--command-accent) 26%, color-mix(in srgb, var(--command-ink) 30%, var(--command-page)));
+  --ring: var(--command-accent);
+  --interactive: var(--command-interactive);
+  --selected: color-mix(in srgb, var(--command-accent) 15%, var(--command-page));
+  --selection: color-mix(in srgb, var(--command-accent) 34%, var(--command-page));
+
+  --card: var(--command-page);
+  --card-foreground: var(--command-ink);
+  --popover: var(--command-raised);
+  --popover-foreground: var(--command-ink);
+  --primary: color-mix(in srgb, var(--command-accent) 20%, white);
+  --primary-foreground: var(--command-on-accent);
+  --primary-hover: color-mix(in srgb, var(--command-accent) 38%, white);
+  --secondary: var(--command-raised);
+  --secondary-foreground: var(--command-ink);
+  --accent: var(--command-lifted);
+  --accent-foreground: var(--command-ink);
+
+  --sidebar: var(--command-void);
+  --primary-sidebar-background: var(--command-void);
+  --sidebar-foreground: var(--command-ink);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: color-mix(in srgb, var(--command-accent) 11%, var(--command-void));
+  --sidebar-accent-foreground: var(--command-ink);
+  --sidebar-border: var(--command-line);
+  --sidebar-ring: var(--command-accent);
+  --design-sidebar-surface: var(--command-void);
+  --design-sidebar-border: var(--command-line);
+  --design-sidebar-item-highlight: var(--sidebar-accent);
+
+  --decision-surface: var(--command-raised);
+  --decision-inset: var(--command-page);
+  --decision-edge: var(--command-line);
+  --shadow-decision: none;
+  --composer-surface: var(--command-raised);
+  --scrim: color-mix(in srgb, var(--command-void) 78%, transparent);
+  --shadow-menu: 0 18px 48px #000000b3;
+  --shadow-dialog: 0 28px 90px #000000cc;
+
+  --flyout-surface: var(--command-raised);
+  --flyout-border: var(--command-line);
+  --flyout-highlight: var(--selected);
+  --flyout-foreground: var(--command-ink);
+  --flyout-item-foreground: var(--command-ink);
+  --shadow-flyout: var(--shadow-menu);
+
+  --info: var(--command-info);
+  --info-surface: color-mix(in srgb, var(--command-running) 17%, var(--command-page));
+  --success: #94deb6;
+  --success-surface: color-mix(in srgb, #26df80 15%, var(--command-page));
+  --warning: #f2c379;
+  --warning-surface: color-mix(in srgb, #ffb216 16%, var(--command-page));
+  --review: #c7afff;
+  --review-surface: color-mix(in srgb, #ad80ff 18%, var(--command-page));
+  --destructive: var(--command-problem);
+  --destructive-foreground: var(--command-page);
+  --danger-surface: var(--command-problem-surface);
+  --status-task-in_progress: var(--command-running);
+  --status-task-label-in_progress: var(--command-running-label);
+  --status-task-blocked: var(--command-blocked);
+  --status-task-label-blocked: var(--command-blocked-label);
+  --status-task-backlog: var(--command-ink-muted);
+  --status-task-cancelled: var(--command-ink-muted);
+  --status-task-monitoring: var(--command-running);
+  --status-task-icon-backlog: var(--command-ink-muted);
+  --status-task-icon-cancelled: var(--command-ink-muted);
+  --status-task-icon-in_progress: var(--command-running);
+  --status-task-icon-monitoring: var(--command-running);
+  --status-task-icon-in_queue: var(--command-running);
+  --status-task-icon-blocked: var(--command-blocked);
+  --status-agent-running: var(--command-running);
+  --status-agent-error: var(--command-blocked);
+  --status-agent-idle: var(--command-ink-muted);
+
+  --task-list-surface: var(--command-page);
+  --side-panel-bg: var(--command-page);
+  --side-panel-fg: var(--command-ink);
+  --side-panel-streamlined-tab-hover-bg: var(--command-raised);
+  --side-panel-streamlined-tab-active-bg: var(--selected);
+  --streamlined-task-detail-bg: var(--command-page);
+  --artifact-tile-hover: var(--command-lifted);
+  --artifact-pill: var(--command-raised);
+  --artifact-pill-hover: var(--command-line);
+  --artifact-row: var(--command-raised);
+  --artifact-row-hover: var(--command-lifted);
+  --artifact-paper: color-mix(in srgb, var(--command-accent) 6%, var(--command-lifted));
+  --artifact-paper-ink: var(--command-ink);
+  --artifact-ink: var(--command-ink);
+  --artifact-ink-faint: color-mix(in srgb, var(--command-ink) 26%, var(--artifact-paper));
+  --artifact-sheet-stroke: var(--command-line-strong);
+  --artifact-shadow-sheet: drop-shadow(0 6px 14px #00000080);
+  --artifact-shadow-print: 0 6px 24px #00000080;
+  --collection-filter-active: var(--command-interactive);
+  --collection-filter-badge: var(--command-accent);
+  --collection-filter-badge-foreground: var(--command-on-accent);
+  --bubble-agent: var(--command-raised);
+  --bubble-human-bg: var(--command-bubble);
+  --liveness-blue: var(--command-bubble);
+  --bubble-human-fg: var(--command-ink);
+  --scrollbar-thumb: color-mix(in srgb, var(--command-accent) 26%, var(--command-page));
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--command-accent) 46%, var(--command-page));
+}
+
+:root[data-command] *::-webkit-scrollbar-track { background: transparent; }
+:root[data-command] *::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
+:root[data-command] *::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+/* A pulsing dot means live, whatever the accent. */
+:root[data-command] :is([class*="animate-p"], .tc-live-ping).bg-interactive,
+:root[data-command] :is([class*="animate-p"], .tc-live-ping).bg-interactive + .bg-interactive {
+  background-color: var(--command-running);
+}
+
+/* An action that destroys something: red glass instead of a bright block. */
+:root[data-command] .bg-destructive.text-destructive-foreground {
+  border: 1px solid color-mix(in srgb, var(--command-blocked) 58%, var(--command-page));
+  background-color: color-mix(in srgb, var(--command-blocked) 26%, var(--command-page));
+  color: var(--command-ink);
+}
+:root[data-command] .bg-destructive.text-destructive-foreground:hover { background-color: color-mix(in srgb, var(--command-blocked) 40%, var(--command-page)); }
+
+/* Paper becomes smoked glass. The sheets behind a stack and the mark on an
+   empty one are pictures in black and white; other pictures stay as they are. */
+:root[data-command] .artifact-sheet { background: var(--artifact-paper); }
+:root[data-command] .artifact-sheet > img { display: none; }
+:root[data-command] .artifact-backing { filter: var(--command-smoke) var(--artifact-shadow-sheet); }
+:root[data-command] .empty-state-graphic .artifact-print > img { filter: invert(1); mix-blend-mode: screen; }
+
+/* The assistant's cell at the end of the phone navigation. */
+:root[data-command] .mobile-bottom-nav > [data-dock-slot] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4rem;
+}
+:root[data-command] .mobile-bottom-nav:has(> [data-dock-slot]) > .grid { margin-right: 4.25rem; }
+
+/* The one lit edge on ordinary pages: where you are. */
+:root[data-command] .sidebar-shell-panel a[aria-current="page"] {
+  box-shadow: inset 2px 0 0 var(--command-accent), inset 26px 0 26px -24px var(--command-accent);
+}

@@ -49,6 +49,9 @@ import { useStreamlinedUiEnabled } from "./hooks/useStreamlinedUiEnabled";
 import { cloudStackCreateUrl } from "./lib/cloudLinks";
 import { navigateTopLevel } from "@/lib/browserNavigation";
 import { loadAgentChat, loadInbox, loadIssueDetail, loadIssues, preloadRouteChunkForPathname } from "./lib/route-chunk-preload";
+import { CommandHome } from "./features/command/hud/CommandHome";
+import { CommandRuntime } from "./features/command/hud/CommandRuntime";
+import { useCommandPreferences } from "./features/command/preferences";
 
 const AuthPage = lazy(() => import("./pages/Auth").then((module) => ({ default: module.AuthPage })));
 const BoardClaimPage = lazy(() => import("./pages/BoardClaim").then((module) => ({ default: module.BoardClaimPage })));
@@ -144,6 +147,7 @@ const AssistantConnection = lazy(() => import("./pages/apps/AssistantConnection"
 const JoinRequestQueue = lazy(() => import("./pages/JoinRequestQueue").then((module) => ({ default: module.JoinRequestQueue })));
 
 const CompanyExport = lazy(() => import("./pages/CompanyExport").then((module) => ({ default: module.CompanyExport })));
+const InterfaceSettings = lazy(() => import("./features/command/hud/InterfaceSettings").then((module) => ({ default: module.InterfaceSettings })));
 
 const ProductionAgents = lazy(() => import("./pages/Agents.production").then((module) => ({ default: module.Agents })));
 const ProductionRoutines = lazy(() => import("./pages/Routines.production").then((module) => ({ default: module.Routines })));
@@ -281,6 +285,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route element={<HiddenSettingsPageGate pageKey="instance.adapters" />}>
         <Route path="company/settings/instance/adapters" element={<AdapterManager />} />
       </Route>
+      <Route path="company/settings/interface" element={<InterfaceSettings />} />
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
       <Route path="skills/sources/:sourceId" element={<SkillSources />} />
@@ -650,6 +655,7 @@ function CompanyRootRedirect() {
   const { companies, selectedCompany, loading } = useCompany();
   const location = useLocation();
   const home = useCompanyHomePath();
+  const commandMode = useCommandPreferences().interfaceMode === "command";
 
   if (!loading && home.error) {
     return <QueryErrorState error={home.error} size="page" action="load your settings" onRetry={home.retry} />;
@@ -660,6 +666,7 @@ function CompanyRootRedirect() {
 
   const targetCompany = selectedCompany ?? companies[0] ?? null;
   if (!targetCompany) {
+    if (commandMode) return <CommandHome />;
     if (
       shouldRedirectCompanylessRouteToOnboarding({
         pathname: location.pathname,
@@ -671,7 +678,7 @@ function CompanyRootRedirect() {
     return <NoCompaniesStartPage />;
   }
 
-  return <Navigate to={`/${targetCompany.issuePrefix}${home.path}`} replace />;
+  return <Navigate to={`/${targetCompany.issuePrefix}${commandMode ? "/command" : home.path}`} replace />;
 }
 
 function AuditCompatibilityRedirect({
@@ -868,6 +875,7 @@ export function App() {
           <Route path="onboarding" element={<OnboardingRoutePage />} />
           <Route path="instance" element={<LegacySettingsRedirect />} />
           <Route path="instance/settings" element={<LegacySettingsRedirect />} />
+          <Route path="instance/settings/interface" element={<InterfaceSettings standalone />} />
           <Route path="instance/settings/*" element={<LegacySettingsRedirect />} />
           <Route path="companies" element={<UnprefixedBoardRedirect />} />
           <Route path="issues" element={<UnprefixedBoardRedirect />} />
@@ -930,6 +938,8 @@ export function App() {
           <Route path="execution-workspaces/:workspaceId/runtime-logs" element={<UnprefixedExecutionWorkspaceRedirect />} />
           <Route path="execution-workspaces/:workspaceId/issues" element={<UnprefixedExecutionWorkspaceRedirect />} />
           <Route path="execution-workspaces/:workspaceId/routines" element={<UnprefixedExecutionWorkspaceRedirect />} />
+          <Route path="command" element={<CompanyRootRedirect />} />
+          <Route path=":companyPrefix/command" element={<CommandHome />} />
           <Route path=":companyPrefix" element={streamlinedUiEnabled ? <Layout /> : <ProductionLayout />}>
             {boardRoutes(streamlinedUiEnabled, combinedInboxTasksEnabled)}
           </Route>
@@ -947,6 +957,7 @@ export function App() {
       </TranscriptEntryFocusProvider>
       <OnboardingWizardVariant />
       {queryClient ? <AppSessionOverlays /> : null}
+      {queryClient ? <CommandRuntime /> : null}
     </AnnouncementVisitProvider>
   );
 }

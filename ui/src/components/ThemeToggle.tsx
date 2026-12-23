@@ -12,6 +12,7 @@ import {
 import { useFlyoutAppearance } from "@/components/ui/flyout";
 import { useSidebar } from "@/context/SidebarContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useCommandTheme } from "@/features/command/hud/command-theme";
 import { cn } from "@/lib/utils";
 
 interface ThemeToggleProps {
@@ -199,6 +200,8 @@ function AppearanceMenu({ className, variant, onAfterToggle }: ThemeToggleProps)
 
 export function ThemeToggle({ className, variant = "icon", onAfterToggle }: ThemeToggleProps) {
   const { theme, toggleTheme } = useTheme();
+  // The command interface is always dark; this choice applies to the classic one.
+  if (useCommandTheme()) return null;
   if (variant !== "icon") {
     return <AppearanceMenu className={className} variant={variant} onAfterToggle={onAfterToggle} />;
   }

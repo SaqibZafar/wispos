@@ -41,6 +41,7 @@ import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SidebarShell } from "./SidebarShell.production";
 import { SecondarySidebar } from "./SecondarySidebar.production";
 import { SidebarAccountMenu } from "./SidebarAccountMenu.production";
+import { CommandDockSlot } from "@/features/command/hud/dock-slot";
 import { useDialogActions } from "../context/DialogContext";
 import { usePanel } from "../context/PanelContext";
 import { useCompany } from "../context/CompanyContext";
@@ -540,6 +541,7 @@ export function Layout() {
                 <div className="flex flex-1 min-h-0">
                   <Sidebar />
                 </div>
+                <CommandDockSlot open={sidebarOpen} className="border-r border-border" />
                 <SidebarAccountMenu deploymentMode={health?.deploymentMode} />
               </>}
             </SidebarShell>

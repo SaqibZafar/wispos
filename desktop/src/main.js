@@ -5,15 +5,30 @@ const { fork, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
+const { VoiceEngine, serveVoice } = require("./voice/engine.js");
 
 const PORT = Number(process.env.PORT || 3100);
 const APP_URL = `http://localhost:${PORT}`;
+const APP_ORIGINS = [APP_URL, `http://127.0.0.1:${PORT}`];
 const STARTUP_TIMEOUT_MS = 6 * 60 * 1000; // first start runs migrations
 const SHUTDOWN_TIMEOUT_MS = 20 * 1000;
 const MIN_NODE = [24, 11];
+const BACKGROUND = "#111111";
+/** The first moments belong to the window; the voice engine loads after that. */
+const VOICE_DELAY_MS = 1000;
+
+// Electron grants everything to every page. The UI keeps what it uses, and pages
+// embedded in it keep the harmless part. The microphone has its own rule.
+const APP_PERMISSIONS = new Set([
+  "automatic-fullscreen", "clipboard-read", "clipboard-sanitized-write", "deprecated-sync-clipboard-read", "fileSystem",
+  "fullscreen", "local-network", "local-network-access", "loopback-network", "notifications", "openExternal",
+  "persistent-storage", "pointerLock", "screen-wake-lock", "speaker-selection",
+]);
+const EMBEDDED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
 let mainWindow = null;
 let splashWindow = null;
+let voice = null;
 let serverProcess = null; // null when attached to a server started elsewhere
 let quitting = false;
 let serverExited = false; // the exit handler already reported it
@@ -96,11 +111,27 @@ function createSplash() {
     show: false,
     center: true,
     icon: iconPath(),
-    backgroundColor: "#111111",
+    backgroundColor: BACKGROUND,
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
   splashWindow.loadFile(path.join(__dirname, "splash.html"));
   splashWindow.once("ready-to-show", () => splashWindow.show());
+}
+
+function isAppUrl(url) {
+  return APP_ORIGINS.some(origin => url === origin || url.startsWith(`${origin}/`));
+}
+
+function limitPermissions(session) {
+  const isAllowed = (permission, url, isMainFrame, media) => {
+    if (permission === "media") return isMainFrame && isAppUrl(url) && media.length > 0 && media.every(kind => kind === "audio");
+    return (isAppUrl(url) ? APP_PERMISSIONS : EMBEDDED_PERMISSIONS).has(permission);
+  };
+  session.setPermissionRequestHandler((_page, permission, answer, details) => {
+    answer(isAllowed(permission, details.requestingUrl, details.isMainFrame, details.mediaTypes ?? []));
+  });
+  session.setPermissionCheckHandler((_page, permission, origin, details) =>
+    isAllowed(permission, origin, details.isMainFrame, [details.mediaType]));
 }
 
 function createMainWindow() {
@@ -113,11 +144,19 @@ function createMainWindow() {
     icon: iconPath(),
     autoHideMenuBar: true,
     title: "WispOS",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    backgroundColor: BACKGROUND,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") },
   });
+  limitPermissions(mainWindow.webContents.session);
+
+  voice = new VoiceEngine({
+    directory: path.join(app.getPath("userData"), "voice-models"),
+    quietMoment: new Promise(resolve => mainWindow.once("show", () => setTimeout(resolve, VOICE_DELAY_MS))),
+    log,
+  });
+  serveVoice(voice, mainWindow, APP_ORIGINS);
 
   // Links outside the app open in the default browser.
-  const isAppUrl = url => url.startsWith(APP_URL) || url.startsWith(`http://127.0.0.1:${PORT}`);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isAppUrl(url)) return { action: "allow" };
     if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
@@ -291,6 +330,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on("window-all-closed", () => app.quit());
 
   app.on("before-quit", event => {
+    if (voice) {
+      voice.onStatus = () => {}; // the page would start it again
+      voice.stop();
+    }
     if (quitting || !serverProcess) return;
     event.preventDefault();
     quitting = true;

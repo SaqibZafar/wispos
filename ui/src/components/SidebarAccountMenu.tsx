@@ -28,6 +28,7 @@ import { cn } from "../lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { SidebarServerInfo } from "./SidebarServerInfo";
 import { TruncatedText } from "./TruncatedText";
+import { useInterfaceSwitch } from "@/features/command/hud/interface-switch";
 
 const INVITES_PATH = "/company/settings/members?tab=invites";
 const DOCS_URL = "https://docs.paperclip.ing/";
@@ -169,6 +170,7 @@ export function SidebarAccountMenu({
   });
 
   const signOutMutation = useSignOut({ onSignedOut: closeNavigationChrome });
+  const interfaceSwitch = useInterfaceSwitch();
 
   const displayName = session?.user.name?.trim() || "User";
   const secondaryLabel =
@@ -304,6 +306,7 @@ export function SidebarAccountMenu({
                 external
                 onClick={() => setOpen(false)}
               />
+              <MenuAction {...interfaceSwitch} onClick={() => { closeNavigationChrome(); interfaceSwitch.onClick(); }} />
               <ThemeToggle variant="compact-menu-action" onAfterToggle={() => setOpen(false)} />
               {deploymentMode === "authenticated" ? (
                 <button

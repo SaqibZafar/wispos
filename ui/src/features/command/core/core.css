@@ -1,0 +1,127 @@
+.command-core {
+  /* Names follow the persona; the light itself is drawn on the canvas. */
+  --core-ink: oklch(0.86 0.045 225);
+  --core-ink-bright: oklch(0.97 0.02 220);
+  --core-ink-error: oklch(0.76 0.17 25);
+  --core-shade: oklch(0.13 0.02 250);
+  position: relative;
+  overflow: hidden;
+}
+
+.command-core[data-persona="ultron"] {
+  --core-ink: oklch(0.84 0.06 45);
+  --core-ink-bright: oklch(0.97 0.03 70);
+  --core-ink-error: oklch(0.72 0.21 25);
+  --core-shade: oklch(0.12 0.02 20);
+}
+
+.command-core__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms ease-out;
+}
+
+.command-core__canvas[data-ready] {
+  opacity: 1;
+}
+
+.command-core__agents {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 500ms ease-out;
+}
+
+.command-core[data-state="offline"] .command-core__agents {
+  opacity: 0.6;
+}
+
+/* The box is the node's hit area, centred on the point the transform moves to. */
+.command-core__agent {
+  --near: 1;
+  position: absolute;
+  top: -16px;
+  left: -16px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--core-ink);
+  font: 500 12px/18px var(--font-sans, inherit);
+  letter-spacing: 0.01em;
+  visibility: hidden;
+  outline: none;
+}
+
+.command-core__agent[data-placed] {
+  visibility: visible;
+}
+
+.command-core__agent[data-agent] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.command-core__name {
+  position: absolute;
+  top: 7px;
+  left: 38px;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--core-shade), 0 0 2px var(--core-shade);
+  opacity: 0;
+  transition: opacity 140ms ease-out, color 900ms ease-in-out;
+}
+
+.command-core__agent[data-side="left"] .command-core__name {
+  right: 38px;
+  left: auto;
+}
+
+.command-core__agent[data-shown="true"] .command-core__name {
+  opacity: calc(0.66 + 0.34 * var(--near));
+}
+
+.command-core__agent[data-status="idle"] .command-core__name,
+.command-core__agent[data-status="paused"] .command-core__name {
+  color: color-mix(in oklab, var(--core-ink) 78%, var(--core-shade));
+}
+
+.command-core__agent[data-status="error"] .command-core__name {
+  color: var(--core-ink-error);
+}
+
+.command-core__agent[data-hover] {
+  z-index: 1;
+}
+
+.command-core__agent[data-hover] .command-core__name {
+  max-width: 280px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--core-shade) 88%, transparent);
+  color: var(--core-ink-bright);
+  opacity: 1;
+}
+
+.command-core__agent:focus-visible .command-core__name {
+  outline: 1px solid var(--core-ink-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .command-core__name {
+    transition: none;
+  }
+}

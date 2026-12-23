@@ -1,13 +1,63 @@
-import { createContext, useContext, type ReactNode } from "react";
-import type { VoiceAssistant } from "../contract";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import type { VoiceAssistant, WisposDesktopBridge } from "../contract";
+import { AppLink } from "./AppLink";
+import { Assistant } from "./assistant";
+import { SharedAudioContext } from "./audio/audio-context";
+import { Microphone } from "./audio/microphone";
+import { Speaker } from "./audio/speaker";
+import { chatGateway } from "./brain/chat-gateway";
+import { EngineLink } from "./engine-link";
 
-const VoiceAssistantContext = createContext<VoiceAssistant | null>(null);
+const AssistantContext = createContext<Assistant | null>(null);
+
+/** One for the window: switching the interface mounts the provider anew, and the conversation goes on. */
+let assistant: Assistant | undefined;
+
+function getAssistant(): Assistant {
+  if (!assistant) {
+    const audio = new SharedAudioContext();
+    assistant = new Assistant({
+      link: (events) => new EngineLink(events),
+      microphone: (events) => new Microphone(audio, events),
+      speaker: (events) => new Speaker(audio, events),
+      chat: chatGateway,
+    });
+  }
+  return assistant;
+}
+
+async function desktopBridge(): Promise<WisposDesktopBridge | null> {
+  // For work on the interface in a normal browser; the build leaves this out.
+  if (import.meta.env.DEV && window.localStorage.getItem("wispos.mockVoice")) return (await import("./mock-bridge")).mockBridge;
+  return window.wisposDesktop ?? null;
+}
 
 /** Mounted once, above the router outlet, so a conversation survives navigation. */
 export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
-  return <VoiceAssistantContext.Provider value={null}>{children}</VoiceAssistantContext.Provider>;
+  const own = getAssistant();
+  useEffect(() => {
+    let mounted = true;
+    void desktopBridge().then((bridge) => {
+      if (mounted) own.start(bridge);
+    });
+    return () => {
+      mounted = false;
+      own.stop();
+    };
+  }, [own]);
+  return (
+    <AssistantContext.Provider value={own}>
+      <AppLink assistant={own} />
+      {children}
+    </AssistantContext.Provider>
+  );
 }
 
+const unchanging = () => () => undefined;
+const nobody = () => null;
+
+/** Renders the caller whenever anything about the assistant changes; the actions and `getLevels` stay the same. */
 export function useVoiceAssistant(): VoiceAssistant | null {
-  return useContext(VoiceAssistantContext);
+  const view = useContext(AssistantContext)?.view;
+  return useSyncExternalStore<VoiceAssistant | null>(view?.subscribe ?? unchanging, view?.get ?? nobody);
 }

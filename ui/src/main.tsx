@@ -48,6 +48,7 @@ import {
 } from "./lib/local-operator";
 import "@mdxeditor/editor/style.css";
 import "./index.css";
+import "./features/command/hud/command-theme.css";
 
 const ReplayWorkContentVisibility = lazy(() =>
   import("./lib/analytics/replay-work-content").then((module) => ({

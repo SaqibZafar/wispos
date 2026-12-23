@@ -1,12 +1,14 @@
 {
   "name": "wispos-desktop",
   "productName": "WispOS",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "Windows desktop app for WispOS: runs the local server and shows the UI in its own window.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
+    "voice-check": "electron scripts/voice-check.mjs",
     "prepare-root": "node scripts/write-app-root.mjs",
     "dist": "node scripts/write-app-root.mjs && electron-builder --win nsis",
     "dist:dir": "node scripts/write-app-root.mjs && electron-builder --win dir"
@@ -25,11 +27,16 @@
     "files": [
       "src/**/*",
       "app-root.json",
-      "package.json"
+      "package.json",
+      "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
     ],
     "asarUnpack": [
-      "src/server-host.mjs"
+      "src/server-host.mjs",
+      "src/voice/**",
+      "node_modules/{transcribe-cpp,@transcribe-cpp,koffi,@koromix,onnxruntime-node,onnxruntime-common}/**"
     ],
+    "npmRebuild": false,
     "win": {
       "target": "nsis",
       "icon": "build/icon.png"
@@ -42,5 +49,9 @@
       "createStartMenuShortcut": true,
       "shortcutName": "WispOS"
     }
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1",
+    "transcribe-cpp": "0.6.0"
   }
 }

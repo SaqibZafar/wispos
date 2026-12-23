@@ -22,6 +22,7 @@ import { useCachedUnreadChatCount } from "@/hooks/useCachedUnreadChatCount";
 import { useCompanyHomePath } from "@/hooks/useCompanyHomePath";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
 import { Badge } from "@/components/ui/badge";
+import { CommandDockSlot } from "@/features/command/hud/dock-slot";
 
 interface MobileBottomNavProps {
   visible: boolean;
@@ -184,6 +185,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
           );
         })}
       </div>
+      <CommandDockSlot place="nav" />
     </nav>
   );
 }
