@@ -158,12 +158,6 @@ export type {
   BackupRetentionPolicy,
   FullBackupSettings,
 } from "./instance.js";
-export type {
-  SmokeRunStatus,
-  SmokeRunStepPath,
-  SmokeRunStepStatus,
-  SmokeRunTrigger,
-} from "./smoke-lab.js";
 export {
   DAILY_RETENTION_PRESETS,
   WEEKLY_RETENTION_PRESETS,

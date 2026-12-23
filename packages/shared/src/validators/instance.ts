@@ -57,7 +57,9 @@ export const patchInstanceGeneralSettingsSchema = z
   .strict();
 
 export const instanceExperimentalSettingsSchema = z.object({
-  enableEnvironments: z.boolean().default(false),
+  // Deprecated compatibility key. Environments graduated from Experimental
+  // and are always enabled; older stored rows, managed configs, and clients may still send it.
+  enableEnvironments: z.boolean().default(true),
   // Deprecated compatibility key. Paperclip Runner graduated from Experimental
   // and is always enabled; older stored rows, managed configs, and clients may still send it.
   enableNativeRunner: z.boolean().default(true),
@@ -67,6 +69,9 @@ export const instanceExperimentalSettingsSchema = z.object({
   remoteWorkspaceStorageEnabled: z.boolean().default(true),
   enableIsolatedWorkspacesByDefault: z.boolean().default(false),
   enableStreamlinedLeftNavigation: z.boolean().default(true),
+  // Deprecated compatibility key. Streamlined UI graduated from Experimental
+  // and is always enabled; older stored rows, managed configs, and clients may
+  // still send it.
   enableStreamlinedUi: z.boolean().default(true),
   // Deprecated compatibility key. Apps is a standard product surface and is
   // always enabled; this remains accepted so older stored rows and managed

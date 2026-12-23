@@ -142,6 +142,13 @@ describe("instance settings service", () => {
     const saved = applyExperimentalSettingsPatch({}, { enableNativeRunner: false });
     expect(normalizeExperimentalSettings(JSON.parse(JSON.stringify(saved))).enableNativeRunner).toBe(true);
   });
+  it("always normalizes deprecated enableEnvironments to true regardless of stored values", () => {
+    for (const stored of [{}, { enableEnvironments: false }, { enableEnvironments: "nope" }]) {
+      expect(normalizeExperimentalSettings(stored).enableEnvironments).toBe(true);
+    }
+    const saved = applyExperimentalSettingsPatch({}, { enableEnvironments: false });
+    expect(normalizeExperimentalSettings(JSON.parse(JSON.stringify(saved))).enableEnvironments).toBe(true);
+  });
   it("ignores retired experimental flags without resetting current settings", () => {
     expect(normalizeExperimentalSettings({
       enableEnvironments: true,
@@ -226,13 +233,13 @@ describe("instance settings service", () => {
     });
   });
 
-  it("defaults streamlined UI on without inheriting the retired navigation preference", () => {
+  it("keeps streamlined UI on for empty, legacy, and explicitly disabled stored settings", () => {
     expect(normalizeExperimentalSettings(undefined).enableStreamlinedUi).toBe(true);
     expect(normalizeExperimentalSettings({}).enableStreamlinedUi).toBe(true);
     expect(
       normalizeExperimentalSettings({ enableStreamlinedLeftNavigation: false }).enableStreamlinedUi,
     ).toBe(true);
-    expect(normalizeExperimentalSettings({ enableStreamlinedUi: false }).enableStreamlinedUi).toBe(false);
+    expect(normalizeExperimentalSettings({ enableStreamlinedUi: false }).enableStreamlinedUi).toBe(true);
   });
 
   it("keeps Apps on for empty, legacy, and explicitly disabled stored settings", () => {
