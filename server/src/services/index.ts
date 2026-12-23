@@ -24,8 +24,6 @@ export { agentInstructionsService, syncInstructionsBundleConfigFromFilePath } fr
 export { assetService } from "./assets.js";
 export { documentService, extractLegacyPlanBody } from "./documents.js";
 export { artifactReviewDocumentService } from "./artifact-review-documents.js";
-export { statusCardService } from "./status-cards.js";
-export { finalizeStatusCardsForStalledGeneration } from "./status-card-finalization.js";
 export { documentAnnotationService } from "./document-annotations.js";
 export {
   ISSUE_CONTINUATION_SUMMARY_DOCUMENT_KEY,
@@ -101,8 +99,8 @@ export {
   VercelConnectClientError,
   type VercelConnectClient,
 } from "./vercel-connect.js";
-export { smokeLabService } from "./smoke-lab.js";
 export { backfillLegacyToolOAuthTokens } from "./tool-oauth-legacy-backfill.js";
+export { recordExistingCredentialDestinations } from "./connection-credential-destination-startup.js";
 export { tagConnectionOAuthTokenSecrets } from "./connection-oauth-secret-purpose.js";
 export { toolAccessPolicyService } from "./tool-access-policy.js";
 export { routineService } from "./routines.js";
@@ -203,7 +201,6 @@ export {
   type ActivityPublication,
   type LogActivityInput,
 } from "./activity-log.js";
-export { summarySlotService, SUMMARIZER_BUILT_IN_KEY } from "./summary-slots.js";
 export { notifyHireApproved, type NotifyHireApprovedInput } from "./hire-hook.js";
 export { publishLiveEvent, subscribeCompanyLiveEvents } from "./live-events.js";
 export {
@@ -228,6 +225,7 @@ export {
   recordsService,
   RecordGenerationConflictError,
   RecordPropertiesValidationError,
+  redactUnauthorizedRecordActivityRows,
   resolveRecordServiceActor,
   evaluateEffectivePermissions,
   type RecordServiceActor,

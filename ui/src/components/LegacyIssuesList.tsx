@@ -1,3 +1,4 @@
+import { uiRefresh, uiStyle } from "@/lib/ui-refresh";
 import { QueryErrorState } from "./QueryView";
 import { ISSUE_SORT_FIELDS, sortIssues, type IssueSort, type IssueSortField } from "../lib/issue-sort";
 import { saveTaskCollectionPreferences } from "../lib/task-collection-preferences";
@@ -97,7 +98,7 @@ import { buildIssueTree, countDescendants } from "../lib/issue-tree";
 import { getInboxKeyboardSelectionIndex } from "../lib/inbox";
 import { hasBlockingShortcutDialog, isKeyboardShortcutTextInputTarget } from "../lib/keyboardShortcuts";
 import { buildSubIssueDefaultsForViewer } from "../lib/subIssueDefaults";
-import { statusBadge } from "../lib/status-colors";
+import { progressSegmentClasses, statusBadge } from "../lib/status-colors";
 import { isSuccessfulRunHandoffRequired } from "../lib/successful-run-handoff";
 import { deriveOriginatingActor, ISSUE_STATUSES, ISSUE_DISPLAY_STATUSES, type Issue, type IssueDisplayStatus, type IssueStatus, type Project } from "@paperclipai/shared";
 import { Badge } from "@/components/ui/badge";
@@ -146,16 +147,6 @@ const issueStatusLabels: Record<IssueDisplayStatus, string> = {
   done: "Done",
   blocked: "Blocked",
   cancelled: "Cancelled",
-};
-const progressSegmentClasses: Record<IssueDisplayStatus, string> = {
-  backlog: "bg-muted-foreground/40",
-  todo: "bg-blue-500",
-  in_progress: "bg-yellow-500",
-  monitoring: "bg-(--status-task-monitoring)",
-  in_review: "bg-violet-500",
-  done: "bg-green-500",
-  blocked: "bg-red-500",
-  cancelled: "bg-neutral-400",
 };
 
 /* ── View state ── */
@@ -459,6 +450,9 @@ interface IssuesListProps {
   issueLinkState?: unknown;
   initialAssignees?: string[];
   initialWorkspaces?: string[];
+  participantAgentId?: string | null;
+  onParticipantAgentIdChange?: (agentId: string | null) => void;
+  onAssigneesChange?: (assignees: string[]) => void;
   routineTasksOnly?: boolean;
   onRoutineTasksOnlyChange?: (checked: boolean) => void;
   /** URL sorting overrides the saved collection preference when supplied. */
@@ -692,6 +686,9 @@ export function IssuesList({
   issueLinkState,
   initialAssignees,
   initialWorkspaces,
+  participantAgentId,
+  onParticipantAgentIdChange,
+  onAssigneesChange,
   routineTasksOnly,
   onRoutineTasksOnlyChange,
   sort,
@@ -764,9 +761,7 @@ export function IssuesList({
     queryFn: () => instanceSettingsApi.getExperimental(),
   });
   const currentUserId = session?.user?.id ?? session?.session?.userId ?? null;
-  const experimentalSettingsLoaded = experimentalSettings !== undefined;
   const isolatedWorkspacesEnabled = experimentalSettings?.enableIsolatedWorkspaces === true;
-  const externalObjectsEnabled = experimentalSettings?.enableExternalObjects === true;
 
   // Scope the storage key per company so folding/view state is independent across companies.
   const scopedKey = selectedCompanyId ? `${viewStateKey}:${selectedCompanyId}` : viewStateKey;
@@ -780,9 +775,13 @@ export function IssuesList({
   const viewState = useMemo(() => ({
     ...savedViewState,
     ...sort,
+    ...(participantAgentId === undefined ? {} : { participantAgentId }),
     ...(routineTasksOnly === undefined ? {} : { routineTasksOnly }),
     ...updatedFilter,
-  }), [savedViewState, sort, routineTasksOnly, updatedFilter]);
+  }), [savedViewState, sort, participantAgentId, routineTasksOnly, updatedFilter]);
+  useEffect(() => {
+    onAssigneesChange?.(viewState.assignees);
+  }, [onAssigneesChange, viewState.assignees]);
   const updatedBefore = issueUpdatedServerBefore(viewState);
   useEffect(() => {
     onUpdatedBeforeChange?.(updatedBefore);
@@ -827,6 +826,7 @@ export function IssuesList({
   }, [scopedKey]);
 
   const updateView = useCallback((patch: Partial<IssueViewState>) => {
+    if (patch.participantAgentId !== undefined) onParticipantAgentIdChange?.(patch.participantAgentId);
     if (patch.routineTasksOnly !== undefined) onRoutineTasksOnlyChange?.(patch.routineTasksOnly);
     if (patch.updatedWithin !== undefined || patch.updatedFrom !== undefined || patch.updatedTo !== undefined) {
       onUpdatedFilterChange?.({
@@ -849,12 +849,7 @@ export function IssuesList({
       }, { viewState: next, columns: visibleIssueColumns });
       return next;
     });
-  }, [scopedKey, selectedCompanyId, viewStateKey, visibleIssueColumns, onRoutineTasksOnlyChange, onSortChange, onUpdatedFilterChange, sort, viewState.sortField, viewState.sortDir, viewState.updatedWithin, viewState.updatedFrom, viewState.updatedTo]);
-
-  useEffect(() => {
-    if (!experimentalSettingsLoaded || externalObjectsEnabled || viewState.externalObjectStatuses.length === 0) return;
-    updateView({ externalObjectStatuses: [] });
-  }, [experimentalSettingsLoaded, externalObjectsEnabled, updateView, viewState.externalObjectStatuses.length]);
+  }, [scopedKey, selectedCompanyId, viewStateKey, visibleIssueColumns, onParticipantAgentIdChange, onRoutineTasksOnlyChange, onSortChange, onUpdatedFilterChange, sort, viewState.sortField, viewState.sortDir, viewState.updatedWithin, viewState.updatedFrom, viewState.updatedTo]);
 
   // Prune stale IDs from collapsedParents whenever the issue list changes.
   // Deleted or reassigned issues leave orphan IDs in localStorage; this keeps
@@ -960,8 +955,7 @@ export function IssuesList({
     const map = new Map<string, string>();
     for (const project of projects ?? []) {
       const defaultWorkspaceId =
-        project.executionWorkspacePolicy?.defaultProjectWorkspaceId
-        ?? project.primaryWorkspace?.id
+        project.primaryWorkspace?.id
         ?? null;
       if (defaultWorkspaceId) map.set(project.id, defaultWorkspaceId);
     }
@@ -1916,7 +1910,7 @@ export function IssuesList({
             projects={projects?.map((project) => ({ id: project.id, name: project.name }))}
             labels={labels}
             currentUserId={currentUserId}
-            enableExternalObjectFilters={externalObjectsEnabled}
+            enableExternalObjectFilters={true}
             enableAgentCreatedVisibilityFilter={enableAgentCreatedVisibilityFilter}
             iconOnly
           />
@@ -2180,7 +2174,7 @@ export function IssuesList({
                         target.scrollIntoView({ behavior: "smooth", block: "nearest" });
                         target.focus?.();
                       }}
-                      className="inline-flex items-center rounded-full border border-amber-400/45 bg-amber-50/60 px-1.5 py-0.5 text-(length:--text-nano) font-medium text-amber-700 hover:bg-amber-100/80 dark:border-amber-300/35 dark:bg-amber-400/10 dark:text-amber-300"
+                      className={`inline-flex items-center rounded-full border ${uiStyle("border-amber-400/45 bg-amber-50/60 px-1.5 py-0.5 text-(length:--text-nano) font-medium text-amber-700 hover:bg-amber-100/80 dark:border-amber-300/35 dark:bg-amber-400/10 dark:text-amber-300", "border-warning/30 bg-warning-surface px-1.5 py-0.5 text-(length:--text-nano) font-medium text-warning hover:bg-warning/15")}`}
                       title={firstVisibleBlockerTitle}
                       aria-label={firstVisibleBlockerTitle}
                     >
@@ -2234,14 +2228,14 @@ export function IssuesList({
                                   Paused
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="ml-1.5 border-amber-500/40 bg-amber-500/10 px-1.5 text-(length:--text-nano) text-amber-700 dark:text-amber-300">
+                                <Badge variant="outline" className={uiStyle("ml-1.5 border-amber-500/40 bg-amber-500/10 px-1.5 text-(length:--text-nano) text-amber-700 dark:text-amber-300", "ml-1.5 border-warning/30 bg-warning-surface px-1.5 text-(length:--text-nano) text-warning")}>
                                   {issueBadge}
                                 </Badge>
                               )
                             ) : null}
                             {isSuccessfulRunHandoffRequired(issue) ? (
                               <Badge variant="outline"
-                                className="ml-1.5 border-amber-400/45 bg-amber-50/60 px-1.5 text-(length:--text-nano) text-amber-700 dark:border-amber-300/35 dark:bg-amber-400/10 dark:text-amber-300"
+                                className={uiStyle("ml-1.5 border-amber-400/45 bg-amber-50/60 px-1.5 text-(length:--text-nano) text-amber-700 dark:border-amber-300/35 dark:bg-amber-400/10 dark:text-amber-300", "ml-1.5 border-warning/30 bg-warning-surface px-1.5 text-(length:--text-nano) text-warning")}
                                 aria-label="Needs next step"
                                 title="This task needs a next step"
                               >
@@ -2269,6 +2263,8 @@ export function IssuesList({
                               <button
                                 type="button"
                                 data-slot="icon-button"
+                                aria-label={uiRefresh ? (`${isExpanded ? "Collapse" : "Expand"} ${issue.title}`) : undefined}
+                                aria-expanded={uiRefresh ? isExpanded : undefined}
                                 className="relative z-10 hidden w-4 shrink-0 items-center justify-center sm:inline-flex"
                                 onClick={toggleCollapse}
                               >

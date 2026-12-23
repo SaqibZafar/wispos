@@ -1,4 +1,3 @@
-import { notifyStatusCardIssueChange } from "./status-card-notifications.js";
 import { notifyAttentionRetentionWork } from "./retention-work-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "./delivery-work-notifications.js";
 import { notifyExternalConversationSettlement } from "./external-conversation-settlement-notifications.js";
@@ -62,11 +61,7 @@ export function externalConversationStateSql() {
       and not exists (select 1 from issue_relations edge join issues blocker on blocker.id = edge.issue_id and blocker.company_id = edge.company_id
         where edge.company_id = c.company_id and edge.related_issue_id = c.issue_id and edge.type = 'blocks' and blocker.status <> 'done')
       and not exists (select 1 from heartbeat_runs r where r.company_id = c.company_id
-        and (r.context_snapshot->>'issueId') = c.issue_id::text
-        and r.status in ('queued', 'running', 'scheduled_retry'))
-      and not exists (select 1 from heartbeat_runs r where r.company_id = c.company_id
-        and (r.context_snapshot->>'issueId') is null
-        and (r.context_snapshot->>'taskId') = c.issue_id::text
+        and coalesce(r.context_snapshot->>'issueId', r.context_snapshot->>'taskId') = c.issue_id::text
         and r.status in ('queued', 'running', 'scheduled_retry'))
       and not exists (select 1 from heartbeat_runs r where r.company_id = c.company_id
         and (r.context_snapshot->>'issueId') is null
@@ -108,7 +103,6 @@ export async function resumeExternalConversation(tx: Db, companyId: string, issu
   await notifyExternalConversationSettlement(tx, { companyId, issueId });
   // Only the verified idle convention may leave In Review automatically.
   // A real decision or delivery problem keeps the existing review semantics.
-  await notifyStatusCardIssueChange(tx, companyId);
   await tx.update(issues).set({ status: "todo", updatedAt: new Date() })
     .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId),
       sql`${externalConversationStateSql()} = 'waiting'`));

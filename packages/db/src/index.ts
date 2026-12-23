@@ -1,5 +1,6 @@
 export {
   createDb,
+  DEFAULT_DATABASE_POOL_MAX,
   databaseClientOptionsFromEnv,
   type DatabaseClientOptions,
   withDedicatedDbConnection,
@@ -8,6 +9,7 @@ export {
   DEFAULT_DEDICATED_CONNECTION_MAX,
   DEFAULT_DEDICATED_CONNECTION_WAIT_MS,
   dedicatedDbConnectionStats,
+  hasDirectDedicatedConnection,
   type DedicatedDbConnectionStats,
   type DedicatedDbConnectionOptions,
   preparedStatementStats,
@@ -24,6 +26,12 @@ export {
   closeCheckpointDb,
   fileStorageDb,
   closeFileStorageDb,
+  healthDb,
+  closeHealthDb,
+  runEventsDb,
+  closeRunEventsDb,
+  accountingDb,
+  closeAccountingDb,
   closeRegisteredClients,
   getPostgresDataDirectory,
   ensurePostgresDatabase,
@@ -69,4 +77,11 @@ export * from "./schema/index.js";
 
 export { databaseWorkScopeKey, primeDatabaseWorkTransactionId, signalDatabaseWork, subscribeDatabaseWork, databaseWorkPending, reconcileDatabaseWork } from "./work-signals.js";
 export { withDatabaseOperation } from "./response-capture.js";
-export { databaseStatementCount } from "./statement-count.js";
+export {
+  resolveProcessDatabasePoolBudget,
+  resolveProcessDatabasePoolMax,
+  type PaperclipProcessRole,
+  type ProcessDatabasePoolBudget,
+  type ProcessDatabasePoolBudgetSource,
+} from "./pool-budget.js";
+export { databaseStatementCount, recordDatabaseStatement } from "./statement-count.js";
