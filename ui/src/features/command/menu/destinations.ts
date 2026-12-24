@@ -2,11 +2,11 @@ import {
   AudioLines, BrainCircuit, Building2, CircleCheck, Compass, Cpu, Database, DollarSign, Download, FlaskConical, FolderOpen,
   GanttChartSquare, Gauge, GitBranch, History, Inbox, KeyRound, LayoutDashboard, Link2, ListChecks, Mail, MessageCircle,
   MessagesSquare, MonitorCog, Orbit, Package, Play, Puzzle, Radio, Repeat, Search, Shield, SlidersHorizontal, Sparkles,
-  Target, Unplug, Upload, UserPlus, UserRoundPen, Users, Wallet, type LucideIcon,
+  Target, Unplug, Upload, UserPlus, UserRoundPen, Users, UsersRound, Wallet, type LucideIcon,
 } from "lucide-react";
 
 /** Pages that exist only while the matching experimental setting is on. */
-export type DestinationFlag = "records" | "workspaces" | "conferenceRoom" | "responsibilities";
+export type DestinationFlag = "records" | "workspaces" | "conferenceRoom" | "responsibilities" | "teams";
 
 export interface Destination {
   id: string;
@@ -77,6 +77,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: "interface", group: "settings", label: "Interface & voice", to: "/company/settings/interface", icon: AudioLines, names: ["interface", "voice settings", "microphone settings", "sound settings", "persona", "voice", "wisp", "ultron"] },
   { id: "profile", group: "settings", label: "Profile", to: "/company/settings/instance/profile", icon: UserRoundPen, names: ["my profile", "account settings", "profile settings"], hiddenKey: "instance.profile" },
   { id: "members", group: "settings", label: "Members", to: "/company/settings/members", icon: Users, names: ["people", "users", "team members", "invites", "invitations"], hiddenKey: "company.members" },
+  { id: "teams", group: "settings", label: "Teams", to: "/company/settings/teams", icon: UsersRound, names: ["team list", "groups", "groups of people"], flag: "teams" },
   { id: "secrets", group: "settings", label: "Secrets", to: "/company/settings/secrets", icon: KeyRound, names: ["api keys", "keys", "passwords", "credentials"], hiddenKey: "company.secrets" },
   { id: "environments", group: "settings", label: "Environments", to: "/company/settings/instance/environments", icon: MonitorCog, names: ["environment settings", "sandboxes"], hiddenKey: "instance.environments" },
   { id: "connections", group: "settings", label: "Connections", to: "/company/settings/connections", icon: Link2, names: ["ai connections", "connection settings", "providers", "models"] },

@@ -116,6 +116,7 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
       workspaces: experimental?.enableIsolatedWorkspaces === true,
       conferenceRoom: experimental?.enableConferenceRoomChat === true,
       responsibilities: experimental?.enableResponsibilities === true,
+      teams: experimental?.enableTeams === true,
     },
     hidden,
     hiddenLoaded,

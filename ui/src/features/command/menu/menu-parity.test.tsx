@@ -328,7 +328,7 @@ const SCENARIOS: Scenario[] = [
   { ...BASE, name: "coordinator, self-hosted, no experiments" },
   {
     ...BASE, name: "classic sidebar, every experiment, plugins, join requests", coordinator: false, plugins: true, joinRequests: 2,
-    experimental: { enableRecords: true, enableIsolatedWorkspaces: true, enableConferenceRoomChat: true, enableResponsibilities: true, enableGoalsSidebarLink: true },
+    experimental: { enableRecords: true, enableIsolatedWorkspaces: true, enableConferenceRoomChat: true, enableResponsibilities: true, enableGoalsSidebarLink: true, enableTeams: true },
   },
   {
     ...BASE, name: "hosted, hidden settings, local board", coordinator: false, hosted: true, deploymentMode: "local_trusted",
