@@ -23,6 +23,7 @@ export function TasksPanel({ companyId }: { companyId: string }) {
     ?.filter((task) => task.status in RANK)
     .sort((a, b) => RANK[a.status]! - RANK[b.status]! || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
   [query.data]);
+  const waiting = query.data?.filter((task) => task.status === "backlog").length ?? 0;
   const moving = active?.filter((task) => task.status !== "todo").length;
 
   return (
@@ -39,10 +40,12 @@ export function TasksPanel({ companyId }: { companyId: string }) {
       news={active && active.slice(0, SHOWN).map((task) => `${task.id}:${task.status}`).join()}
       empty={active?.length === 0 ? (
         <Empty
-          title={query.data?.length ? "Every task is finished" : "No tasks yet"}
+          title={waiting ? `${waiting} ${waiting === 1 ? "task is" : "tasks are"} in the backlog` : query.data?.length ? "Every task is finished" : "No tasks yet"}
           action={<button type="button" className="cmd-button" onClick={() => openNewIssue()}>Create a task</button>}
         >
-          Say what you need or write it down as a task, and an agent picks it up.
+          {waiting
+            ? "Nobody has started them. Open the task list to assign one."
+            : "Say what you need or write it down as a task, and an agent picks it up."}
         </Empty>
       ) : undefined}
     >
