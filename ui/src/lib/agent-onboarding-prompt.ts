@@ -22,7 +22,7 @@ Suggested steps for the operator:
 - choose a hostname that resolves to the WispOS host from your runtime
 - run: npx paperclipai allowed-hostname <host>
 - restart WispOS
-- verify with: curl -fsS http://<host>:3100/api/health
+- verify with: curl -fsS http://<host>:<port>/api/health
 - regenerate this agent onboarding prompt`
       : `If none are reachable, ask the operator to add a reachable WispOS hostname, restart, and retry.
 Suggested command for the operator:

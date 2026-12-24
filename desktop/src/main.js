@@ -1,6 +1,6 @@
 // WispOS desktop: starts the local server from a WispOS checkout and shows the
 // UI in an app window. Quitting the app shuts the server down in order.
-const { app, BrowserWindow, dialog, ipcMain, shell, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, session, shell, Menu } = require("electron");
 const { fork, execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -9,8 +9,11 @@ const { VoiceEngine, serveVoice } = require("./voice/engine.js");
 const { writeAgentShims, withPathFirst } = require("./agent-shims.js");
 const { windowSettings, isFullScreenKey } = require("./window-state.js");
 const { restartLimit, probeHealth, portOwner } = require("./server-watch.js");
+const { moveSettings } = require("./settings-move.js");
 
-const PORT = Number(process.env.PORT || 3100);
+// WISP on the keys of a phone. Not the Paperclip server's default, 3100: development servers of other projects like that
+// one, too, and their tools end whatever listens there.
+const PORT = Number(process.env.PORT || 9477);
 const APP_URL = `http://localhost:${PORT}`;
 const APP_ORIGINS = [APP_URL, `http://127.0.0.1:${PORT}`];
 const STARTUP_TIMEOUT_MS = 6 * 60 * 1000; // first start runs migrations
@@ -154,6 +157,20 @@ function serveWindow() {
     settings.set({ opensFullScreen: on });
     for (const win of appWindows) tellWindow(win);
   });
+}
+
+/** The interface's settings belong to the address it was last opened at. When the port has changed since, they come along before a page opens. */
+async function bringSettings() {
+  const { port } = settings.get();
+  if (port === PORT) return;
+  try {
+    const { count, problem } = await moveSettings(session.defaultSession, `http://localhost:${port}`, APP_URL);
+    log(`${count} settings of the interface came along from port ${port}`);
+    if (problem) log(`files in unfinished drafts did not: ${problem}`);
+  } catch (err) {
+    log(`the settings of the interface did not come along from port ${port}: ${err.message}`);
+  }
+  await settings.set({ port: PORT });
 }
 
 /** What every window of the app gets, the main one and those its pages open. */
@@ -312,13 +329,18 @@ function startServer(root, node) {
       PAPERCLIP_UI_DEV_MIDDLEWARE: "false",
       PAPERCLIP_MIGRATION_PROMPT: "never",
       PAPERCLIP_MIGRATION_AUTO_APPLY: "true",
+      PAPERCLIP_ONLY_SERVER: "true",
       PORT: String(PORT),
     },
   });
   serverProcess.stdout.pipe(serverLog, { end: false });
   serverProcess.stderr.pipe(serverLog, { end: false });
+  let reason = null;
   serverProcess.on("message", message => {
-    if (message?.type === "failed") log(`server reported failure: ${message.message}`);
+    if (message?.type === "failed") {
+      reason = message.message;
+      log(`server reported failure: ${reason}`);
+    }
     if (message?.type === "ready") serverReady(message.port);
   });
   serverProcess.on("exit", (code, signal) => {
@@ -331,7 +353,7 @@ function startServer(root, node) {
       startServer(root, node);
       return;
     }
-    fail("The WispOS server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
+    fail("The WispOS server stopped", `${reason ?? `It exited with code ${code ?? signal}.`} See server.log for details.`);
   });
 }
 
@@ -379,10 +401,12 @@ async function boot() {
   settings = windowSettings(path.join(app.getPath("userData"), "settings.json"), log);
   serveWindow();
   createSplash();
+  const settingsAreHere = bringSettings();
 
   if (await probeHealth(PORT)) {
     log("a WispOS server is already running; attaching to it");
     setSplashStatus("Connecting to the running server…");
+    await settingsAreHere;
     createMainWindow();
     return;
   }
@@ -407,8 +431,9 @@ async function boot() {
   setSplashStatus("Starting the server…");
   startServer(root, node);
   if (await waitForServer()) {
+    await settingsAreHere;
     createMainWindow();
-  } else if (!quitting) {
+  } else if (!quitting && !failed) {
     fail("The WispOS server did not start", "It did not become ready in time. See server.log for details.");
   }
 }

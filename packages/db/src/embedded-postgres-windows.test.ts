@@ -11,6 +11,7 @@ import {
   endAbandonedPostgresProcesses,
   isPostgresProcessRunning,
   readRunningPostmasterPid,
+  refuseSharedPostgres,
   stopPostgresLeftRunning,
 } from "./embedded-postgres-windows.js";
 
@@ -121,6 +122,23 @@ describe("endAbandonedPostgresProcesses", () => {
   }, 60_000);
 });
 
+describe("refuseSharedPostgres", () => {
+  it("does not know the server on other systems", async () => {
+    await refuseSharedPostgres(process.pid, "linux");
+  });
+
+  it.runIf(process.platform === "win32")("names the running server that started a PostgreSQL", async () => {
+    const folder = newFolder();
+    const cluster = await newCluster(folder);
+    await cluster.initialise();
+    await cluster.start();
+    const running = readRunningPostmasterPid(path.join(folder, "postmaster.pid"))!;
+    await expect(refuseSharedPostgres(running)).rejects.toThrow(`process ${process.pid}`);
+    expect(isPostgresProcessRunning(running)).toBe(true);
+    await cluster.stop();
+  }, 60_000);
+});
+
 describe("stopPostgresLeftRunning", () => {
   it("leaves other systems to the server", async () => {
     expect(await stopPostgresLeftRunning(process.pid, "/data", "linux")).toBe(false);
@@ -136,11 +154,13 @@ describe("stopPostgresLeftRunning", () => {
     expect(readRunningPostmasterPid(lockFile)).not.toBeNull();
     await cluster.stop();
 
-    // A server that starts PostgreSQL and ends at once, as when somebody ends only its own process.
-    const server = `require("node:child_process").spawn(process.argv[1], process.argv.slice(2), { detached: true, windowsHide: true, stdio: "ignore" }).unref()`;
-    spawnSync(process.execPath, ["-e", server, bundledPostgresBinary("postgres.exe"), "-D", folder, "-p", String(await freePort())]);
+    // A program that starts PostgreSQL and ends at once, as when somebody ends only the server's own process. PostgreSQL
+    // stays in its hidden console: without one, Windows shows a console window for each process that PostgreSQL creates.
+    const start = `start "" /b "${bundledPostgresBinary("postgres.exe")}" -D "${folder}" -p ${await freePort()}`;
+    spawnSync("cmd.exe", ["/d", "/s", "/c", `"${start}"`], { windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
     await vi.waitFor(() => expect(readFileSync(lockFile, "utf8")).toContain("ready"), 20_000);
     const left = readRunningPostmasterPid(lockFile)!;
+    await refuseSharedPostgres(left);
     expect(await stopPostgresLeftRunning(left, folder)).toBe(true);
     expect(isPostgresProcessRunning(left)).toBe(false);
     expect(existsSync(lockFile)).toBe(false);

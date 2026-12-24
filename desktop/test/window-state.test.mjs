@@ -17,31 +17,32 @@ function scratch(t) {
   return path.join(dir, "settings.json");
 }
 
-test("without a readable settings file the app opens in a window", t => {
+test("without a readable settings file the app opens in a window, with the settings of the port it had at first", t => {
   const file = scratch(t);
-  assert.deepEqual(readWindowSettings(file), { opensFullScreen: false });
-  for (const text of ["", "{", "null", "5", "[]", '{"opensFullScreen":"yes"}']) {
+  assert.deepEqual(readWindowSettings(file), { opensFullScreen: false, port: 3100 });
+  for (const text of ["", "{", "null", "5", "[]", '{"opensFullScreen":"yes"}', '{"port":"9477"}', '{"port":94.77}']) {
     fs.writeFileSync(file, text);
-    assert.deepEqual(readWindowSettings(file), { opensFullScreen: false }, text);
+    assert.deepEqual(readWindowSettings(file), { opensFullScreen: false, port: 3100 }, text);
   }
 });
 
 test("a settings file saved by Notepad, with a byte order mark and CRLF, is read", t => {
   const file = scratch(t);
   fs.writeFileSync(file, '\uFEFF{\r\n  "opensFullScreen": true\r\n}\r\n');
-  assert.deepEqual(readWindowSettings(file), { opensFullScreen: true });
+  assert.deepEqual(readWindowSettings(file), { opensFullScreen: true, port: 3100 });
 });
 
-test("the setting is kept for the next start, and the last change wins", async t => {
+test("the settings are kept for the next start, and the last change wins", async t => {
   const file = scratch(t);
   const settings = windowSettings(file, assert.fail);
+  await settings.set({ port: 9477 });
   await settings.set({ opensFullScreen: true });
-  assert.deepEqual(windowSettings(file, assert.fail).get(), { opensFullScreen: true });
+  assert.deepEqual(windowSettings(file, assert.fail).get(), { opensFullScreen: true, port: 9477 });
   settings.set({ opensFullScreen: false });
   settings.set({ opensFullScreen: true });
   await settings.set({ opensFullScreen: false });
-  assert.deepEqual(settings.get(), { opensFullScreen: false });
-  assert.deepEqual(windowSettings(file, assert.fail).get(), { opensFullScreen: false });
+  assert.deepEqual(settings.get(), { opensFullScreen: false, port: 9477 });
+  assert.deepEqual(windowSettings(file, assert.fail).get(), { opensFullScreen: false, port: 9477 });
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ["settings.json"]);
 });
 
@@ -51,7 +52,7 @@ test("a file held for a moment is replaced once it is free", async t => {
   fs.mkdirSync(file);
   setTimeout(() => fs.rmdirSync(file), 120);
   await windowSettings(file, assert.fail).set({ opensFullScreen: true });
-  assert.deepEqual(readWindowSettings(file), { opensFullScreen: true });
+  assert.deepEqual(readWindowSettings(file), { opensFullScreen: true, port: 3100 });
 });
 
 test("a setting that cannot be saved still applies until the app quits, and the log says why", async t => {
@@ -60,7 +61,7 @@ test("a setting that cannot be saved still applies until the app quits, and the 
   const lines = [];
   const settings = windowSettings(file, line => lines.push(line));
   await settings.set({ opensFullScreen: true });
-  assert.deepEqual(settings.get(), { opensFullScreen: true });
+  assert.deepEqual(settings.get(), { opensFullScreen: true, port: 3100 });
   assert.equal(lines.length, 1);
   assert.match(lines[0], /could not save .*settings\.json/);
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ["settings.json"], "no temporary file is left behind");

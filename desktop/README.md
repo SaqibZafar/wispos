@@ -5,13 +5,13 @@ An Electron app that runs WispOS in its own window instead of a browser tab.
 It starts the server from a WispOS checkout in the background, the same way
 `pnpm dev` does but with the prebuilt UI and no file watching. It then opens
 the UI. Closing the window shuts the server and its embedded PostgreSQL down
-in order. If a WispOS server is already running on port 3100, the app
+in order. If a WispOS server is already running on the app's port, the app
 connects to that one and leaves it running when you quit.
 
 A server that stops while the app is open, for example because another tool
 ended whatever used its port, is started again up to three times in ten
 minutes, and the open pages go on once it answers. When another program has
-taken port 3100, the app names it and offers to try again. A program that has
+taken the port, the app names it and offers to try again. A program that has
 only the port's IPv6 address, as some development servers do, is not in the way:
 the window reaches its own server at 127.0.0.1.
 
@@ -45,6 +45,23 @@ Logs are written to `%APPDATA%\WispOS\logs` (`desktop.log`, `server.log`).
 Node.js 24.11+ must be installed; the server runs on the system Node, not on
 Electron's.
 
+## Port
+
+The app has a port of its own, **9477** (WISP on the keys of a phone). While it
+is open, a normal browser on this computer reaches it at `http://localhost:9477`,
+and agents get the address from the server. `PORT` in the environment gives the
+app another port.
+
+The Paperclip server's default, 3100, is still what `pnpm dev` uses. That server
+and the app cannot run on the same data at the same time: the app then names the
+other one's process and offers to try again.
+
+A browser keeps settings, drafts and the files in them by address, port included.
+`settings.json` in `%APPDATA%\WispOS` names the port the interface was last opened
+on (3100 when it names none, as before 0.5.1). When the app starts on another one,
+`src/settings-move.js` copies everything over before the window opens. The old copy
+stays where it is, and an address that has settings already keeps its own.
+
 ## Window
 
 Every start opens the command screen of the last organization, with Wisp or
@@ -63,8 +80,8 @@ and place again.
 
 "Open in full screen" in Settings → Interface & voice makes every start open
 that way. The main process keeps it in `%APPDATA%\WispOS\settings.json`
-(`{ "opensFullScreen": true }`); a missing or broken file means a normal
-window. Leaving full screen does not change the setting.
+(`{ "opensFullScreen": true, "port": 9477 }`); a missing or broken file means a
+normal window. Leaving full screen does not change the setting.
 
 ## Agents
 

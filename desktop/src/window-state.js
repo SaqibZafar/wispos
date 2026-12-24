@@ -1,11 +1,14 @@
 // What the main process knows about the app window before any page exists:
-// the setting to open in full screen, kept in a small file a person may also
-// edit, and the key that toggles full screen in every page.
+// the setting to open in full screen and the port the interface was last opened
+// on, kept in a small file a person may also edit, and the key that toggles full
+// screen in every page.
 const fs = require("node:fs");
 const path = require("node:path");
 
 /** Waits before each new attempt to replace the file: a virus scanner or an editor can hold it for a moment. */
 const RENAME_RETRY_MS = [50, 100, 200, 400];
+/** Where WispOS ran until 0.5.0, which did not write its port down. */
+const FORMER_PORT = 3100;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** A missing, empty or broken file means the defaults; Notepad may have saved it with a byte order mark. */
@@ -14,7 +17,10 @@ function readWindowSettings(file) {
   try {
     saved = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch {}
-  return { opensFullScreen: saved?.opensFullScreen === true };
+  return {
+    opensFullScreen: saved?.opensFullScreen === true,
+    port: Number.isInteger(saved?.port) ? saved.port : FORMER_PORT,
+  };
 }
 
 /** A reader never sees half a file: the new text is written beside it and then takes its place. */

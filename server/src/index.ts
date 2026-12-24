@@ -148,6 +148,7 @@ import {
   prepareEmbeddedPostgresNativeRuntime,
   readRunningPostmasterPid,
   reconcilePendingMigrationHistory,
+  refuseSharedPostgres,
   stopPostgresLeftRunning,
   authUsers,
   companies,
@@ -663,6 +664,8 @@ async function startServerWithDatabaseTeardown(
       logger.warn(`Stopped the embedded PostgreSQL that an ended server left running (pid=${runningPid})`);
       runningPid = null;
     }
+    // The desktop app wants its server to be the only one on its data.
+    if (runningPid && process.env.PAPERCLIP_ONLY_SERVER === "true") await refuseSharedPostgres(runningPid);
     if (runningPid) {
       port = embeddedPostgresOwnerPort(readFileSync(postmasterPidFile, "utf8"), dataDir, runningPid);
       const actualDataDir = await getPostgresDataDirectory(`postgres://paperclip:paperclip@127.0.0.1:${port}/postgres`);

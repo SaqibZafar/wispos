@@ -97,6 +97,29 @@ export async function endAbandonedPostgresProcesses(platform: NodeJS.Platform = 
 const askToStop = (dataDir: string) =>
   run(bundledPostgresBinary("pg_ctl.exe"), ["stop", "-D", dataDir, "-m", "fast", "-w", "-t", "10"], { windowsHide: true });
 
+/** The process id of the server that started a PostgreSQL: 0 when that server has ended, null when Windows does not say. */
+async function serverOf(pid: number): Promise<number | null> {
+  try {
+    const { stdout } = await run(powershell, ["-NoProfile", "-NonInteractive", "-Command", `
+      $postgres = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}'
+      $server = Get-CimInstance Win32_Process -Filter "ProcessId = $($postgres.ParentProcessId)"
+      if ($server -and $server.CreationDate -le $postgres.CreationDate) { $server.ProcessId } elseif ($postgres) { 0 }
+    `], { windowsHide: true, timeout: 30_000 });
+    return /^\d+$/.test(stdout.trim()) ? Number(stdout) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Throws when a server that is still running started this PostgreSQL. Two servers on the same data both start its agents,
+ * and the one that started PostgreSQL stops it for the other one, too.
+ */
+export async function refuseSharedPostgres(pid: number, platform: NodeJS.Platform = process.platform): Promise<void> {
+  const server = platform === "win32" ? await serverOf(pid) : null;
+  if (server) throw new Error(`Another server is running on the same data (process ${server}). Close it, then try again.`);
+}
+
 /**
  * Stops the PostgreSQL with this process id when the server that started it has ended, and returns whether it did.
  *
@@ -104,14 +127,8 @@ const askToStop = (dataDir: string) =>
  * would not watch it, and it would go on for ever after the new server has stopped.
  */
 export async function stopPostgresLeftRunning(pid: number, dataDir: string, platform: NodeJS.Platform = process.platform): Promise<boolean> {
-  if (platform !== "win32") return false;
+  if (platform !== "win32" || (await serverOf(pid)) !== 0) return false;
   try {
-    const { stdout } = await run(powershell, ["-NoProfile", "-NonInteractive", "-Command", `
-      $postgres = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}'
-      $server = Get-CimInstance Win32_Process -Filter "ProcessId = $($postgres.ParentProcessId)"
-      [bool]$postgres -and -not ($server -and $server.CreationDate -le $postgres.CreationDate)
-    `], { windowsHide: true, timeout: 30_000 });
-    if (stdout.trim() !== "True") return false;
     await askToStop(dataDir);
     return true;
   } catch {
