@@ -230,7 +230,7 @@ describe("ExternalAgentInviteDialog hiddenSettings copy", () => {
     </Dialog>
     </QueryClientProvider>));
 
-    expect(document.body.textContent).toContain("Reconnect Maia in Acme to your personal Muse. This keeps the same Paperclip agent.");
+    expect(document.body.textContent).toContain("Reconnect Maia in Acme to your personal Muse. This keeps the same WispOS agent.");
     expect(Array.from(document.body.querySelectorAll("button")).some(button => button.textContent === "Reconnect Muse")).toBe(true);
   });
 });

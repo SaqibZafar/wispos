@@ -185,7 +185,7 @@ describe("FastResponseSettingsView plugin default controls", () => {
       expect(sponsoredToggle).toBeDefined();
       expect(sponsoredToggle!.getAttribute("aria-checked")).toBe("true");
       expect(container.textContent).toContain(
-        "Covers accepted external messages from people without a linked Paperclip account.",
+        "Covers accepted external messages from people without a linked WispOS account.",
       );
       act(() => {
         sponsoredToggle!.click();

@@ -236,7 +236,7 @@ describe("ComposerRunSettingsPicker assignee harness labels", () => {
         name: "Unknown Runner",
         adapterType: "paperclip_runner",
         adapterConfig: { provider: "future_unknown_provider" },
-        expectedLabel: "Paperclip Runner",
+        expectedLabel: "WispOS Runner",
       },
     ];
 

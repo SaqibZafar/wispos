@@ -359,10 +359,10 @@ describe("Microsoft Foundry Layer 2 UI — Hire flow and honest settings surface
       );
     });
     expect(container.textContent).toContain(
-      "Paperclip MCP tools require the Responses protocol.",
+      "WispOS MCP tools require the Responses protocol.",
     );
     const mcpToggle = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Paperclip MCP Tools"]',
+      '[aria-label="WispOS MCP Tools"]',
     );
     expect(mcpToggle).not.toBeNull();
     expect(mcpToggle?.disabled).toBe(true);

@@ -2138,7 +2138,7 @@ describe("TaskChatThread runtime transcript selection", () => {
     try {
       renderThread({ ...props, activeRun: { ...run, status: "queued", startedAt: null,
         createdAt: new Date(Date.now() - QUEUED_START_GRACE_MS - 1).toISOString() } });
-      expect(container.textContent).toContain("Paperclip queued your message. No need to resend it.");
+      expect(container.textContent).toContain("WispOS queued your message. No need to resend it.");
       expect(connectionLink()?.textContent).toBe("View Muse connection");
       expect(reviewLink()).toBeNull();
 
@@ -2150,7 +2150,7 @@ describe("TaskChatThread runtime transcript selection", () => {
       expect(connectionLink()).toBeNull();
       expect(reviewLink()).toBeNull();
       await act(async () => { await vi.advanceTimersByTimeAsync(1_100); });
-      expect(container.textContent).not.toContain("Paperclip queued your message");
+      expect(container.textContent).not.toContain("WispOS queued your message");
       expect(connectionLink()?.textContent).toBe("View Muse connection");
       expect(reviewLink()?.rel).toContain("noreferrer");
       expect(container.textContent).toContain("Muse has not accepted this assignment yet. Check Muse’s main chat for a request or safety notice.");

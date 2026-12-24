@@ -220,7 +220,7 @@ describe("permission-gated AuditFeed and LogViewer", () => {
 
     await renderWithProviders(<Component companyId="company-1" lockedAgentId="agent-1" hideHeader />);
 
-    expect(container.textContent).toContain("Agent audit is a Paperclip Enterprise view");
+    expect(container.textContent).toContain("Agent audit is a WispOS Enterprise view");
     expect(listAgentActionsMock).not.toHaveBeenCalled();
     expect(listAgentsMock).not.toHaveBeenCalled();
     expect(listUserDirectoryMock).not.toHaveBeenCalled();
@@ -249,7 +249,7 @@ describe("permission-gated AuditFeed and LogViewer", () => {
         hideHeader
       />,
     );
-    expect(container.textContent).toContain("Agent audit is a Paperclip Enterprise view");
+    expect(container.textContent).toContain("Agent audit is a WispOS Enterprise view");
     expect(listAgentActionsMock).not.toHaveBeenCalled();
 
     flushSync(() => root.unmount());

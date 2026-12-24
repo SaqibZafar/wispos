@@ -13,7 +13,7 @@ describe("modelDisplayName", () => {
     ["amazon-bedrock/amazon.nova-2-lite-v1:0", { name: "Amazon Nova 2 Lite", via: "Amazon Bedrock" }],
     ["openrouter/openai/terra-6.1", { name: "OpenAI Terra 6.1", via: "OpenRouter" }],
     ["google/gemini-3-pro-preview", { name: "Gemini 3 Pro Preview" }],
-    ["paperclip/default", { name: "Paperclip Default" }],
+    ["paperclip/default", { name: "WispOS Default" }],
   ])("names %s", (id, expected) => {
     expect(modelDisplayName(id)).toEqual(expected);
   });

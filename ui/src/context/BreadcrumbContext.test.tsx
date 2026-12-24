@@ -200,10 +200,10 @@ describe("BreadcrumbContext", () => {
   it("uses documentTitle overrides in buildDocumentTitle without changing label fallback", () => {
     expect(
       buildDocumentTitle([{ label: "Chat", documentTitle: "Codie • Chat" }], "Paperclip"),
-    ).toBe("Codie • Chat • Paperclip • Paperclip");
+    ).toBe("Codie • Chat • Paperclip • WispOS");
     expect(
       buildDocumentTitle([{ label: "Chat", documentTitle: "   " }], "Paperclip"),
-    ).toBe("Chat • Paperclip • Paperclip");
+    ).toBe("Chat • Paperclip • WispOS");
   });
 
   it("updates document.title when only documentTitle changes", () => {
@@ -228,7 +228,7 @@ describe("BreadcrumbContext", () => {
     act(() => {
       updateBreadcrumbs?.([{ label: "Chat", documentTitle: "Codie • Chat" }]);
     });
-    expect(document.title).toBe("Codie • Chat • Paperclip • Paperclip");
+    expect(document.title).toBe("Codie • Chat • Paperclip • WispOS");
     const countAfterCodie = renderCounts.length;
 
     act(() => {
@@ -239,7 +239,7 @@ describe("BreadcrumbContext", () => {
     act(() => {
       updateBreadcrumbs?.([{ label: "Chat", documentTitle: "Mayer • Chat" }]);
     });
-    expect(document.title).toBe("Mayer • Chat • Paperclip • Paperclip");
+    expect(document.title).toBe("Mayer • Chat • Paperclip • WispOS");
     expect(renderCounts.length).toBe(countAfterCodie + 1);
   });
 });
