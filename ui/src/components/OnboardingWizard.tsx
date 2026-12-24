@@ -4,7 +4,7 @@ import { selectOnboardingModel } from "../lib/onboarding-model-selection";
 import { useQueryView } from "@/components/QueryView";
 import type { AgentRunner, AgentRunnerChoice, AiConnectionBinding } from "@paperclipai/shared";
 import { needsClaudeSetupQualification, qualifyClaudeSetup } from "../lib/qualify-claude-setup";
-import { blocksAgentCreate, resolveOnboardingRunner, resolveOnboardingUpdateRunner, runOnboardingConnectionTest } from "../lib/onboarding-connection-test";
+import { blocksAgentCreate, refusedLogin, resolveOnboardingRunner, resolveOnboardingUpdateRunner, runOnboardingConnectionTest } from "../lib/onboarding-connection-test";
 import { agentComputerAwaitsHire, agentComputerHostsLogin, useAgentComputerLogin } from "../lib/agent-computer-login";
 import { agentHarnessType, ANTIGRAVITY_GENERATED_MODEL_CATALOG, parseManagedAiHarnessChoiceId } from "@paperclipai/shared";
 import { PAPERCLIP_RUNNER_ACPX_PROFILES } from "@paperclipai/adapter-utils";
@@ -51,9 +51,10 @@ import type {
   Environment,
   InstanceSettings,
 } from "@paperclipai/shared";
-import { AGENT_ROLE_LABELS, preferredLoginEnvironmentId, environmentLoginRequiresAgent, environmentSupportsLoginPty, resolveCloudTrialModel } from "@paperclipai/shared";
+import { AGENT_ROLE_LABELS, preferredLoginEnvironmentId, environmentLoginRequiresAgent, environmentSupportsLoginPty, isHostAiLoginAdapterType, resolveCloudTrialModel } from "@paperclipai/shared";
 import { ModelDropdown } from "./AgentConfigForm";
 import { CONNECT_SOURCE_NAMES } from "./AdapterLoginChrome";
+import { hostLoginToolName } from "./host-login/HostLoginCard";
 import { matchesAdapterLoginTarget } from "./useAdapterLoginCancellation";
 import {
   beatDelay,
@@ -149,7 +150,7 @@ import {
   type OnboardingAnalyticsOutcome,
 } from "@/lib/analytics/onboarding-analytics";
 import { useFeatureFlag } from "@/lib/analytics/use-feature-flag";
-import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Loader2, Sparkles, X } from "lucide-react";
 
 /** PostHog Experiment flag key for the onboarding step 2 ("Connect a model") heading copy test. */
 export const ONBOARDING_CONNECT_MODEL_HEADING_FLAG = "onboarding-connect-model-heading";
@@ -619,6 +620,8 @@ function OnboardingWizardInner({
   function managedBindingForStep(override?: ProviderConnection | null): AiConnectionBinding | undefined {
     const activeConnection = override ?? connectedProviderRef.current;
     if (activeConnection?.aiConnection) return activeConnection.aiConnection;
+    // The sign-in on this PC replaces whatever connection the draft was saved with.
+    if (activeConnection?.usesHostLogin) return undefined;
     if (credentialMode === "api" && gatewayConnection?.companyId === createdCompanyId && gatewayConnection.adapterType === adapterType) {
       return gatewayConnection.binding;
     }
@@ -768,6 +771,14 @@ function OnboardingWizardInner({
       // `/onboarding` is a request to start a company, so honouring it beats
       // silently writing into a different one.
       routeCompanyIdRef.current = routeCompanyId;
+      return;
+    }
+    // "New organization" asks for the first question by name. An unfinished setup
+    // of another organization must not answer it: the next step would carry on
+    // inside that one and create nothing.
+    if (onboardingOpen && initialStepRef.current === 1 && createdCompanyIdRef.current) {
+      routeCompanyIdRef.current = null;
+      reset();
       return;
     }
     if (routeCompanyIdRef.current || (initialRequest && companyPrefix && saved?.createdCompanyId)) {
@@ -1039,7 +1050,8 @@ function OnboardingWizardInner({
   const runnerDiscoveryReady = !needsRunnerDiscovery
     || (loginEnvironmentSettingsReady
       && runnerDiscovery.isSuccess && resolvedRunner !== undefined);
-  const runnerDiscoveryError = needsRunnerDiscovery && (loginEnvironmentsFailed || loginSettingsFailed || loginPolicyFailed)
+  const loginEnvironmentSettingsFailed = loginEnvironmentsFailed || loginSettingsFailed || loginPolicyFailed;
+  const runnerDiscoveryError = ["codex_local", "claude_local"].includes(adapterType) && loginEnvironmentSettingsFailed
     ? "Could not load execution environment settings. Retry setup."
     : needsRunnerDiscovery && (runnerDiscoveryView.kind === "error")
       ? "Could not load runner availability. Retry setup."
@@ -1132,6 +1144,8 @@ function OnboardingWizardInner({
     adapterType,
   );
   const localLoginHealth = useQuery({ queryKey: queryKeys.health, queryFn: healthApi.get });
+  // Native Windows: the connect step offers the sign-in already on this PC, never a browser sign-in.
+  const usesPcSignIn = Boolean(localLoginHealth.data?.hostAiLoginSupported) && resolvedLoginEnvironment?.driver === "local";
   const dismissedLoginResumesRef = useRef<Set<string>>(new Set());
   const managedResumeProvider = aiProviderForAdapter(adapterType);
   const resumeLoginTarget = useMemo(() => {
@@ -1623,6 +1637,13 @@ function OnboardingWizardInner({
     setRouteDismissed(true);
   }
 
+  /** Leaves an unfinished setup as it is, so that opening it again carries on. */
+  function handleLeave() {
+    onboardingAnalytics.dismissed(step);
+    closeOnboarding();
+    setRouteDismissed(true);
+  }
+
   /**
    * Whether the company an async handler started for is still the one in hand.
    *
@@ -1769,13 +1790,15 @@ function OnboardingWizardInner({
               : defaultCreateValues.dangerouslyBypassSandbox,
         });
     const savedEnv = { ...((savedConfig.env as Record<string, unknown>) ?? {}) };
-    if (adapterType === "codex_local" && (existingAgent || activeBinding)) {
-      if (credentialMode === "api" || activeBinding) delete savedEnv.CODEX_HOME;
-      if (credentialMode === "subscription" || activeBinding) delete savedEnv.OPENAI_API_KEY;
+    // The CLI's own sign-in on this PC only works when no saved login points elsewhere.
+    const replacesSavedLogin = Boolean(activeBinding) || activeConnection?.usesHostLogin === true;
+    if (adapterType === "codex_local" && (existingAgent || replacesSavedLogin)) {
+      if (credentialMode === "api" || replacesSavedLogin) delete savedEnv.CODEX_HOME;
+      if (credentialMode === "subscription" || replacesSavedLogin) delete savedEnv.OPENAI_API_KEY;
     }
     if (adapterType === "claude_local") {
-      if (credentialMode === "api" || activeBinding) delete savedEnv[CLAUDE_OAUTH_TOKEN_ENV_KEY];
-      if (credentialMode === "subscription" || activeBinding) {
+      if (credentialMode === "api" || replacesSavedLogin) delete savedEnv[CLAUDE_OAUTH_TOKEN_ENV_KEY];
+      if (credentialMode === "subscription" || replacesSavedLogin) {
         delete savedEnv.ANTHROPIC_API_KEY;
         delete savedEnv.ANTHROPIC_AUTH_TOKEN;
       }
@@ -2040,9 +2063,10 @@ function OnboardingWizardInner({
         if (!tested || !testIsCurrent()) return null;
         const result = tested.result;
         if (tested.model) testedConfig = { ...testedConfig, model: tested.model };
-        if (!blocksAgentCreate(result)) onTestedConfig?.(testedConfig);
+        const blocked = blocksAgentCreate(result, connectedProviderRef.current?.usesHostLogin);
+        if (!blocked) onTestedConfig?.(testedConfig);
         if (!testIsCurrent()) return null;
-        if (blocksAgentCreate(result)) {
+        if (blocked) {
           captureOnboardingStepFailed({
             step: "connect_model",
             reason: "environment_test_failed",
@@ -2128,7 +2152,8 @@ function OnboardingWizardInner({
       setError("Choose a model for this gateway connection before connecting your agent.");
       return;
     }
-    if (createdAgentId && connectedSelectionRef.current?.selection === connectionSelection) {
+    // The sign-in on this PC is not part of the selection: the agent may still have a saved connection.
+    if (createdAgentId && !incomingConnection?.usesHostLogin && connectedSelectionRef.current?.selection === connectionSelection) {
       setStep(5);
       return;
     }
@@ -2168,7 +2193,7 @@ function OnboardingWizardInner({
       const baseAdapterConfig = buildAdapterConfig(existingRunner, existingAgent, managedBinding);
       let storedClaudeLogin: ClaudeOAuthTokenStatusResponse | null = null;
       if (
-        !managedBinding && adapterType === "claude_local" &&
+        !managedBinding && adapterType === "claude_local" && !incomingConnection?.usesHostLogin &&
         !adapterConfigHasAnthropicApiKey(baseAdapterConfig)
       ) {
         try {
@@ -2204,11 +2229,15 @@ function OnboardingWizardInner({
         (await runAdapterEnvironmentTest(hireAdapterConfig, shouldApplyStoredClaudeLogin, isCurrent,
           (config, adapters, environmentId) => { hireAdapterConfig = config; qualifiedDiscovery = { adapters, environmentId }; }, existingAgent, config => { hireAdapterConfig = config; }));
       if (!result || !isCurrent()) return;
-      if (blocksAgentCreate(result)) {
+      if (blocksAgentCreate(result, incomingConnection?.usesHostLogin)) {
         const nativeConnectionError = ["codex_local", "claude_local", "antigravity_runtime"].includes(adapterType) && result.adapterType === "paperclip_runner"
           ? result.checks.find(check => check.level === "error")?.message : undefined;
         setError(
-          nativeConnectionError || (result.status === "fail"
+          nativeConnectionError || (incomingConnection?.usesHostLogin && result.status !== "fail"
+            ? refusedLogin(result)
+              ? `The provider turned the ${hostLoginToolName(adapterType)} sign-in on this PC away. Sign in again, then try once more.`
+              : `${hostLoginToolName(adapterType)} did not finish the connection test, so this agent could not start. Try again.`
+            : result.status === "fail"
             ? cloudInstance
               ? "WispOS couldn't finish connecting this agent. Try connecting again."
               : "The environment test failed. Fix the reported checks before you hire this agent."
@@ -2227,7 +2256,11 @@ function OnboardingWizardInner({
           adapterType: requestAdapterType,
           adapterConfig: hireAdapterConfig,
           ...(updateRunner ? { runner: updateRunner } : {}),
-          runtimeConfig: buildSetupRuntimeConfig(existingAgent, managedBinding),
+          runtimeConfig: {
+            ...buildSetupRuntimeConfig(existingAgent, managedBinding),
+            // The server keeps a saved connection that is only left out.
+            ...(incomingConnection?.usesHostLogin ? { aiConnection: null } : {}),
+          },
         }, createdCompanyId);
         if (!isCurrent()) return;
         rememberConnectedSelection(createdAgentId);
@@ -2246,6 +2279,9 @@ function OnboardingWizardInner({
           agentHarnessType(agent.adapterType, agent.adapterConfig) === agentHarnessType(adapterType, hireAdapterConfig),
       );
       if (existing) {
+        if (incomingConnection?.usesHostLogin && existing.runtimeConfig.aiConnection) {
+          await agentsApi.update(existing.id, { runtimeConfig: { ...existing.runtimeConfig, aiConnection: null } }, createdCompanyId);
+        }
         if (!isCurrent()) return;
         setCreatedAgentId(existing.id);
         setAgentAppearance(resolveAgentAppearance(existing.appearance, existing.id));
@@ -2566,6 +2602,14 @@ function OnboardingWizardInner({
           className="fixed inset-0 z-50 flex"
           onKeyDown={handleKeyDown}
         >
+          {/* The setup covers the whole window, so it carries its own way out.
+              A managed stack has nothing to go back to before a model is connected. */}
+          {cloudInstance ? null : (
+            <Button type="button" variant="ghost" size="sm" className="absolute top-3.5 left-4 z-10 bg-background text-muted-foreground" onClick={handleLeave}>
+              <X aria-hidden="true" />
+              Close setup
+            </Button>
+          )}
           {/* Form column — the wizard opens directly on step 1, so there is no
               front-door choice ahead of it, and it fills the width on every
               step (the mission step's half-width split is gone). */}
@@ -3096,6 +3140,8 @@ function OnboardingWizardInner({
                       onRetryLoginComputer={() => void retryLoginComputer()}
                       retryingLoginComputer={retryingLoginComputer}
                       localEnvironment={resolvedLoginEnvironment?.driver === "local"}
+                      environmentStatus={loginEnvironmentSettingsReady ? "ready" : loginEnvironmentSettingsFailed ? "failed" : "loading"}
+                      hostLoginRefused={connectedProviderRef.current?.usesHostLogin === true && adapterEnvResult !== null && refusedLogin(adapterEnvResult)}
                       preparingEnvironment={!setupPrepared && !createdAgentId && !setupError}
                       allowSavedCredentials={false}
                       setAsDefaultOnCreate
@@ -3376,7 +3422,11 @@ function OnboardingWizardInner({
                                     Prompt: <span className="font-mono">Respond with hello.</span>
                                   </p>
                                   <p className="text-muted-foreground">
-                                    If authentication fails, connect your subscription in the browser above or use an API key.
+                                    {!usesPcSignIn
+                                      ? "If authentication fails, connect your subscription in the browser above or use an API key."
+                                      : isHostAiLoginAdapterType(adapterType)
+                                        ? `If authentication fails, sign in to ${hostLoginToolName(adapterType)} above or use an API key.`
+                                        : "If authentication fails, use an API key."}
                                   </p>
                                 </div>
                               )}

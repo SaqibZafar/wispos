@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { parse, stringify } from "smol-toml";
 import type { ProviderObservabilityLaunch } from "./agent-observability.js";
 
@@ -8,15 +8,26 @@ import type { ProviderObservabilityLaunch } from "./agent-observability.js";
  * Conversation files stay in the stable managed home; no export config is
  * written there or included in the logical session fingerprint.
  */
-export async function prepareAcpxCodexObservabilityHome(home: string, launch: ProviderObservabilityLaunch, agentId: string): Promise<string> {
+export async function prepareAcpxCodexObservabilityHome(
+  home: string,
+  launch: ProviderObservabilityLaunch,
+  agentId: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string> {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(agentId) || !/^[A-Za-z0-9_-]{1,128}$/.test(launch.compatibilityKey) || launch.kind !== "codex" || !launch.otelConfig) {
     throw new Error("Invalid Codex observability launch");
   }
-  const parent = path.join(home, "paperclip-observability");
   // Subscription agents share the company home and compatibility key, but
   // their resource attributes differ. Never let their configs share a file.
-  const owner = path.join(parent, agentId);
-  const target = path.join(owner, launch.compatibilityKey);
+  // Codex keeps its SQLite state here; on Windows the long form passes the
+  // path limit for longer user names and Codex cannot start, so one short
+  // hash of both parts names the folder there. Conversations live in the
+  // linked sessions folder, so either form resumes them.
+  const parent = path.join(home, platform === "win32" ? "obs" : "paperclip-observability");
+  const owner = platform === "win32" ? parent : path.join(parent, agentId);
+  const target = platform === "win32"
+    ? path.join(parent, createHash("sha256").update(`${agentId}\0${launch.compatibilityKey}`).digest("hex").slice(0, 16))
+    : path.join(owner, launch.compatibilityKey);
   await mkdir(target, { recursive: true, mode: 0o700 });
   await chmod(parent, 0o700); await chmod(owner, 0o700); await chmod(target, 0o700);
   async function atomicFile(name: string, contents: string | Buffer) {
@@ -43,7 +54,8 @@ export async function prepareAcpxCodexObservabilityHome(home: string, launch: Pr
     const source = path.join(home, name);
     await mkdir(source, { recursive: true });
     const link = path.join(target, name);
-    try { await symlink(source, link, "dir"); }
+    // Junctions need no symlink permission on Windows.
+    try { await symlink(source, link, platform === "win32" ? "junction" : "dir"); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST" || await readlink(link) !== source) throw error;
     }

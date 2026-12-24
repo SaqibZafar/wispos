@@ -59,6 +59,7 @@ const mockInstanceSettingsService = vi.hoisted(() => ({
 // controls its resolved value and its failure, so it stays independent of a
 // real Codex home on disk.
 const mockEvaluateCodexCredentialReadiness = vi.hoisted(() => vi.fn());
+const mockLogActivity = vi.hoisted(() => vi.fn());
 
 vi.mock("../services/index.js", () => ({
   agentService: () => mockAgentService,
@@ -79,7 +80,7 @@ vi.mock("../services/index.js", () => ({
   issueApprovalService: () => ({}),
   issueRecoveryActionService: () => ({}),
   issueService: () => ({}),
-  logActivity: vi.fn(),
+  logActivity: mockLogActivity,
   syncInstructionsBundleConfigFromFilePath: vi.fn((_agent, config) => config),
   workspaceOperationService: () => ({}),
 }));
@@ -126,14 +127,14 @@ function boardActor(userId: string, companyIds: string[] = [COMPANY_1, OTHER_COM
   };
 }
 
-async function createApp() {
+async function createApp(options: Parameters<typeof agentRoutes>[1] = {}) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
     (req as unknown as { actor: unknown }).actor = currentActor;
     next();
   });
-  app.use("/api", agentRoutes({} as never));
+  app.use("/api", agentRoutes({} as never, options));
   app.use(errorHandler);
   return app;
 }
@@ -446,6 +447,181 @@ describe("adapter auth-signal route", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(mockEnvironmentRuntime.acquireRunLease).not.toHaveBeenCalled();
     expect(mockResolveEnvironmentExecutionTarget).not.toHaveBeenCalled();
+  });
+
+  it.each(["claude_local", "codex_local"])("returns present for %s when this PC's own CLI is signed in", async (type) => {
+    // Earlier tests queue one-shot readiness answers that a sandbox read never takes.
+    mockEvaluateCodexCredentialReadiness.mockReset();
+    mockEvaluateCodexCredentialReadiness.mockResolvedValue({
+      managed: true, authMode: "subscription", ready: false, effectiveHome: "/tmp/codex-home", sharedSourceHome: "/tmp/codex-shared-home",
+    });
+    hostAiLogin.status.mockResolvedValue(hostStatus(type, true));
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).get(authSignalPath(COMPANY_1, type));
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toEqual({ status: "present" });
+    expect(hostAiLogin.status).toHaveBeenCalledWith(type);
+  });
+
+  it("uses this PC's sign-in for a local-driver environment but never for a sandbox", async () => {
+    hostAiLogin.status.mockResolvedValue(hostStatus("claude_local", true));
+    const app = await createApp({ hostAiLogin });
+
+    const sandbox = await request(app).get(authSignalPath(COMPANY_1, "claude_local", ENVIRONMENT_1));
+    expect(sandbox.body).toEqual({ status: "absent" });
+    expect(hostAiLogin.status).not.toHaveBeenCalled();
+
+    mockEnvironmentService.getById.mockResolvedValue({
+      id: ENVIRONMENT_1, companyId: COMPANY_1, name: "Local host", driver: "local", status: "active", config: {}, envVars: {},
+    });
+    const local = await request(app).get(authSignalPath(COMPANY_1, "claude_local", ENVIRONMENT_1));
+    expect(local.body).toEqual({ status: "present" });
+  });
+
+  it("stays absent when this PC's CLI is signed out", async () => {
+    hostAiLogin.status.mockResolvedValue(hostStatus("claude_local", false));
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).get(authSignalPath(COMPANY_1, "claude_local"));
+
+    expect(res.body).toEqual({ status: "absent" });
+  });
+});
+
+const hostAiLogin = {
+  status: vi.fn(),
+  start: vi.fn(),
+  submitCode: vi.fn(),
+  cancel: vi.fn(),
+  stop: vi.fn(),
+};
+
+function hostStatus(adapterType: string, signedIn: boolean | null, state = "idle") {
+  return {
+    adapterType, signedIn, method: signedIn ? "subscription" : null, account: null, plan: signedIn ? "Max" : null, error: null,
+    signIn: { state, url: null, acceptsCode: false, error: null },
+  };
+}
+
+const hostLoginPath = (type: string, suffix = "") => `/api/companies/${COMPANY_1}/adapters/${type}/host-login${suffix}`;
+
+describe("PC sign-in routes", () => {
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    currentActor = boardActor(OWNER_A);
+    mockAccessService.decide.mockResolvedValue({ allowed: true, reason: "allow_explicit_grant", explanation: "Allowed by test grant" });
+    hostAiLogin.status.mockResolvedValue(hostStatus("claude_local", true));
+    hostAiLogin.start.mockResolvedValue(hostStatus("claude_local", false, "running"));
+    hostAiLogin.submitCode.mockResolvedValue(hostStatus("claude_local", false, "running"));
+    hostAiLogin.cancel.mockResolvedValue(hostStatus("claude_local", false, "cancelled"));
+    const [routes, middleware] = await Promise.all([
+      vi.importActual<typeof import("../routes/agents.js")>("../routes/agents.js"),
+      vi.importActual<typeof import("../middleware/index.js")>("../middleware/index.js"),
+    ]);
+    agentRoutes = routes.agentRoutes;
+    errorHandler = middleware.errorHandler;
+  });
+
+  it("reads the PC's sign-in without caching it", async () => {
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).get(hostLoginPath("claude_local"));
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.body).toEqual(hostStatus("claude_local", true));
+  });
+
+  it("answers 404 where the deployment or the adapter type does not support it", async () => {
+    const unsupported = await request(await createApp()).get(hostLoginPath("claude_local"));
+    expect(unsupported.status).toBe(404);
+    expect(unsupported.body.error).toContain("desktop app on Windows");
+
+    const otherAdapter = await request(await createApp({ hostAiLogin })).get(hostLoginPath("cursor_local"));
+    expect(otherAdapter.status).toBe(404);
+    expect(otherAdapter.body.error).toBe("Only Claude Code and Codex can use the sign-in on this PC.");
+    expect(hostAiLogin.status).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reader who cannot create agents for the company", async () => {
+    mockAccessService.decide.mockResolvedValue({ allowed: false, reason: "deny_no_grant", explanation: "Not allowed by any grant" });
+    const res = await request(await createApp({ hostAiLogin })).get(hostLoginPath("claude_local"));
+    expect(res.status).toBe(403);
+    expect(hostAiLogin.status).not.toHaveBeenCalled();
+  });
+
+  it("starts a sign-in for a signed-in person and logs only the adapter and outcome", async () => {
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).post(hostLoginPath("claude_local", "/sign-in")).send({});
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.body.signIn.state).toBe("running");
+    expect(hostAiLogin.start).toHaveBeenCalledWith("claude_local");
+    expect(mockLogActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      companyId: COMPANY_1, action: "adapter.host_login_started", entityType: "company", entityId: COMPANY_1,
+      details: { adapterType: "claude_local", outcome: "running" },
+    }));
+  });
+
+  it("does not show an agent the person's account or sign-in page", async () => {
+    currentActor = { type: "agent", agentId: "agent-1", companyId: COMPANY_1, source: "agent_key" };
+    mockAgentService.getById.mockResolvedValueOnce({ id: "agent-1", companyId: COMPANY_1 });
+    const res = await request(await createApp({ hostAiLogin })).get(hostLoginPath("claude_local"));
+    expect(res.status).toBe(403);
+    expect(hostAiLogin.status).not.toHaveBeenCalled();
+  });
+
+  it("never lets an agent start, answer or cancel a sign-in", async () => {
+    currentActor = { type: "agent", agentId: "agent-1", companyId: COMPANY_1, source: "agent_key" };
+    const app = await createApp({ hostAiLogin });
+
+    for (const suffix of ["/sign-in", "/sign-in/code", "/sign-in/cancel"]) {
+      const res = await request(app).post(hostLoginPath("claude_local", suffix)).send({ code: "code" });
+      expect(res.status, suffix).toBe(403);
+    }
+    expect(hostAiLogin.start).not.toHaveBeenCalled();
+    expect(hostAiLogin.submitCode).not.toHaveBeenCalled();
+    expect(hostAiLogin.cancel).not.toHaveBeenCalled();
+    expect(mockLogActivity).not.toHaveBeenCalled();
+  });
+
+  it("passes the pasted code on, and refuses an empty one", async () => {
+    const app = await createApp({ hostAiLogin });
+
+    expect((await request(app).post(hostLoginPath("claude_local", "/sign-in/code")).send({ code: "  " })).status).toBe(400);
+    const res = await request(app).post(hostLoginPath("claude_local", "/sign-in/code")).send({ code: " the-code " });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(hostAiLogin.submitCode).toHaveBeenCalledWith("claude_local", "the-code");
+    expect(JSON.stringify(mockLogActivity.mock.calls)).not.toContain("the-code");
+  });
+
+  it("answers 409 when no sign-in waits for a code", async () => {
+    const { HostAiLoginConflictError } = await vi.importActual<typeof import("../services/host-ai-login.js")>("../services/host-ai-login.js");
+    hostAiLogin.submitCode.mockRejectedValue(new HostAiLoginConflictError("No sign-in is waiting for a code. Start the sign-in again."));
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).post(hostLoginPath("codex_local", "/sign-in/code")).send({ code: "code" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("No sign-in is waiting for a code. Start the sign-in again.");
+  });
+
+  it("cancels the running sign-in", async () => {
+    const app = await createApp({ hostAiLogin });
+
+    const res = await request(app).post(hostLoginPath("codex_local", "/sign-in/cancel")).send({});
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(hostAiLogin.cancel).toHaveBeenCalledWith("codex_local");
+    expect(mockLogActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      action: "adapter.host_login_cancelled", details: { adapterType: "codex_local", outcome: "cancelled" },
+    }));
   });
 });
 

@@ -32,6 +32,8 @@ export function buildCodexExecArgs(
     resumeSessionId?: string | null;
     skipGitRepoCheck?: boolean;
     networkAccess?: boolean;
+    /** The host's platform when the target is local; absent for remote targets. */
+    localPlatform?: NodeJS.Platform;
   } = {},
 ): BuildCodexExecArgsResult {
   const record = asRecord(config);
@@ -48,6 +50,11 @@ export function buildCodexExecArgs(
   if (!bypass && !explicitSandbox) {
     args.push("-c", 'sandbox_mode="workspace-write"');
     args.push("-c", `sandbox_workspace_write.network_access=${options.networkAccess !== false}`);
+  }
+  // A copied config.toml can select Windows' elevated sandbox, which raises an
+  // administrator prompt. The unelevated one needs prefer_mxc or it hangs.
+  if (!bypass && options.localPlatform === "win32") {
+    args.push("-c", 'windows.sandbox="unelevated"', "-c", "features.prefer_mxc=true");
   }
   // Codex rejects a repeated `--skip-git-repo-check` ("cannot be used multiple
   // times"). The adapter injects this flag for sandbox execution, so when an

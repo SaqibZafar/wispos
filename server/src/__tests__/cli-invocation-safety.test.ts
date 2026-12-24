@@ -854,8 +854,10 @@ describe("paperclipai CLI invocation safety", () => {
   // subdirectory, so it uses the module-resolved direct-exec form (see below).
 
   it("emits the onboard hint from the server startup banner", () => {
+    // No npx here: it fetches the upstream CLI, and desktop users never onboard.
     const source = read("server/src/startup-banner.ts");
-    expect(source).toContain("npx paperclipai onboard");
+    expect(source).toContain("`paperclipai onboard` creates it");
+    expect(source).not.toContain("npx paperclipai onboard");
     expect(source).not.toContain("pnpm paperclipai onboard");
     expect(source).not.toContain("pnpm exec paperclipai onboard");
   });

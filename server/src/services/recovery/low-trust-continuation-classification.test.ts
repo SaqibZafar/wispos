@@ -59,6 +59,14 @@ describe("low-trust preflight denial continuation", () => {
     expect(notice.metadata.recoveryResponsibility).toBe("user");
   });
 
+  it.each(["claude_auth_required", "codex_auth_required"])("shows the task thread a %s notice, because only a person can sign in", (errorCode) => {
+    const notice = buildStrandedRecoveryEscalationNotice({
+      recoveryActionId: "action-1", recoveryOwner: null, retryOffered: true,
+      sourceRun: { id: "run-1", status: "failed", errorCode },
+    });
+    expect(notice.metadata.recoveryResponsibility).toBe("user");
+  });
+
   it.each([
     "paperclip_runner_attachment_staging_not_authorized",
     "paperclip_runner_attachment_staging_count_denied",

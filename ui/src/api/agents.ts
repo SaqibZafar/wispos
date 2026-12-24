@@ -18,6 +18,8 @@ import type {
   AgentSkillSnapshot,
   AdapterEnvironmentTestResult,
   AdapterAuthSignalResponse,
+  HostAiLoginAdapterType,
+  HostAiLoginStatus,
   AdapterAuthSessionResponse,
   AdapterAuthSessionOwnerResponse,
   ClaudeSetupTokenSessionResponse,
@@ -131,6 +133,10 @@ function withCompanyScope(path: string, companyId?: string) {
 
 function agentPath(id: string, companyId?: string, suffix = "") {
   return withCompanyScope(`/agents/${encodeURIComponent(id)}${suffix}`, companyId);
+}
+
+function hostLoginPath(companyId: string, type: HostAiLoginAdapterType) {
+  return `/companies/${encodeURIComponent(companyId)}/adapters/${type}/host-login`;
 }
 
 export const agentsApi = {
@@ -289,7 +295,8 @@ export const agentsApi = {
     data: {
       adapterConfig: Record<string, unknown>;
       runner?: import("@paperclipai/shared").AgentRunnerChoice;
-      aiConnection?: import("@paperclipai/shared").AiRuntimeConnectionBinding;
+      /** null tests the sign-in on this PC instead of the saved agent's connection. */
+      aiConnection?: import("@paperclipai/shared").AiRuntimeConnectionBinding | null;
       agentId?: string;
       testCredentials?: Record<string, string>;
       environmentId?: string | null;
@@ -307,6 +314,14 @@ export const agentsApi = {
       `/companies/${encodeURIComponent(companyId)}/adapters/${encodeURIComponent(type)}/auth-signal${query}`,
     );
   },
+  getHostAiLogin: (companyId: string, type: HostAiLoginAdapterType, options?: RequestOptions) =>
+    api.get<HostAiLoginStatus>(hostLoginPath(companyId, type), options),
+  startHostAiLogin: (companyId: string, type: HostAiLoginAdapterType) =>
+    api.post<HostAiLoginStatus>(`${hostLoginPath(companyId, type)}/sign-in`, {}),
+  submitHostAiLoginCode: (companyId: string, type: HostAiLoginAdapterType, code: string) =>
+    api.post<HostAiLoginStatus>(`${hostLoginPath(companyId, type)}/sign-in/code`, { code }),
+  cancelHostAiLogin: (companyId: string, type: HostAiLoginAdapterType) =>
+    api.post<HostAiLoginStatus>(`${hostLoginPath(companyId, type)}/sign-in/cancel`, {}),
   invoke: (id: string, companyId?: string, data: AgentWakeRequest = {}) =>
     api.post<HeartbeatRun>(agentPath(id, companyId, "/heartbeat/invoke"), data),
   wakeup: (

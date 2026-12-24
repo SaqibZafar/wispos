@@ -66,6 +66,7 @@ const ACTIVITY_ROW_VERBS: Record<string, string> = {
   "issue.recovery_action_escalated": "escalated the recovery action on",
   "agent.created": "created",
   "agent.updated": "updated",
+  "agent.hire_created": "hired",
   "agent.paused": "paused",
   "agent.resumed": "resumed",
   "agent.error_cleared": "cleared error on",
@@ -109,6 +110,9 @@ const ACTIVITY_ROW_VERBS: Record<string, string> = {
   "company.archived": "archived",
   "company.reactivated": "reactivated",
   "company.budget_updated": "updated budget for",
+  "adapter.host_login_started": "started a sign-in on this PC",
+  "adapter.host_login_code_submitted": "entered a sign-in code on this PC",
+  "adapter.host_login_cancelled": "cancelled a sign-in on this PC",
   "audit.exported": "exported the agent audit log for",
   "tool_app.connected": "connected",
   "tool_app.oauth_connected": "connected credentials for",
@@ -535,6 +539,8 @@ export function formatActivityVerb(
     if (label) return `${label} on`;
   }
 
+  if (action === "agent.hire_created" && details?.requiresApproval === true) return "asked to hire";
+
   const outcomeLabel = formatInteractionOutcomeLabel(action, details);
   if (outcomeLabel) return `${outcomeLabel} on`;
 
@@ -546,7 +552,14 @@ export function formatActivityVerb(
   });
   if (structuredChange) return structuredChange;
 
-  return ACTIVITY_ROW_VERBS[action] ?? action.replace(/[._]/g, " ");
+  return ACTIVITY_ROW_VERBS[action] ?? rawActionLabel(action);
+}
+
+const rawActionLabel = (action: string) => action.replace(/[._]/g, " ");
+
+/** Whether an event has words for people. The others read as their action id. */
+export function hasActivityVerb(action: string, details?: Record<string, unknown> | null): boolean {
+  return formatActivityVerb(action, details) !== rawActionLabel(action);
 }
 
 export function formatIssueActivityAction(

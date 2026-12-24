@@ -8,7 +8,13 @@ import { AiConnectionField } from "./AiConnectionField";
 import { queryKeys } from "@/lib/queryKeys";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 vi.mock("@/pages/apps/AppLogo", () => ({ AppLogo: () => null }));
+vi.mock("./AiConnectionCredentialStep", () => ({
+  AiConnectionCredentialStep: ({ onUseHostLogin }: { onUseHostLogin?: () => void }) => (
+    <button type="button" disabled={!onUseHostLogin} onClick={onUseHostLogin}>Keep this PC’s sign-in</button>
+  ),
+}));
 
 const companyId = "company-1";
 const agentId = "agent-1";
@@ -206,5 +212,57 @@ describe("AiConnectionField", () => {
     });
     const alerts = [...container.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent?.replace(/\s+/g, " ").trim());
     expect(alerts).toEqual(["This connection does not support the current harness and model. Choose a compatible connection."]);
+  });
+
+  it("shows this PC's sign-in as chosen for an agent without a binding, and picks it from the Connect dialog", async () => {
+    queryClient.setQueryData(queryKeys.agents.hostLogin(companyId, "claude_local"), {
+      adapterType: "claude_local", signedIn: true, method: "subscription", account: "Test account", plan: "Max", error: null,
+      signIn: { state: "idle", url: null, acceptsCode: false, error: null },
+    });
+    const onUseHostLogin = vi.fn();
+    const onChange = vi.fn();
+    function Harness() {
+      const [value, setValue] = useState<AiRuntimeConnectionBinding | undefined>({ mode: "shared", provider: "anthropic", method: "api_key", connectionId, grantId });
+      return (
+        <QueryClientProvider client={queryClient}>
+          <AiConnectionField companyId={companyId} agentId={agentId} agentName="Leela" adapterType="claude_local" value={value} legacy
+            onChange={(next) => { setValue(next); onChange(next); }}
+            onUseHostLogin={() => { setValue(undefined); onUseHostLogin(); }} />
+        </QueryClientProvider>
+      );
+    }
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    expect(container.textContent).not.toContain("Test account");
+
+    const trigger = container.querySelector<HTMLElement>('[role="combobox"][aria-label="Connection"]')!;
+    await act(async () => {
+      trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const connect = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.includes("Connect an account"));
+    await act(async () => {
+      connect!.click();
+    });
+    const keep = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((el) => el.textContent === "Keep this PC’s sign-in");
+    expect(keep?.disabled).toBe(false);
+    await act(async () => {
+      keep!.click();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(onUseHostLogin).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    // No legacy "choose a managed connection" notice: the PC sign-in is the agent's connection now.
+    expect(container.textContent).not.toContain("Choose a managed connection");
+    expect(container.querySelector('[role="combobox"]')?.textContent).toBe("This PC’s sign-in");
+    expect(container.textContent).toContain("Test account");
+    expect(container.textContent).toContain("Max plan");
   });
 });

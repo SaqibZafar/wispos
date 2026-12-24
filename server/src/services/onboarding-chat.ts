@@ -57,7 +57,7 @@ export async function prepareOnboardingGreeting(db: Db, issueId: string, agentNa
     if (legacy) return { started: false, runId: legacy.runId };
 
     const comment = await issueService(db).addComment(issue.id,
-      `Welcome to Paperclip! I’m ${agentName}, your first agent teammate.`, {},
+      `Welcome to WispOS! I’m ${agentName}, your first agent teammate.`, {},
       { metadata: { version: 1, sections: [], onboardingWelcomeAgentId: issue.conversationAgentId } }, tx);
     await logActivity(store, {
       companyId: issue.companyId, actorType: "system", actorId: "onboarding",

@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   createAiConnection: vi.fn(),
   listAiConnections: vi.fn(),
   healthGet: vi.fn(),
+  getHostAiLogin: vi.fn(),
 }));
 
 vi.mock("@/context/CompanyContext", () => ({
@@ -57,6 +58,7 @@ vi.mock("@/api/agents", () => ({
     getClaudeOAuthTokenStatus: async () => null,
     getActiveAdapterAuthLoginSession: vi.fn().mockRejectedValue({ status: 404 }),
     getActiveClaudeSetupTokenLoginSession: vi.fn().mockRejectedValue({ status: 404 }),
+    getHostAiLogin: mocks.getHostAiLogin,
   },
 }));
 vi.mock("@/api/environments", () => ({
@@ -460,6 +462,48 @@ describe("AgentBasicsDialog single-modal New Agent flow", () => {
       customSetting: true,
       aiConnection: { provider: "anthropic", method: "api_key", mode: "responsible_user" },
     });
+  });
+
+  it("hires on the sign-in already on this PC with no AI connection and no saved login", async () => {
+    mocks.healthGet.mockResolvedValue({
+      status: "ok", deploymentMode: "local_trusted", localAiLoginSupported: true, hostAiLoginSupported: true,
+    });
+    mocks.getHostAiLogin.mockResolvedValue({
+      adapterType: "claude_local", signedIn: true, method: "subscription", account: "owner@example.test", plan: "Max", error: null,
+      signIn: { state: "idle", url: null, acceptsCode: false, error: null },
+    });
+    mocks.getAgent.mockResolvedValueOnce({
+      id: "draft-pc", companyId: "company-1", name: "Nova", role: "ceo", status: "paused", pauseReason: "setup",
+      lifecycleState: "ready", adapterType: "claude_local", defaultEnvironmentId: null, metadata: { setupAdapterPending: false },
+      adapterConfig: { env: { CUSTOM_FLAG: { type: "plain", value: "keep-me" }, CLAUDE_CODE_OAUTH_TOKEN: { type: "plain", value: "stale" } } },
+      runtimeConfig: { customSetting: true, aiConnection: { provider: "anthropic", method: "subscription", mode: "responsible_user" } },
+    });
+    const onComplete = vi.fn();
+    flushSync(() => {
+      root.render(
+        <QueryClientProvider client={makeClient()}>
+          <AgentBasicsDialog open setupAgentId="draft-pc" initialName="Nova" initialAdapter="claude_local"
+            initialStep="connect" onClose={() => {}} onComplete={onComplete} />
+        </QueryClientProvider>,
+      );
+    });
+
+    await vi.waitFor(() => expect(findButton("Use this account")?.disabled).toBe(false));
+    expect(document.body.textContent).toContain("owner@example.test");
+    expect(onComplete).not.toHaveBeenCalled();
+    flushSync(() => findButton("Use this account")!.click());
+
+    await vi.waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    const hireBody = mocks.hireAgent.mock.calls.at(-1)![1] as {
+      adapterConfig: { env?: Record<string, unknown> };
+      runtimeConfig: Record<string, unknown>;
+      applyStoredClaudeLogin?: boolean;
+    };
+    expect(hireBody.runtimeConfig).toMatchObject({ customSetting: true });
+    expect(hireBody.runtimeConfig).not.toHaveProperty("aiConnection");
+    expect(hireBody.adapterConfig.env).toEqual({ CUSTOM_FLAG: { type: "plain", value: "keep-me" } });
+    expect(hireBody.applyStoredClaudeLogin).toBeUndefined();
+    expect(mocks.createAiConnection).not.toHaveBeenCalled();
   });
 
   it("offers an auto-enabled managed AI harness tile and hires directly without a connect step", async () => {

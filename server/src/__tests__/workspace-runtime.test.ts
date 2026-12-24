@@ -35,6 +35,7 @@ import {
 import {
   buildWorkspaceRuntimeDesiredStatePatch,
   cleanupExecutionWorkspaceArtifacts,
+  worktreeFolderFor,
   ensurePersistedExecutionWorkspaceAvailable,
   ensureServerWorkspaceLinksCurrent,
   ensureRuntimeServicesForRun,
@@ -1753,6 +1754,23 @@ process.stderr.write(${JSON.stringify(stderr)}, () => { process.exitCode = ${cod
     );
     expect(realized.branchName?.includes("/")).toBe(false);
     expect(path.basename(realized.cwd)).toBe(realized.branchName);
+  });
+
+  it.skipIf(process.platform !== "win32")("shortens a worktree folder that Git could not use on Windows", async () => {
+    const repoRoot = await createTempRepo();
+    const worktreeParentDir = path.join(repoRoot, "w".repeat(Math.max(1, 170 - repoRoot.length)));
+    const realized = await realizeExecutionWorkspace({
+      base: { baseCwd: repoRoot, source: "project_primary", projectId: "project-1", workspaceId: "workspace-1", repoUrl: null, repoRef: "HEAD" },
+      config: { workspaceStrategy: { type: "git_worktree", branchTemplate: "{{issue.identifier}}-{{slug}}", worktreeParentDir } },
+      issue: { id: "issue-long", identifier: "PAP-992", title: "a very long task title ".repeat(8) },
+      agent: { id: "agent-1", name: "Codex Coder", companyId: "company-1" },
+    });
+    expect(path.join(worktreeParentDir, realized.branchName!).length).toBeGreaterThan(215);
+    expect(realized.cwd.length).toBeLessThanOrEqual(215);
+    expect(path.dirname(realized.cwd)).toBe(worktreeParentDir);
+    await expect(readGit(realized.cwd, ["branch", "--show-current"])).resolves.toBe(realized.branchName);
+    // Two long branches that share a beginning keep separate folders.
+    expect(worktreeFolderFor(worktreeParentDir, `${realized.branchName}-b`)).not.toBe(realized.cwd);
   });
 
   it("preserves intentional slashes and dots from the branch template", async () => {
@@ -3998,6 +4016,23 @@ process.stderr.write(${JSON.stringify(stderr)}, () => { process.exitCode = ${cod
     });
   });
 
+  it.skipIf(process.platform !== "win32")("keeps a runtime directory that contains the project under another drive-letter case", async () => {
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-cleanup-case-")));
+    const project = path.join(root, "project");
+    await fs.mkdir(project);
+    const cleanup = await cleanupExecutionWorkspaceArtifacts({
+      workspace: {
+        companyId: "company-1", id: "execution-workspace-case", cwd: root[0]!.toLowerCase() + root.slice(1), providerType: "local_fs",
+        providerRef: null, branchName: null, repoUrl: null, baseRef: null, projectId: "project-1", projectWorkspaceId: "workspace-1",
+        sourceIssueId: "issue-1", metadata: { createdByRuntime: true },
+      },
+      projectWorkspace: { cwd: root[0]!.toUpperCase() + project.slice(1), cleanupCommand: null },
+    });
+    expect(cleanup.warnings).toEqual([expect.stringContaining("contains the project workspace")]);
+    expect(existsSync(project)).toBe(true);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
   it("finishes cleanup with a saved command skipped and recorded when the managed sandbox is required", async () => {
     const repoRoot = await createTempRepo();
     const marker = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-cleanup-marker-")), "ran");
@@ -5736,10 +5771,8 @@ describe("resolveShell (shell fallback)", () => {
     expect(resolveShell()).toBe("/bin/sh");
   });
 
-  it("falls back to sh (bare) on Windows when SHELL is unset", () => {
-    delete process.env.SHELL;
-    Object.defineProperty(process, "platform", { value: "win32" });
-    expect(resolveShell()).toBe("sh");
+  it("falls back to Git Bash on Windows when SHELL is unset", () => {
+    expect(resolveShell("win32", { CLAUDE_CODE_GIT_BASH_PATH: process.execPath })).toBe(process.execPath);
   });
 
   it("treats empty SHELL as unset and uses platform fallback", () => {
@@ -5749,9 +5782,7 @@ describe("resolveShell (shell fallback)", () => {
   });
 
   it("treats whitespace-only SHELL as unset and uses platform fallback", () => {
-    process.env.SHELL = "   ";
-    Object.defineProperty(process, "platform", { value: "win32" });
-    expect(resolveShell()).toBe("sh");
+    expect(resolveShell("win32", { SHELL: "   ", CLAUDE_CODE_GIT_BASH_PATH: process.execPath })).toBe(process.execPath);
   });
 
   it("falls back when SHELL points to a missing absolute path", () => {

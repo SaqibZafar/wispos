@@ -97,7 +97,7 @@ export function AppsConnect({ byoOnly = false, credentialSource = "paperclip_vau
     if (connectionId && grantId) return <div className="space-y-4"><p role="status">This account is connected.</p><Button onClick={() => navigate(`/apps/${connectionId}/permissions`)}>View connection</Button></div>;
     return <AiConnectionCredentialStep key={aiLoginId} companyId={selectedCompanyId} {...intent}
       agentIds={intent.agentIds ?? []} allAgents={intent.allAgents ?? false} initialMethod={intent.method} fixedMethod
-      environmentId={environmentId} hideName onCancel={() => navigate("/apps")}
+      environmentId={environmentId} hideName onCancel={() => navigate("/apps")} onUseHostLogin={() => navigate("/apps")}
       onComplete={binding => navigate(`/apps/${binding.connectionId}/permissions`)} />;
   }
   if ((aiReconnectRequested || pluginProviderRequested) && (aiAccountsView.kind === "loading" || aiAccountsView.kind === "reconnecting")) return <p role="status">Loading connection…</p>;
@@ -129,6 +129,7 @@ export function AppsConnect({ byoOnly = false, credentialSource = "paperclip_vau
       initialPluginKey={pluginProvider?.pluginKey}
       providerLabel={preset?.label ?? pluginProvider?.name}
       onCancel={() => navigate("/apps")}
+      onUseHostLogin={() => navigate("/apps")}
       onComplete={binding => navigate(`/apps/${binding.connectionId}/permissions`)}
     />
   );

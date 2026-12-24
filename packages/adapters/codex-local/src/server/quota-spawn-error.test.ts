@@ -78,6 +78,7 @@ describe("CodexRpcClient spawn failures", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (isolatedCodexHome) {
       try {
         fs.rmSync(isolatedCodexHome, { recursive: true, force: true });
@@ -104,10 +105,12 @@ describe("CodexRpcClient spawn failures", () => {
       if (args.includes("untrusted")) return createChildThatErrorsOnMicrotask(new Error("invalid approval policy"));
       return child;
     });
+    // The bridge honours CODEX_PATH, so the probe starts the same Codex.
+    vi.stubEnv("CODEX_PATH", "/opt/codex/bin/codex");
 
     const result = await fetchCodexRpcQuota();
     expect(result.windows).toEqual([expect.objectContaining({ usedPercent: 37 })]);
-    expect(mockSpawn).toHaveBeenCalledWith("codex", ["-s", "read-only", "-a", "on-request", "app-server"], expect.any(Object));
+    expect(mockSpawn).toHaveBeenCalledWith("/opt/codex/bin/codex", ["-s", "read-only", "-a", "on-request", "app-server"], expect.any(Object));
     expect(stdin.write.mock.calls.map(([line]) => JSON.parse(line).method)).toEqual([
       "initialize", "initialized", "account/rateLimits/read", "account/read",
     ]);

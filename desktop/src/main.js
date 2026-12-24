@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const { VoiceEngine, serveVoice } = require("./voice/engine.js");
+const { writeAgentShims, withPathFirst } = require("./agent-shims.js");
 
 const PORT = Number(process.env.PORT || 3100);
 const APP_URL = `http://localhost:${PORT}`;
@@ -203,14 +204,20 @@ function startServer(root, node) {
 
   // System Node can't read inside app.asar; the host script ships unpacked.
   const hostScript = path.join(__dirname, "server-host.mjs").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
-  serverProcess = fork(hostScript, [entry], {
+  const shimDir = path.join(app.getPath("userData"), "bin");
+  try {
+    writeAgentShims(shimDir, root, node.path);
+  } catch (err) {
+    log(`could not write the paperclipai command for agents to ${shimDir}: ${err.message}`);
+  }
+  serverProcess = fork(hostScript, [entry, root], {
     cwd: path.join(root, "server"),
     execPath: node.path,
     execArgv: ["--import", "tsx"],
     silent: true,
     windowsHide: true,
     env: {
-      ...process.env,
+      ...withPathFirst(process.env, shimDir),
       ELECTRON_RUN_AS_NODE: undefined,
       NODE_ENV: "production",
       SERVE_UI: "true",

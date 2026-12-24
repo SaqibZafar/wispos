@@ -26,6 +26,7 @@ import {
   DEFAULT_ACP_ENGINE_PERMISSION_MODE,
   DEFAULT_ACP_ENGINE_WARM_HANDLE_IDLE_MS,
 } from "@paperclipai/adapter-utils/acpx-engine/constants";
+import { findAncestorBin } from "@paperclipai/adapter-utils/acpx-engine/ancestor-bin";
 import type {
   AcpxEngineExecutorOptions,
   AcpxRemoteManagedHomeContext,
@@ -41,11 +42,12 @@ import {
   parseObject,
 } from "@paperclipai/adapter-utils/server-utils";
 import { createWorkspaceRestoreTeardown } from "@paperclipai/adapter-utils/workspace-restore-teardown";
-import { normalizeCodexModel } from "../index.js";
+import { normalizeCodexModel, resolveCodexLocalCliPolicy } from "../index.js";
 import { classifyCodexAuthRefreshFailure, extractCodexRetryNotBefore } from "./parse.js";
 import { copyBackCodexAuth } from "./codex-auth-copyback.js";
 import {
   buildCodexHomeRefreshProvision,
+  codexAuthLinkCheck,
   evaluateCodexCredentialReadiness,
   resolveSharedCodexHomeDir,
   stageCodexHomeForSync,
@@ -123,7 +125,51 @@ function firstNonEmptyString(...values: unknown[]): string | undefined {
   return undefined;
 }
 
-export function buildCodexAcpConfig(config: Record<string, unknown>): Record<string, unknown> {
+const CODEX_ACP_FULL_ACCESS_MODE = "agent-full-access";
+
+/**
+ * On a local Windows host the ACP bridge would otherwise start in its
+ * sandboxed "agent" mode whatever the agent's permission says, and the copied
+ * config.toml may select the elevated sandbox, which raises an administrator
+ * prompt for every new agent home. Both settings live in the adapter env, so
+ * they are part of the session fingerprint: a changed permission never
+ * resumes a session started under the old one.
+ */
+function codexWindowsPermissionEnv(
+  config: Record<string, unknown>,
+  env: Record<string, unknown>,
+  networkAccess: boolean,
+): Record<string, string> {
+  const configuredMode = typeof env.INITIAL_AGENT_MODE === "string" && env.INITIAL_AGENT_MODE.trim()
+    ? env.INITIAL_AGENT_MODE.trim()
+    : null;
+  const bypass = resolveCodexLocalCliPolicy(config, { networkAccess }).bypass;
+  if (configuredMode === CODEX_ACP_FULL_ACCESS_MODE || (!configuredMode && bypass)) {
+    return configuredMode ? {} : { INITIAL_AGENT_MODE: CODEX_ACP_FULL_ACCESS_MODE };
+  }
+  // A secret reference resolves later; it stays exactly as configured.
+  if (env.CODEX_CONFIG !== undefined && typeof env.CODEX_CONFIG !== "string") return {};
+  let existing: Record<string, unknown> = {};
+  try {
+    existing = parseObject(JSON.parse(typeof env.CODEX_CONFIG === "string" ? env.CODEX_CONFIG : "{}"));
+  } catch {
+    // The engine also ignores an invalid user CODEX_CONFIG.
+  }
+  // Without prefer_mxc the unelevated sandbox hangs on commands.
+  return {
+    CODEX_CONFIG: JSON.stringify({
+      ...existing,
+      windows: { ...parseObject(existing.windows), sandbox: "unelevated" },
+      features: { ...parseObject(existing.features), prefer_mxc: true },
+    }),
+  };
+}
+
+/** `localPlatform` is the host's platform when the target is local; absent for remote targets. */
+export function buildCodexAcpConfig(
+  config: Record<string, unknown>,
+  options: { localPlatform?: NodeJS.Platform } = {},
+): Record<string, unknown> {
   const agentCommand = firstNonEmptyString(config.agentCommand, config.acpAgentCommand);
   const stateDir = firstNonEmptyString(config.stateDir, config.acpStateDir);
   const mode = firstNonEmptyString(config.mode, config.acpMode) ?? DEFAULT_ACP_ENGINE_MODE;
@@ -153,7 +199,11 @@ export function buildCodexAcpConfig(config: Record<string, unknown>): Record<str
 
   return {
     ...config,
-    env: { ...env, PAPERCLIP_CODEX_ACP_NETWORK_ACCESS: String(networkAccess) },
+    env: {
+      ...env,
+      PAPERCLIP_CODEX_ACP_NETWORK_ACCESS: String(networkAccess),
+      ...(options.localPlatform === "win32" ? codexWindowsPermissionEnv(config, env, networkAccess) : {}),
+    },
     agent: "codex",
     mode,
     permissionMode,
@@ -394,9 +444,13 @@ export function createCodexAcpExecutor(options: CodexAcpExecutorOptions = {}): C
       currentExecutor = createAcpxEngineExecutor(withCodexAcpDefaults(options));
       executor = currentExecutor;
     }
+    const target = readAdapterExecutionTarget({
+      executionTarget: ctx.executionTarget,
+      legacyRemoteExecution: ctx.executionTransport?.remoteExecution,
+    });
     const result = await currentExecutor({
       ...ctx,
-      config: buildCodexAcpConfig(ctx.config),
+      config: buildCodexAcpConfig(ctx.config, { localPlatform: target?.kind === "remote" ? undefined : process.platform }),
     });
     return withCodexAuthRefreshFailureClassification(result);
   };
@@ -437,17 +491,6 @@ async function findCommandOnPath(binName: string): Promise<string | null> {
     }
   }
   return null;
-}
-
-async function findAncestorBin(startDir: string, binName: string): Promise<string | null> {
-  let current = path.resolve(startDir);
-  while (true) {
-    const candidate = path.join(current, "node_modules", ".bin", binName);
-    if (await pathExists(candidate)) return candidate;
-    const parent = path.dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
 }
 
 async function commandIsResolvable(
@@ -625,6 +668,8 @@ export async function testCodexAcpEnvironment(
       configuredCodexHome,
       configuredApiKey,
     });
+    const linkCheck = await codexAuthLinkCheck(credentialReadiness);
+    if (linkCheck) checks.push(linkCheck);
 
     if (credentialReadiness.ready && credentialReadiness.authMode === "api") {
       checks.push({

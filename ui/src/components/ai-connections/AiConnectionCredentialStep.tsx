@@ -43,6 +43,10 @@ type Props = {
   defaults?: ReactNode;
   disabled?: boolean;
   onComplete: (result: { connectionId: string; grantId: string; method: AiAuthMethod }) => void;
+  /** The person keeps the Claude Code or Codex sign-in on this PC; nothing is saved. */
+  onUseHostLogin?: () => void;
+  /** Without `onUseHostLogin`: what to do instead on a PC whose own sign-in agents use. */
+  hostLoginNote?: ReactNode;
   onCancel: () => void;
 };
 
@@ -52,7 +56,7 @@ export function AiConnectionCredentialStep(props: Props) {
   return <SubscriptionConnectionStep {...props} />;
 }
 
-function SubscriptionConnectionStep({ defaultAccountDialog, connectPage, renderPageIntro, providerDialog, onOtherModels, advancedProviders, companyId, provider, initialMethod, fixedMethod, connectionId, name: initialName, hideName, nameForMethod, ownership, agentIds, allAgents, environmentId: suppliedEnvironmentId, loginAgentId, onComplete, onCancel, defaults, disabled }: Props) {
+function SubscriptionConnectionStep({ defaultAccountDialog, connectPage, renderPageIntro, providerDialog, onOtherModels, advancedProviders, companyId, provider, initialMethod, fixedMethod, connectionId, name: initialName, hideName, nameForMethod, ownership, agentIds, allAgents, environmentId: suppliedEnvironmentId, loginAgentId, onComplete, onUseHostLogin, hostLoginNote, onCancel, defaults, disabled }: Props) {
   const [name, setName] = useState(initialName);
   const [draftMethod, setDraftMethod] = useState<"subscription" | "api">(initialMethod === "api_key" ? "api" : "subscription");
   const [draftKey, setDraftKey] = useState("");
@@ -152,6 +156,8 @@ function SubscriptionConnectionStep({ defaultAccountDialog, connectPage, renderP
         intent,
         nameForMethod,
         onOtherModels,
+        onUseHostLogin,
+        hostLoginNote,
         onComplete: (result) => {
           void client.invalidateQueries({ queryKey: queryKeys.aiConnections.all(companyId) });
           void client.invalidateQueries({ queryKey: ["tools"] });

@@ -14,6 +14,7 @@ import {
 } from "./local-process-sandbox.js";
 import { buildSshSpawnTarget, type SshRemoteExecutionSpec } from "./ssh.js";
 import { redactCommandText } from "./command-redaction.js";
+import { killWindowsProcessTree, quoteWindowsCmdCommandLine, windowsWorkingFolderError } from "./windows-process.js";
 import { boundExecutionContinuationForPrompt, continuationPromptOmissionNote } from "./execution-continuation-bounds.js";
 export { boundInteractionResponsesForRunnerTurn, continuationMessageRevisions, runnerCommandBytes } from "./execution-continuation-bounds.js";
 
@@ -112,6 +113,8 @@ interface SpawnTarget {
   env?: Record<string, string | undefined>;
   cleanup?: () => Promise<void>;
   stdinPrefix?: string;
+  /** cmd.exe parses its own command line; Node must pass it unquoted. */
+  windowsVerbatimArguments?: boolean;
 }
 
 type RemoteExecutionSpec = SshRemoteExecutionSpec;
@@ -137,9 +140,10 @@ function resolveProcessGroupId(child: ChildProcess) {
 export function signalRunningProcess(
   running: Pick<RunningProcess, "child" | "processGroupId">,
   signal: NodeJS.Signals,
+  platform: NodeJS.Platform = process.platform,
 ) {
   if (
-    process.platform !== "win32" &&
+    platform !== "win32" &&
     running.processGroupId &&
     running.processGroupId > 0
   ) {
@@ -153,9 +157,18 @@ export function signalRunningProcess(
   // Gate on real liveness: `child.killed` only means a signal was sent, not that
   // the process exited, so escalating on it would suppress a follow-up SIGKILL.
   // `exitCode`/`signalCode` are null until the child actually closes.
-  if (running.child.exitCode === null && running.child.signalCode === null) {
-    running.child.kill(signal);
+  const alive = () => running.child.exitCode === null && running.child.signalCode === null;
+  if (!alive()) return;
+  // Windows has no process groups: end the tree, or the CLI a .cmd wrapper
+  // started keeps working on the person's files.
+  const pid = running.child.pid;
+  if (platform === "win32" && typeof pid === "number" && pid > 0) {
+    void killWindowsProcessTree(pid).then((ended) => {
+      if (!ended && alive()) running.child.kill(signal);
+    });
+    return;
   }
+  running.child.kill(signal);
 }
 
 const RUNNING_PROCESSES_KEY: unique symbol = Symbol.for("paperclipai.adapter-utils.runningProcesses");
@@ -3757,13 +3770,17 @@ export function refreshPaperclipWorkspaceEnvForExecution(input: {
   return shapedWorkspaceEnv;
 }
 
+// The server's own secrets: with them an agent could sign sessions or open the
+// database, past its agent key. An agent that needs one sets it in its config.
+const SERVER_SECRET_ENV_KEYS = new Set(["BETTER_AUTH_SECRET", "DATABASE_URL"]);
+
 export function sanitizeInheritedPaperclipEnv(
   baseEnv: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...baseEnv };
   delete env.PAPERCLIPAI_CMD;
   for (const key of Object.keys(env)) {
-    if (AGENT_IDENTITY_ENV_KEYS.includes(key.toUpperCase())) {
+    if (AGENT_IDENTITY_ENV_KEYS.includes(key.toUpperCase()) || SERVER_SECRET_ENV_KEYS.has(key.toUpperCase())) {
       delete env[key];
       continue;
     }
@@ -3859,12 +3876,6 @@ export async function resolveCommandForLogs(
   return (await resolveCommandPath(command, cwd, env)) ?? command;
 }
 
-function quoteForCmd(arg: string) {
-  if (!arg.length) return '""';
-  const escaped = arg.replace(/"/g, '""');
-  return /[\s"&<>|^()]/.test(escaped) ? `"${escaped}"` : escaped;
-}
-
 export function sanitizeSshRemoteEnv(
   env: Record<string, string>,
   inheritedEnv: NodeJS.ProcessEnv = process.env,
@@ -3950,13 +3961,10 @@ async function resolveSpawnTarget(
     // Always use cmd.exe for .cmd/.bat wrappers. Some environments override
     // ComSpec to PowerShell, which breaks cmd-specific flags like /d /s /c.
     const shell = resolveWindowsCmdShell(env);
-    const commandLine = [
-      quoteForCmd(executable),
-      ...args.map(quoteForCmd),
-    ].join(" ");
     return {
       command: shell,
-      args: ["/d", "/s", "/c", commandLine],
+      args: ["/d", "/s", "/c", `"${quoteWindowsCmdCommandLine(path.win32.normalize(executable), args)}"`],
+      windowsVerbatimArguments: true,
     };
   }
 
@@ -4643,13 +4651,24 @@ export function writePaperclipSkillSyncPreference(
   return next;
 }
 
+/** Links a skill folder. Windows gets a junction, which needs no symlink permission (Developer Mode). */
+export function symlinkSkillDirectory(
+  source: string,
+  target: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
+  return platform === "win32"
+    ? fs.symlink(path.resolve(source), target, "junction")
+    : fs.symlink(source, target);
+}
+
 export async function ensurePaperclipSkillSymlink(
   source: string,
   target: string,
   linkSkill: (source: string, target: string) => Promise<void> = (
     linkSource,
     linkTarget,
-  ) => fs.symlink(linkSource, linkTarget),
+  ) => symlinkSkillDirectory(linkSource, linkTarget),
 ): Promise<"created" | "repaired" | "skipped"> {
   const existing = await fs.lstat(target).catch(() => null);
   if (!existing) {
@@ -5073,13 +5092,25 @@ export async function runChildProcess(
         for (const [key, value] of Object.entries(childEnv)) {
           if (value === undefined) delete childEnv[key];
         }
+        const spawnCwd = target.cwd ?? opts.cwd;
+        const cwdError = windowsWorkingFolderError(spawnCwd);
+        if (cwdError) {
+          void target.cleanup?.();
+          reject(cwdError);
+          return;
+        }
         const child = spawn(target.command, target.args, {
-          cwd: target.cwd ?? opts.cwd,
+          cwd: spawnCwd,
           env: childEnv,
           detached: process.platform !== "win32",
           shell: false,
           stdio: [processStdin != null ? "pipe" : "ignore", "pipe", "pipe"],
+          windowsVerbatimArguments: target.windowsVerbatimArguments,
         }) as ChildProcessWithEvents;
+        // A failed start also fails the output pipes; the "error" event below
+        // reports it, so a pipe error must never escape as an uncaught one.
+        child.stdout?.on("error", () => {});
+        child.stderr?.on("error", () => {});
         const startedAt = new Date().toISOString();
         const processGroupId = resolveProcessGroupId(child);
 

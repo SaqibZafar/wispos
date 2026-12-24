@@ -17,6 +17,17 @@ describe("buildCodexExecArgs", () => {
     expect(buildCodexExecArgs(config).args).toEqual(args);
   });
 
+  it("keeps a sandboxed local Windows run off the elevated sandbox", () => {
+    const { args } = buildCodexExecArgs({ dangerouslyBypassApprovalsAndSandbox: false }, { localPlatform: "win32" });
+    expect(args.join(" ")).toContain('-c windows.sandbox="unelevated" -c features.prefer_mxc=true');
+    for (const config of [{}, { dangerouslyBypassApprovalsAndSandbox: false }]) {
+      for (const localPlatform of [undefined, "linux"] as const) {
+        expect(buildCodexExecArgs(config, { localPlatform }).args).toEqual(buildCodexExecArgs(config).args);
+      }
+    }
+    expect(buildCodexExecArgs({}, { localPlatform: "win32" }).args).toEqual(buildCodexExecArgs({}).args);
+  });
+
   it.each([null, "existing-session"])("defaults direct and resumed launches to full bypass (%s)", (resumeSessionId) => {
     const { args } = buildCodexExecArgs({}, { resumeSessionId });
     expect(args).toContain("--dangerously-bypass-approvals-and-sandbox");

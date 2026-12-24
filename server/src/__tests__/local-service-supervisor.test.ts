@@ -5,6 +5,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { startWindowsProcessTree, windowsPidAlive } from "@paperclipai/adapter-utils/test-support/windows-process-tree";
 import {
   resetRuntimeServicesForTests,
   startRuntimeServicesForWorkspaceControl,
@@ -138,6 +139,29 @@ describe("local service supervision", () => {
       });
     }
   });
+
+  it.skipIf(process.platform !== "win32")("ends the programs a cmd.exe wrapper started on Windows", async () => {
+    const tree = await startWindowsProcessTree();
+    try {
+      await terminateLocalService({ pid: tree.wrapper.pid!, processGroupId: null }, { forceAfterMs: 1_000 });
+      expect(windowsPidAlive(tree.grandchildPid)).toBe(false);
+    } finally {
+      await tree.cleanup();
+    }
+  }, 15_000);
+
+  it.skipIf(process.platform !== "win32")("leaves a program alone that got the id of an ended process", async () => {
+    const child = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" });
+    try {
+      const pid = child.pid!;
+      await terminateLocalService({ pid, processGroupId: null, lastSeenAt: new Date(Date.now() - 60_000).toISOString() });
+      expect(windowsPidAlive(pid)).toBe(true);
+      await terminateLocalService({ pid, processGroupId: null, lastSeenAt: new Date().toISOString() });
+      expect(windowsPidAlive(pid)).toBe(false);
+    } finally {
+      child.kill();
+    }
+  }, 20_000);
 
   it("recognizes a pnpm command after the launcher becomes pnpm.cjs", () => {
     expect(doesLocalServiceCommandLineMatch({

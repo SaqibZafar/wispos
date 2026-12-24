@@ -3,6 +3,7 @@ import { assertHostProcessAllowed } from "./host-process-policy.js";
 import { ownRemoteCommandEnvironment, remoteSetupEnvironment } from "./remote-command-environment.js";
 import fs from "node:fs/promises";
 import { execFile } from "node:child_process";
+import { assertWindowsWorkingFolderLength } from "./windows-process.js";
 import { promisify } from "node:util";
 import net from "node:net";
 import os from "node:os";
@@ -1944,6 +1945,7 @@ printf '\0PAPERCLIP_GIT_CONTEXT_END\0'
       sandboxGitHubEnvCache.set(sandboxCacheKey, { discovered: { ...discovered }, cachedAtMs: Date.now() });
     }
   } else {
+    assertWindowsWorkingFolderLength(input.cwd);
     const result = await promisify(execFile)(process.execPath, args, { cwd: input.cwd, timeout: 15_000, maxBuffer: 1024 * 1024 });
     try { discovered = JSON.parse(result.stdout.split("\0")[1] ?? ""); }
     catch { throw gitContextUnavailable("the probe output was not valid"); }

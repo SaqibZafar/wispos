@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import {
   CODEX_SYNC_ALLOWLIST,
   buildCodexHomeRefreshProvision,
+  codexAuthLinkCheck,
   codexHomeHasUsableAuth,
   ensureSymlink,
   evaluateCodexCredentialReadiness,
@@ -203,6 +204,45 @@ describe("codex managed home", () => {
       expect((await fs.lstat(target)).isSymbolicLink()).toBe(true);
       expect(await fs.readFile(target, "utf8")).toBe('{"token":"fresh"}');
     } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ensureSymlink: asks for Developer Mode instead of copying auth.json when Windows refuses the link", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-ensure-symlink-eperm-"));
+    const symlink = vi.spyOn(fs, "symlink").mockRejectedValue(Object.assign(new Error("operation not permitted"), { code: "EPERM" }));
+    try {
+      const source = path.join(root, "live-source.json");
+      const target = path.join(root, "auth.json");
+      await fs.writeFile(source, '{"token":"fresh"}', "utf8");
+
+      await expect(ensureSymlink(target, source, "win32")).rejects.toThrow("Turn on Developer Mode");
+      await expect(fs.lstat(target)).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      symlink.mockRestore();
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reports during the environment test that Windows refuses the sign-in link", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-codex-link-check-"));
+    try {
+      const sharedSourceHome = path.join(root, "shared");
+      await fs.mkdir(sharedSourceHome);
+      await fs.writeFile(path.join(sharedSourceHome, "auth.json"), "{}", "utf8");
+      const readiness = { managed: true, authMode: "subscription" as const, ready: true, effectiveHome: path.join(root, "managed"), sharedSourceHome };
+      vi.spyOn(fs, "symlink").mockRejectedValue(Object.assign(new Error("not permitted"), { code: "EPERM" }));
+
+      expect(await codexAuthLinkCheck(readiness, "win32")).toMatchObject({
+        code: "codex_auth_link_not_allowed", level: "error", message: expect.stringContaining("Turn on Developer Mode"),
+      });
+      expect(await codexAuthLinkCheck({ ...readiness, authMode: "api" }, "win32")).toBeNull();
+      expect(await codexAuthLinkCheck({ ...readiness, managed: false }, "win32")).toBeNull();
+      expect(await codexAuthLinkCheck(readiness, "linux")).toBeNull();
+      vi.mocked(fs.symlink).mockResolvedValue(undefined);
+      expect(await codexAuthLinkCheck(readiness, "win32")).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
       await fs.rm(root, { recursive: true, force: true });
     }
   });

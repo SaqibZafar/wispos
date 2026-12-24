@@ -50,6 +50,7 @@ let capturedCredentialProps: {
   agentIds?: string[];
   ownership?: string;
   onOtherModels?: () => void;
+  onUseHostLogin?: () => void;
   onComplete?: (result: { connectionId: string; grantId: string; method: "subscription" | "api_key" }) => void;
 } = {};
 
@@ -82,6 +83,7 @@ vi.mock("./AiConnectionCredentialStep", () => ({
         <button type="button" onClick={() => props.onOtherModels?.()}>
           Other Models
         </button>
+        {props.onUseHostLogin && <button type="button" onClick={props.onUseHostLogin}>Keep PC sign-in</button>}
       </div>
     );
   },
@@ -182,6 +184,30 @@ describe("AiProviderConnectHostDialog", () => {
       );
     });
   }
+
+  it("closes without an account when the person keeps this PC's sign-in", async () => {
+    await renderDialog();
+    const onConnected = vi.fn();
+    const onClose = vi.fn();
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent<ConnectAiProviderEventDetail>(AI_PROVIDER_CONNECT_EVENT, {
+        detail: { companyId: "company-1", agentIds: ["agent-1"], onConnected, onClose },
+      }));
+    });
+    await flushQueries();
+    const claudeTile = Array.from(document.body.querySelectorAll("button[role='radio']")).find((b) => b.textContent?.includes("Claude")) as HTMLButtonElement;
+    await act(async () => {
+      claudeTile.click();
+    });
+    const keep = Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Keep PC sign-in");
+    await act(async () => {
+      keep!.click();
+    });
+
+    expect(onConnected).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+  });
 
   it("reuses Step 2 ModelSourceTiles + AiConnectionCredentialStep on paperclip:connect-ai-provider and runs onConnected", async () => {
     await renderDialog();

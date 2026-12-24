@@ -51,7 +51,7 @@ export async function installAgentFixture(page: Page, baseURL?: string, scripted
   });
 }
 
-const welcomeText = (name: string) => `Welcome to Paperclip! I’m ${name}, your first agent teammate.`;
+const welcomeText = (name: string) => `Welcome to WispOS! I’m ${name}, your first agent teammate.`;
 export const fixtureAgentName = "Robin";
 export const welcomeFixtureText = welcomeText(fixtureAgentName);
 export const choiceReplies = {
@@ -81,7 +81,7 @@ if (context.interactionId) {
   reply = ${JSON.stringify(choiceReplies)}[interaction?.result?.answers?.[0]?.optionIds?.[0]];
   if (!reply) throw new Error("The selected intent was not delivered to the chat run");
   const capabilitiesSelected = interaction.result.answers[0].optionIds.includes("show_capabilities");
-  const capabilitiesPrompt = context.paperclipTaskMarkdownAssignment?.includes("The user selected “Tell me what Paperclip can do.”");
+  const capabilitiesPrompt = context.paperclipTaskMarkdownAssignment?.includes("The user selected “Tell me what WispOS can do.”");
   if (Boolean(capabilitiesPrompt) !== capabilitiesSelected) throw new Error("The model instructions did not match the selected starting point");
   if (interaction.result.answers[0].optionIds.includes("do_task")) {
     const description = interaction.result.answers.find(answer => answer.questionId === "task_description")?.otherText;

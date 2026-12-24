@@ -1,4 +1,5 @@
 import { ifGitFails, ifGitGivesNoResult } from "@paperclipai/adapter-utils/server-git";
+import { assertWindowsWorkingFolderLength } from "@paperclipai/adapter-utils/windows-process";
 import { ownTaskRepository, prepareTaskRepository } from "./task-repository-preparation.js";
 import { PENDING_FOLDER_NOTICE_KEY } from "./heartbeat/unused-saved-settings.js";
 import { permittedHostFolder } from "./managed-sandbox-host-floor.js";
@@ -128,6 +129,7 @@ import { visibleIssueCondition } from "./issue-visibility.js";
 import { createIssueGitRemoteAuthProvider } from "./git-credentials.js";
 import { readProjectWorkspaceRuntimeConfig } from "./project-workspace-runtime-config.js";
 import { workspaceGitOperationScheduler } from "./workspace-git-operation-scheduler.js";
+import { folderContainsPath } from "./workspace-path-containment.js";
 import { isRuntimeOwnedGitBranch } from "./execution-workspace-branch-ownership.js";
 import {
   listCurrentRuntimeServicesForExecutionWorkspaces,
@@ -609,6 +611,7 @@ async function hasGitMarkerInPathOrAncestors(start: string) {
 }
 
 async function runGit(args: string[], cwd: string) {
+  assertWindowsWorkingFolderLength(cwd);
   return await execFileAsync("git", ["-C", cwd, ...args], { cwd });
 }
 
@@ -3718,13 +3721,8 @@ export function executionWorkspaceService(db: Db, opts: ExecutionWorkspaceServic
       }
 
       if (executionWorkspace.providerType === "local_fs" && git?.createdByRuntime && workspacePath) {
-        const resolvedWorkspacePath = path.resolve(workspacePath);
-        const resolvedProjectWorkspacePath = projectWorkspace?.cwd ? path.resolve(projectWorkspace.cwd) : null;
-        const containsProjectWorkspace = resolvedProjectWorkspacePath
-          ? (
-              resolvedWorkspacePath === resolvedProjectWorkspacePath ||
-              resolvedProjectWorkspacePath.startsWith(`${resolvedWorkspacePath}${path.sep}`)
-            )
+        const containsProjectWorkspace = projectWorkspace?.cwd
+          ? folderContainsPath(workspacePath, projectWorkspace.cwd)
           : false;
         if (containsProjectWorkspace) {
           warnings.push(`Paperclip will archive this workspace but keep "${workspacePath}" because it contains the project workspace.`);

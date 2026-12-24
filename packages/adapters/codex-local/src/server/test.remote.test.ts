@@ -211,6 +211,18 @@ describe("codex remote environment diagnostics", () => {
     expect(restoreWorkspace).toHaveBeenCalledTimes(1);
   });
 
+  it.skipIf(process.platform !== "win32")("avoids the administrator sandbox prompt in the local hello probe on Windows", async () => {
+    await testEnvironment({
+      companyId: "company-1",
+      adapterType: "codex_local",
+      config: { engine: "cli", dangerouslyBypassApprovalsAndSandbox: false, env: { OPENAI_API_KEY: "test-key" } },
+      executionTarget: null,
+      environmentName: null,
+    });
+    const calls = runAdapterExecutionTargetProcess.mock.calls as unknown as Array<[string, unknown, string, string[]]>;
+    expect(calls.some(([, , , args]) => args.includes('windows.sandbox="unelevated"'))).toBe(true);
+  });
+
   it("reports a failed upload to an SSH environment as a failed check instead of throwing", async () => {
     // An SSH transport that drops during the probe upload (for example a
     // Tailscale-proxied host closing the connection) is an environment

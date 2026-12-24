@@ -26,6 +26,7 @@ import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AdapterRuntimeServiceReport } from "@paperclipai/adapter-utils";
+import { assertWindowsWorkingFolderLength } from "@paperclipai/adapter-utils/windows-process";
 import type { Db } from "@paperclipai/db";
 import { executionWorkspaces, issueComments, issues, projectWorkspaces, workspaceRuntimeServices } from "@paperclipai/db";
 import {
@@ -129,13 +130,11 @@ import {
 } from "./runtime-exposure/port-reservation.js";
 import { resolveTailscaleDnsName } from "./runtime-exposure/tailscale-hostname.js";
 import { collectNestedRepositoryWorktrees, releaseNestedRepositoryWorktrees } from "./nested-repository-worktrees.js";
+import { resolveWorkspaceShell, withPlatformGitConfig } from "./workspace-shell.js";
+import { folderContainsPath } from "./workspace-path-containment.js";
 
-export function resolveShell(): string {
-  const fallback = process.platform === "win32" ? "sh" : "/bin/sh";
-  const shell = process.env.SHELL?.trim();
-  if (!shell) return fallback;
-  if (path.isAbsolute(shell) && !existsSync(shell)) return fallback;
-  return shell;
+export function resolveShell(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string {
+  return resolveWorkspaceShell(platform, env);
 }
 
 /**
@@ -713,7 +712,8 @@ export async function ensureServerWorkspaceLinksCurrent(
     const linkPath = path.join(workspaceRoot, "server", "node_modules", ...mismatch.packageName.split("/"));
     await fs.mkdir(path.dirname(linkPath), { recursive: true });
     await fs.rm(linkPath, { recursive: true, force: true });
-    await fs.symlink(mismatch.expectedPath, linkPath);
+    // A junction needs no Developer Mode on Windows; other platforms ignore the type.
+    await fs.symlink(mismatch.expectedPath, linkPath, "junction");
   }
 
   const remainingMismatches = findServerWorkspaceLinkMismatches(workspaceRoot);
@@ -831,6 +831,19 @@ export function sanitizeBranchName(value: string): string {
     .slice(0, 120) || "paperclip-work";
 }
 
+// Git for Windows stops with "'$GIT_DIR' too big" in a longer worktree, even with core.longpaths.
+const WINDOWS_MAX_WORKTREE_FOLDER_LENGTH = 215;
+
+/** The branch's worktree folder, with its name cut on Windows when Git could not use the full one. */
+export function worktreeFolderFor(parentDir: string, branchName: string, platform: NodeJS.Platform = process.platform): string {
+  const folder = path.join(parentDir, branchName);
+  if (platform !== "win32" || path.resolve(folder).length <= WINDOWS_MAX_WORKTREE_FOLDER_LENGTH) return folder;
+  const suffix = `-${createHash("sha256").update(branchName).digest("hex").slice(0, 8)}`;
+  const room = WINDOWS_MAX_WORKTREE_FOLDER_LENGTH - path.resolve(parentDir).length - 1 - suffix.length;
+  if (room < 1) return folder;
+  return path.join(parentDir, `${branchName.replace(/[\\/]+/g, "-").slice(0, room).replace(/[-.]+$/, "")}${suffix}`);
+}
+
 function isAbsolutePath(value: string) {
   return path.isAbsolute(value) || value.startsWith("~");
 }
@@ -908,6 +921,7 @@ async function startProcess(input: {
     stderr: ProcessOutputAccumulator;
     code: number | null;
   }>((resolve, reject) => {
+    assertWindowsWorkingFolderLength(input.cwd);
     // A deadline-bound command runs in its own process group, so its hooks and
     // helpers stop with it instead of holding the output pipes open.
     const child = spawn(input.command, input.args, {
@@ -915,6 +929,7 @@ async function startProcess(input: {
       stdio: ["ignore", "pipe", "pipe"],
       env: input.env ?? process.env,
       detached: input.timeoutMs !== undefined && process.platform !== "win32",
+      windowsHide: true,
     });
     const stdout = createProcessOutputCapture(input.maxStdoutBytes ?? DEFAULT_EXECUTE_PROCESS_OUTPUT_BYTES);
     const stderr = createProcessOutputCapture(input.maxStderrBytes ?? DEFAULT_EXECUTE_PROCESS_OUTPUT_BYTES);
@@ -977,7 +992,8 @@ async function startProcess(input: {
 async function executeProcess(input: Parameters<typeof startProcess>[0] & { network?: boolean }): ReturnType<typeof startProcess> {
   if (input.command !== "git") return await startProcess(input);
   const prepare = input.network ? withServerGitNetwork : withServerGit;
-  return await prepare({ args: input.args, cwd: input.cwd, env: input.env }, (args, env) => startProcess({ ...input, args, env }));
+  const args = withPlatformGitConfig(input.args, process.platform);
+  return await prepare({ args, cwd: input.cwd, env: input.env }, (prepared, env) => startProcess({ ...input, args: prepared, env }));
 }
 
 async function runGit(args: string[], cwd: string, opts?: {
@@ -3579,7 +3595,7 @@ export async function realizeExecutionWorkspace(input: {
     configuredParentDir ? resolveConfiguredPath(configuredParentDir, repoRoot) : null,
     { companyId: input.agent.companyId, agentId: input.agent.id },
   ) ?? path.join(repoRoot, ".paperclip", "worktrees");
-  const worktreePath = path.join(worktreeParentDir, branchName);
+  const worktreePath = worktreeFolderFor(worktreeParentDir, branchName);
   if (path.relative(worktreeParentDir, worktreePath).startsWith("..")) {
     throw new WorkspaceRuntimeValidationFailure(
       `Workspace branch "${branchName}" resolves to a worktree path outside the managed worktree parent directory "${worktreeParentDir}".`,
@@ -3592,6 +3608,7 @@ export async function realizeExecutionWorkspace(input: {
       },
     );
   }
+  assertWindowsWorkingFolderLength(worktreePath);
   await input.beforeSourceCopy?.(repoRoot, worktreePath);
   let pendingForwardBranchReconcile: PendingForwardBranchReconcile | null = null;
   const configuredBaseRef = typeof rawStrategy.baseRef === "string" && rawStrategy.baseRef.length > 0
@@ -4662,10 +4679,7 @@ export async function cleanupExecutionWorkspaceArtifacts(input: {
     const projectWorkspaceCwd = input.projectWorkspace?.cwd ? path.resolve(input.projectWorkspace.cwd) : null;
     const resolvedWorkspacePath = path.resolve(workspacePath);
     const containsProjectWorkspace = projectWorkspaceCwd
-      ? (
-          resolvedWorkspacePath === projectWorkspaceCwd ||
-          projectWorkspaceCwd.startsWith(`${resolvedWorkspacePath}${path.sep}`)
-        )
+      ? folderContainsPath(resolvedWorkspacePath, projectWorkspaceCwd)
       : false;
     if (containsProjectWorkspace) {
       warnings.push(`Refusing to remove path "${workspacePath}" because it contains the project workspace.`);
@@ -6450,6 +6464,8 @@ async function spawnLocalRuntimeService(input: StartLocalRuntimeServiceInput): P
   // HTTPS probe canaries pass it to `python3 -m http.server`), and appending
   // flags a command cannot parse would make it exit on startup.
   const command = exposureConfig ? forceLoopbackBindInCommand(declaredCommand) : declaredCommand;
+  // Before any port is reserved, so a missing shell leaves nothing held.
+  const shell = resolveShell();
   const portType = asString(portConfig.type, "");
   const canAllocateFixedPort = Boolean(
     !exposureConfig
@@ -6886,6 +6902,7 @@ async function spawnLocalRuntimeService(input: StartLocalRuntimeServiceInput): P
   }
 
   try {
+    assertWindowsWorkingFolderLength(serviceCwd);
     if (input.db) await assertCurrentWorkspaceSourceHeld(serviceCwd);
     await ensureServerWorkspaceLinksCurrent(serviceCwd, {
       onLog: input.onLog,
@@ -6897,7 +6914,6 @@ async function spawnLocalRuntimeService(input: StartLocalRuntimeServiceInput): P
     throw error;
   }
 
-  const shell = resolveShell();
   const serviceLog = await openLocalServiceLogFile(serviceKey);
   let child: ChildProcess;
   let childFailure: Promise<Error>;
@@ -6906,6 +6922,7 @@ async function spawnLocalRuntimeService(input: StartLocalRuntimeServiceInput): P
       cwd: serviceCwd,
       env,
       detached: process.platform !== "win32",
+      windowsHide: true,
       // The service receives duplicate append-only file descriptors. Closing
       // Paperclip (or this parent handle below) cannot strand a request logger
       // on an orphaned socketpair during startup reconciliation.
@@ -6951,7 +6968,8 @@ async function spawnLocalRuntimeService(input: StartLocalRuntimeServiceInput): P
       runtimeServiceId: record.id,
       reuseKey: input.reuseKey,
       startedAt: record.startedAt,
-      lastSeenAt: record.lastUsedAt,
+      // Not lastUsedAt, which can be older than the process that just started.
+      lastSeenAt: new Date().toISOString(),
       metadata: {
         projectId: record.projectId,
         projectWorkspaceId: record.projectWorkspaceId,
@@ -7410,6 +7428,7 @@ async function stopRuntimeServiceRecord(serviceId: string) {
         pid,
         processGroupId: record.processGroupId,
         port: record.port,
+        lastSeenAt: record.lastUsedAt,
       });
     }
   }
@@ -8572,11 +8591,7 @@ async function stopRuntimeServicesForExecutionWorkspaceOwned(input: {
       if (input.runtimeServiceId) return record.id === input.runtimeServiceId;
       if (record.executionWorkspaceId === input.executionWorkspaceId) return true;
       if (!normalizedWorkspaceCwd || !record.cwd) return false;
-      const resolvedCwd = path.resolve(record.cwd);
-      return (
-        resolvedCwd === normalizedWorkspaceCwd ||
-        resolvedCwd.startsWith(`${normalizedWorkspaceCwd}${path.sep}`)
-      );
+      return folderContainsPath(normalizedWorkspaceCwd, record.cwd);
     })
     .map((record) => record.id);
 

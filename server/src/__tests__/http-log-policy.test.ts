@@ -109,6 +109,7 @@ describe("isSecretSensitiveHttpRequest", () => {
       for (const path of [
         "/api/companies/company-1/ai-connections/local/attempts/session-1/code",
         "https://paperclip.test/API/COMPANIES/company-1/AI-CONNECTIONS/LOCAL/ATTEMPTS/session-1/CODE?code=canary",
+        "/api/companies/company-1/adapters/claude_local/host-login/sign-in/code",
       ]) {
         expect(isSecretSensitiveHttpRequest(method, path)).toBe(true);
       }

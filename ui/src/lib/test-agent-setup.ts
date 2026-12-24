@@ -9,7 +9,8 @@ export type TestAgentSetupInput = {
   runner?: import("@paperclipai/shared").AgentRunnerChoice;
   providerAdapter: string;
   adapterConfig: Record<string, unknown>;
-  aiConnection?: import("@paperclipai/shared").AiRuntimeConnectionBinding;
+  /** null tests the sign-in on this PC instead of the saved agent's connection. */
+  aiConnection?: import("@paperclipai/shared").AiRuntimeConnectionBinding | null;
   testCredentials?: Record<string, string>;
   environmentId: string | null;
   environmentDriver?: Environment["driver"] | null;
@@ -45,7 +46,7 @@ export async function testAgentSetup(
   const payload = {
     ...(input.runner ? { runner: input.runner } : {}),
     ...(input.agentId ? { agentId: input.agentId } : {}),
-    ...(input.aiConnection ? { aiConnection: input.aiConnection } : {}),
+    ...(input.aiConnection !== undefined ? { aiConnection: input.aiConnection } : {}),
     adapterConfig: input.adapterConfig,
     ...(input.testCredentials ? { testCredentials: input.testCredentials } : {}),
     environmentId: input.environmentId,

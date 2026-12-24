@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AGENT_DETAIL_STALE_TIME_MS,
@@ -6,10 +6,14 @@ import {
   fetchAgentDetailWithAliases,
   getFreshSeededAgentDetail,
 } from "../lib/agent-detail-query";
-import type { Agent, AgentLifecycleState } from "@paperclipai/shared";
+import { isHostAiLoginAdapterType, type Agent, type AgentLifecycleState } from "@paperclipai/shared";
 import { Loader2, Pause } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { HostLoginDialog } from "./ai-connections/HostLoginDialog";
+import { hostLoginToolName } from "./host-login/HostLoginCard";
+import { useAgentsCanUseHostLogin } from "./host-login/agentHostLogin";
+import { useHostAiLogin } from "./host-login/useHostAiLogin";
 
 const phases = {
   preparing: ["Preparing agent", "Required resources are being prepared. Work stays queued."],
@@ -143,8 +147,32 @@ export function AgentPausePill({ state }: { state?: PauseState }) {
   );
 }
 
+type PcSignInAgent = Partial<Pick<Agent, "companyId" | "adapterType" | "adapterConfig" | "runtimeConfig" | "defaultEnvironmentId">>;
+
+/**
+ * An agent without an AI connection runs on the Claude Code or Codex sign-in on
+ * this PC. While that sign-in is missing, signing in is the repair, and the
+ * server checks waiting agents again once it succeeds.
+ */
+function PcSignInAction({ agent }: { agent: PcSignInAgent }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const candidate = agent.companyId && isHostAiLoginAdapterType(agent.adapterType) && !agent.runtimeConfig?.aiConnection
+    ? { adapterType: agent.adapterType, adapterConfig: agent.adapterConfig ?? {}, defaultEnvironmentId: agent.defaultEnvironmentId ?? null }
+    : null;
+  const usesHostLogin = useAgentsCanUseHostLogin(agent.companyId, candidate ? [candidate] : [], Boolean(candidate)) === true;
+  const login = useHostAiLogin(agent.companyId, candidate?.adapterType ?? "", usesHostLogin);
+  if (!candidate || !usesHostLogin || !agent.companyId) return null;
+  const missing = login.status !== undefined && login.status.signedIn !== true;
+  const tool = hostLoginToolName(candidate.adapterType);
+  return <>
+    {missing && <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Sign in to {tool}</Button>}
+    <HostLoginDialog companyId={agent.companyId} adapterType={candidate.adapterType} open={open} onOpenChange={setOpen} onSignedIn={close} />
+  </>;
+}
+
 export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshError = false }: {
-  agent: Pick<Agent, "lifecycleState" | "lifecycleError">;
+  agent: Pick<Agent, "lifecycleState" | "lifecycleError"> & PcSignInAgent;
   onRetry: () => void;
   retryPending: boolean;
   refreshError?: boolean;
@@ -166,6 +194,7 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
       <Button variant="outline" size="sm" disabled={retryPending} onClick={onRetry}>
         {retryPending ? "Retrying…" : "Retry now"}
       </Button>
+      {agent.lifecycleState === "verifying" && <PcSignInAction agent={agent} />}
     </div>}
     {phase && agent.lifecycleError && <p className="text-muted-foreground">{agent.lifecycleState === "verifying" || agent.lifecycleState === "resuming"
       ? "Retry now checks the saved configuration again immediately."

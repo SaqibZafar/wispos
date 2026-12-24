@@ -43,6 +43,7 @@ import { useAdapterCapabilities } from "@/adapters/use-adapter-capabilities";
 import { LazyMarkdownEditor as MarkdownEditor } from "../components/LazyMarkdownEditor";
 import { assetsApi } from "../api/assets";
 import { StatusBadge } from "../components/StatusBadge";
+import { RunSignIn } from "../components/host-login/RunSignIn";
 import { MarkdownBody } from "../components/MarkdownBody";
 import { CopyText } from "../components/CopyText";
 import { EntityRow } from "../components/EntityRow";
@@ -3088,8 +3089,9 @@ function RunDetail({ run: initialRun, agentRouteId, adapterType, adapterConfig, 
                 {run.errorCode && <span className="text-muted-foreground ml-1">({run.errorCode})</span>}
               </div>
             )}
+            {run.errorCode === "codex_auth_required" && adapterType === "codex_local" && <RunSignIn companyId={run.companyId} agentId={run.agentId} />}
             {run.errorCode === "claude_auth_required" && adapterType === "claude_local" && (
-              <div className="space-y-2">
+              <RunSignIn companyId={run.companyId} agentId={run.agentId}><div className="space-y-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -3133,7 +3135,7 @@ function RunDetail({ run: initialRun, agentRouteId, adapterType, adapterConfig, 
                     )}
                   </>
                 )}
-              </div>
+              </div></RunSignIn>
             )}
             {responsibleDenialCode && (
               <ResponsibleUserDenialNotice

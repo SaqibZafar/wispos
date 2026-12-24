@@ -43,7 +43,7 @@ test.describe("Chat launch after onboarding wizard", () => {
     await expect(page.getByText(welcomeFixtureText, { exact: true })).toBeVisible();
     await expectWelcomeCardAboveComposer(page);
     const card = page.getByTestId("task-chat-composer-takeover");
-    const capabilities = card.getByRole("radio", { name: "Tell me what Paperclip can do" });
+    const capabilities = card.getByRole("radio", { name: "Tell me what WispOS can do" });
     await card.getByRole("radio", { name: "Interview me about my goals" }).focus();
     await page.keyboard.press("Tab");
     await expect(capabilities).toBeFocused();

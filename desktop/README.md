@@ -38,6 +38,28 @@ Logs are written to `%APPDATA%\WispOS\logs` (`desktop.log`, `server.log`).
 Node.js 24.11+ must be installed; the server runs on the system Node, not on
 Electron's.
 
+## Agents
+
+Setup uses the Claude Code and Codex sign-ins that are already on this
+computer (`~/.claude`, `~/.codex`). Agents run the bundled `claude.exe` and
+`codex.exe` on that login; WispOS never copies, stores or refreshes those
+tokens. If a tool is not signed in yet, setup signs it in through the browser.
+
+Before the server starts, `src/server-host.mjs` makes sure the instance `.env`
+(`~/.paperclip/instances/default/.env`, or wherever `PAPERCLIP_HOME`,
+`PAPERCLIP_INSTANCE_ID` or `PAPERCLIP_CONFIG` point) holds
+`PAPERCLIP_AGENT_JWT_SECRET` and `PAPERCLIP_TOOL_ACTION_SIGNING_SECRET`. The
+first is what gives each agent run its API key; without it every agent call is
+refused. Existing values are kept, a value set in the environment wins, and
+installs from before 0.4.1 get theirs on the next start. If the file cannot be
+written, the server starts with temporary secrets and `server.log` says so.
+
+The app writes a `paperclipai` command to `%APPDATA%\WispOS\bin`
+(`paperclipai.cmd` for cmd and PowerShell, `paperclipai` for Git Bash) and puts
+that folder first on the server's `PATH`, which agents inherit. It runs the
+checkout's own CLI (`cli/src/index.ts`), so agents never download a different
+release with `npx`.
+
 ## Voice
 
 The command interface can listen and talk. Both happen on this computer: no

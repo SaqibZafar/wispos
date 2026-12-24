@@ -98,6 +98,24 @@ it("isolates overlapping ACPX export settings while sharing the saved provider c
   expect((await stat(join(a, "config.toml"))).mode & 0o777).toBe(0o600);
 });
 
+it("keeps the Codex state folder short on Windows and unique per agent and settings", async () => {
+  const home = await mkdtemp(join(tmpdir(), "paperclip-acpx-short-")); roots.push(home);
+  const agentId = "8f14e45f-ceea-467a-9575-0b1b9c3f0a5e";
+  const compatibilityKey = "a".repeat(64);
+  const launch = buildProviderObservabilityLaunch({ ...input, kind: "codex", agentId, compatibilityKey });
+  const first = await prepareAcpxCodexObservabilityHome(home, launch, agentId, "win32");
+  expect(first.length - home.length).toBeLessThanOrEqual(24);
+  expect(await prepareAcpxCodexObservabilityHome(home, launch, agentId, "win32")).toBe(first);
+  const others = await Promise.all([
+    prepareAcpxCodexObservabilityHome(home, { ...launch, compatibilityKey: "b".repeat(64) }, agentId, "win32"),
+    prepareAcpxCodexObservabilityHome(home, launch, "9f14e45f-ceea-467a-9575-0b1b9c3f0a5e", "win32"),
+  ]);
+  expect(new Set([first, ...others]).size).toBe(3);
+  await writeFile(join(home, "sessions", "saved-conversation.jsonl"), "conversation checkpoint");
+  expect(await readFile(join(first, "sessions", "saved-conversation.jsonl"), "utf8")).toBe("conversation checkpoint");
+  expect(await prepareAcpxCodexObservabilityHome(home, launch, agentId, "linux")).toBe(join(home, "paperclip-observability", agentId, compatibilityKey));
+});
+
 it.each([true, false])("preserves refreshed Codex credentials across repeated and replacement preparations with export %s", async enabled => {
   const home = await mkdtemp(join(tmpdir(), "paperclip-acpx-auth-")); roots.push(home);
   await writeFile(join(home, "auth.json"), JSON.stringify({ tokens: { refresh_token: "old-fixture-token" } }), { mode: 0o600 });

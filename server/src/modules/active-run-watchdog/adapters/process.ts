@@ -56,6 +56,10 @@ export function createProcessAdapter(): RunProcessController {
           {
             pid: terminationPid,
             processGroupId,
+            // A stored pid may belong to another program by now; a live child's cannot.
+            ...(terminationPid !== registeredPid && input.fallbackStartedAt
+              ? { lastSeenAt: input.fallbackStartedAt.toISOString() }
+              : {}),
           },
           running ? { forceAfterMs: Math.max(1, running.graceSec) * 1000 } : undefined,
         );

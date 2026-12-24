@@ -72,13 +72,15 @@ export const createAgentInstructionsBundleSchema = z.object({
   }),
 });
 
-export const agentRuntimeConfigSchema = z.object({
+const agentRuntimeConfigFields = {
   aiConnection: aiConnectionBindingSchema.optional(),
   cloudTrialInference: z.boolean().optional(),
   debug: z.object({
     providerTrace: z.literal("raw").optional(),
   }).strict().optional(),
-}).catchall(z.unknown()).superRefine((value, ctx) => {
+};
+
+function rejectModelProfiles(value: Record<string, unknown>, ctx: z.RefinementCtx) {
   if (Object.prototype.hasOwnProperty.call(value, "modelProfiles")) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -86,7 +88,17 @@ export const agentRuntimeConfigSchema = z.object({
       message: "runtimeConfig.modelProfiles is no longer supported",
     });
   }
-});
+}
+
+export const agentRuntimeConfigSchema = z.object(agentRuntimeConfigFields)
+  .catchall(z.unknown()).superRefine(rejectModelProfiles);
+
+// An update that leaves out `aiConnection` keeps the saved one. Only an explicit
+// null removes it, so the agent uses the sign-in on the PC that runs it.
+const agentRuntimeConfigPatchSchema = z.object({
+  ...agentRuntimeConfigFields,
+  aiConnection: aiConnectionBindingSchema.nullable().optional(),
+}).catchall(z.unknown()).superRefine(rejectModelProfiles);
 
 export const createAgentSchema = z.object({
   setupId: z.string().guid().optional(),
@@ -161,7 +173,8 @@ export type CreateAgentHire = z.infer<typeof createAgentHireSchema>;
 export const agentRuntimeSettingsPatchSchema = z.object({
   harness: z.string().min(1),
   model: z.string().trim().min(1).max(512).optional(),
-  aiConnection: aiConnectionBindingSchema.optional(),
+  // null removes the saved connection, as in an agent update.
+  aiConnection: aiConnectionBindingSchema.nullable().optional(),
   expected: z.object({
     model: z.string().nullable(),
     aiConnection: aiConnectionBindingSchema.nullable(),
@@ -177,6 +190,7 @@ export const updateAgentSchema = objectWithoutDefaults(
   .partial()
   .extend({
     permissions: z.never().optional(),
+    runtimeConfig: agentRuntimeConfigPatchSchema.optional(),
     runtimeSettings: agentRuntimeSettingsPatchSchema.optional(),
     replaceAdapterConfig: z.boolean().optional(),
     expectedConfigurationRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -287,7 +301,8 @@ export type ResetAgentSession = z.infer<typeof resetAgentSessionSchema>;
 
 export const testAdapterEnvironmentSchema = z.object({
   runner: z.enum(["auto", "paperclip", "legacy"]).optional(),
-  aiConnection: aiConnectionBindingSchema.optional(),
+  /** null tests the sign-in on this PC; omission may fall back to the saved agent's connection. */
+  aiConnection: aiConnectionBindingSchema.nullable().optional(),
   /** Saved agent whose redacted environment entries are restored for this probe. */
   agentId: z.string().guid().optional(),
   /** One-shot provider keys for a probe. Never persist these in agent config. */

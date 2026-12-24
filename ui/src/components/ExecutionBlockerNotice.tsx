@@ -1,5 +1,6 @@
+import { useCallback, useState } from "react";
 import { describeError } from "../api/errors";
-import type { IssueRelationIssueSummary, TaskInterruptionPresentation } from "@paperclipai/shared";
+import { isHostAiLoginAdapterType, type Agent, type HostAiLoginAdapterType, type IssueRelationIssueSummary, type TaskInterruptionPresentation } from "@paperclipai/shared";
 import { AlertCircle } from "lucide-react";
 import { Link } from "@/lib/router";
 import { createIssueDetailPath } from "../lib/issueDetailBreadcrumb";
@@ -12,6 +13,9 @@ import { ProviderFailureNotice } from "./ProviderFailureNotice";
 import { LockedIssueChip, isLockedIssueStub } from "./LockedIssueChip";
 import { PreviousServerStopConfirmation } from "./WorkspaceExportRecovery";
 import { issuesApi } from "../api/issues";
+import { HostLoginDialog } from "./ai-connections/HostLoginDialog";
+import { hostLoginToolName } from "./host-login/HostLoginCard";
+import { useAgentsCanUseHostLogin } from "./host-login/agentHostLogin";
 
 const recoveryStepText: Record<NonNullable<TaskInterruptionPresentation["recoveryStep"]>, string> = {
   checking_previous_run: "Checking that the previous attempt stopped",
@@ -36,7 +40,12 @@ const blockerAction: Record<string, string> = {
   done: "Saving its files",
 };
 
-function signInGuidanceText(preconfiguredHome: boolean | undefined, canRetry: boolean): string {
+function signInGuidanceText(preconfiguredHome: boolean | undefined, canRetry: boolean, hostTool?: string): string {
+  if (hostTool) {
+    return canRetry
+      ? `The ${hostTool} sign-in on this PC needs renewing. Sign in again and the task retries.`
+      : `The ${hostTool} sign-in on this PC needs renewing. Sign in again to continue.`;
+  }
   if (preconfiguredHome) {
     return canRetry
       ? "This agent uses a preconfigured host CLI home, which ignores managed AI connections. Sign in with the host CLI on the execution machine, or switch the agent to an isolated home in configuration to use an account from Apps, then retry."
@@ -47,7 +56,8 @@ function signInGuidanceText(preconfiguredHome: boolean | undefined, canRetry: bo
     : "Sign in or connect an AI account for this agent to continue.";
 }
 
-function SignInActionButton({ preconfiguredHome, agentConfigHref }: { preconfiguredHome?: boolean; agentConfigHref?: string }) {
+function SignInActionButton({ preconfiguredHome, agentConfigHref, onSignIn }: { preconfiguredHome?: boolean; agentConfigHref?: string; onSignIn?: () => void }) {
+  if (onSignIn) return <Button variant="outline" size="sm" onClick={onSignIn}>Sign in</Button>;
   if (preconfiguredHome) {
     return agentConfigHref
       ? <Button variant="outline" size="sm" asChild><Link to={agentConfigHref}>Agent configuration</Link></Button>
@@ -63,8 +73,7 @@ function deriveAgentSkillsHref(agentConfigHref: string | undefined): string | un
   return agentConfigHref.includes("?") ? `${agentConfigHref}&tab=skills` : `${agentConfigHref}?tab=skills`;
 }
 
-/** One ordinary interruption surface. Technical records remain in diagnostics. */
-export function ExecutionBlockerNotice({ presentation, canRetry, onRetry, optimistic, takingLonger, error, className, issueId, companyId, agentName, agentConfigHref, preconfiguredHome, projectName, blockers }: {
+type ExecutionBlockerNoticeProps = {
   presentation: TaskInterruptionPresentation | null | undefined;
   companyId?: string;
   blockers?: IssueRelationIssueSummary[];
@@ -78,9 +87,43 @@ export function ExecutionBlockerNotice({ presentation, canRetry, onRetry, optimi
   agentName?: string;
   agentConfigHref?: string;
   preconfiguredHome?: boolean;
+  /** The assigned agent. Without an AI connection it runs on the Claude Code or Codex sign-in on this PC. */
+  agent?: Pick<Agent, "adapterType" | "adapterConfig" | "runtimeConfig" | "defaultEnvironmentId">;
   projectName?: string;
+};
+
+/** One ordinary interruption surface. Technical records remain in diagnostics. */
+export function ExecutionBlockerNotice(props: ExecutionBlockerNoticeProps) {
+  const { agent, companyId, presentation } = props;
+  if (companyId && presentation?.userAction === "reconnect" && agent && !agent.runtimeConfig?.aiConnection
+    && isHostAiLoginAdapterType(agent.adapterType)) {
+    return <HostLoginBlockerNotice {...props} companyId={companyId} agent={agent} adapterType={agent.adapterType} />;
+  }
+  return <BlockerNotice {...props} />;
+}
+
+/** A sign-in the provider refused belongs to the tool on this PC, so it is renewed here instead of in Apps. */
+function HostLoginBlockerNotice({ adapterType, ...props }: ExecutionBlockerNoticeProps & { companyId: string; agent: NonNullable<ExecutionBlockerNoticeProps["agent"]>; adapterType: HostAiLoginAdapterType }) {
+  const usesHostLogin = useAgentsCanUseHostLogin(props.companyId, [props.agent]) === true;
+  const [signingIn, setSigningIn] = useState(false);
+  const { canRetry, onRetry, presentation } = props;
+  const retryAfterSignIn = canRetry && Boolean(presentation?.canRetry);
+  const signedIn = useCallback(() => {
+    setSigningIn(false);
+    if (retryAfterSignIn) onRetry();
+  }, [retryAfterSignIn, onRetry]);
+  if (!usesHostLogin) return <BlockerNotice {...props} />;
+  return <>
+    <BlockerNotice {...props} hostSignIn={{ tool: hostLoginToolName(adapterType), retries: retryAfterSignIn, onSignIn: () => setSigningIn(true) }} />
+    <HostLoginDialog companyId={props.companyId} adapterType={adapterType} refused open={signingIn} onOpenChange={setSigningIn} onSignedIn={signedIn} />
+  </>;
+}
+
+function BlockerNotice({ presentation, canRetry, onRetry, optimistic, takingLonger, error, className, issueId, companyId, agentName, agentConfigHref, preconfiguredHome, projectName, blockers, hostSignIn }: ExecutionBlockerNoticeProps & {
+  hostSignIn?: { tool: string; retries: boolean; onSignIn: () => void };
 }) {
   useSecondTick(presentation?.state === "retry_scheduled");
+  const signIn = hostSignIn?.onSignIn;
   if (presentation?.projectAccess && !optimistic && !takingLonger) return <TaskProjectAccessNotice
     access={presentation.projectAccess} issueId={issueId} agentName={agentName} projectName={projectName}
     canRetry={canRetry && presentation.canRetry} onRetry={onRetry} error={error} className={className} />;
@@ -129,12 +172,12 @@ export function ExecutionBlockerNotice({ presentation, canRetry, onRetry, optimi
         <ProviderFailureNotice failure={presentation.providerFailure} tone={retryingAutomatically ? "info" : "danger"}
           retryingAutomatically={retryingAutomatically}
           actions={<>
-            {needsSignIn && <SignInActionButton preconfiguredHome={preconfiguredHome} agentConfigHref={agentConfigHref} />}
+            {needsSignIn && <SignInActionButton preconfiguredHome={preconfiguredHome} agentConfigHref={agentConfigHref} onSignIn={signIn} />}
             {presentation.userAction === "provider_billing" && <Button variant="outline" size="sm" asChild><Link to="/apps">Review AI account</Link></Button>}
             {canRetry && presentation.canRetry && <Button variant="outline" size="sm" onClick={onRetry} data-testid="task-execution-retry">Retry</Button>}
           </>}>
           {presentation.state === "retry_scheduled" && !needsSignIn && <p>{step ? `${step}. ${retryIn}` : `WispOS will retry automatically. ${retryIn}`}</p>}
-          {needsSignIn && <p>{signInGuidanceText(preconfiguredHome, presentation.canRetry)}</p>}
+          {needsSignIn && <p>{signInGuidanceText(preconfiguredHome, hostSignIn ? hostSignIn.retries : presentation.canRetry, hostSignIn?.tool)}</p>}
           {presentation.userAction === "provider_billing" && <p>Check your provider account’s billing and usage allowance, then retry.</p>}
           {isBudgetWait(presentation) && <p data-testid="task-execution-waiting">It is waiting for the budget to allow new work. Raise the budget in Costs.</p>}
         </ProviderFailureNotice>
@@ -184,10 +227,10 @@ export function ExecutionBlockerNotice({ presentation, canRetry, onRetry, optimi
   if (!optimistic && presentation?.state === "waiting_for_user" && needsSignIn && presentation.canRetry) return (
     <InlineBanner tone="danger" title="Sign-in required" className={className}
       actions={<>
-        <SignInActionButton preconfiguredHome={preconfiguredHome} agentConfigHref={agentConfigHref} />
+        <SignInActionButton preconfiguredHome={preconfiguredHome} agentConfigHref={agentConfigHref} onSignIn={signIn} />
         {canRetry && <Button variant="outline" size="sm" onClick={onRetry} data-testid="task-execution-retry">Retry</Button>}
       </>}>
-      <p>{signInGuidanceText(preconfiguredHome, true)}</p>
+      <p>{signInGuidanceText(preconfiguredHome, hostSignIn ? hostSignIn.retries : true, hostSignIn?.tool)}</p>
     </InlineBanner>
   );
   if (!optimistic && presentation && isBudgetWait(presentation)) return (

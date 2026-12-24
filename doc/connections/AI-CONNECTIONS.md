@@ -146,6 +146,32 @@ next normal run admission; pinned selections and active runs retain their accoun
   for compatibility). It cannot bypass human access; a personal credential
   remains available only for its owner’s tasks.
 
+### The sign-in on this PC (native Windows)
+
+On a `local_trusted` server that runs natively on Windows, such as the desktop
+app, a `claude_local` or `codex_local` agent without `runtimeConfig.aiConnection`
+uses the Claude Code or Codex sign-in already on that PC (`~/.claude`,
+`~/.codex`). This applies while the agent runs on the PC itself: no environment,
+or one with the `local` driver. The CLI refreshes its own tokens; WispOS never
+copies, stores or reads them out. Health reports `hostAiLoginSupported`, and the
+board-only `/api/companies/:companyId/adapters/:type/host-login` routes read the
+state and start, answer or cancel the CLI's own sign-in. After a sign-in started
+there succeeds, waiting agents of that type without a connection are checked again.
+The same happens once when a status check finds the PC signed in after one found
+it signed out, for example after `claude auth login` in a terminal.
+
+Codex must keep its sign-in in a file. With `cli_auth_credentials_store` set to
+the Windows credential store, agents cannot use it: the status reports
+`signedIn: null` with an error that says what to change, and so does the task.
+
+In `PATCH /api/agents/:id`, `runtimeConfig.aiConnection: null` (or
+`runtimeSettings.aiConnection: null`) removes the saved connection, so the agent
+moves to the sign-in on this PC. Leaving the field out keeps the connection. The
+server refuses the removal from an agent, for other adapter types, for an agent
+that runs somewhere else, and where the PC sign-in is not supported. In a
+test-environment request, `aiConnection: null` tests this PC's sign-in instead of
+the saved connection.
+
 “Which humans can use this credential?” is the sole permission for whose work
 can use the account. “Just me” means the personal owner; shared accounts allow
 selected company members or every company member. The separate agent-access
@@ -162,8 +188,7 @@ with a reason. Changing only the model may require a compatible account choice.
 Agent configuration cannot grant access to another account.
 
 New OpenCode and Pi agents use harness sign-in by default. Managed connections
-are optional; **Use harness sign-in** clears the selection during setup. OpenCode
-model discovery and manual model entry support providers outside OpenRouter.
+are optional. OpenCode model discovery and manual model entry support providers outside OpenRouter.
 The missing-default message includes **Connect an account** beside the error.
 
 Agent account choices and legacy-adoption confirmations show the sign-in method,

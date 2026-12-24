@@ -50,3 +50,19 @@ it.each([false, true])("keeps certificate-trust names allowed before sandbox val
   ]));
   expect(names).not.toContain("OPENAI_API_KEY");
 });
+
+const WINDOWS_SHELL_NAMES = [
+  "SYSTEMROOT", "WINDIR", "COMSPEC", "SYSTEMDRIVE", "PATHEXT", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USERDOMAIN",
+  "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "PUBLIC", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+  "COMMONPROGRAMFILES", "PSMODULEPATH", "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+];
+
+it("lets Windows shells see the system folders they need to start", () => {
+  expect(codexShellEnvironmentKeys({}, {}, false, "win32")).toEqual(expect.arrayContaining(WINDOWS_SHELL_NAMES));
+});
+
+it("keeps the shell list of other platforms and remote targets unchanged", () => {
+  const linux = codexShellEnvironmentKeys({ PATH: "/bin" }, {}, false, "linux");
+  expect(codexShellEnvironmentKeys({ PATH: "/bin" }, {}, false, "darwin")).toEqual(linux);
+  for (const name of WINDOWS_SHELL_NAMES) expect(linux).not.toContain(name);
+});

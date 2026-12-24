@@ -21,6 +21,8 @@ import {
   isAgentUsingCloudTrialInference,
 } from "@paperclipai/shared";
 import { aiBindingForAuthRecovery, isAiAuthenticationRepairable } from "./ai-auth-failure.js";
+import { agentRunsOnThisPc, getActiveHostAiLogin } from "./host-ai-login.js";
+import { isHostAiLoginAdapterType } from "@paperclipai/shared";
 import { findLatestHeartbeatRunIdByContextOrNative } from "./heartbeat-run-issue-lookup.js";
 import {
   detectUnconfiguredGitHubAuthFailureInEvents,
@@ -1942,6 +1944,11 @@ function createConnectionIntentService(db: Db) {
       const saved = aiConnectionBindingSchema.safeParse(agent.runtimeConfig.aiConnection).data;
       const router = aiConnectionRouterBindingSchema.safeParse(agent.runtimeConfig.aiConnection).data;
       if (!saved && !router && isAgentUsingCloudTrialInference(agent.runtimeConfig)) return null;
+      // Such an agent runs on this PC's own Claude Code or Codex sign-in. A card
+      // would lead into the subscription sign-in native Windows refuses; the
+      // task's own "Sign-in required" state, with Retry, says what to do instead.
+      if (!saved && !router && run.errorCode !== "configuration_incomplete" && getActiveHostAiLogin()
+        && isHostAiLoginAdapterType(agent.adapterType) && await agentRunsOnThisPc(db, agent.defaultEnvironmentId)) return null;
       const selected = router ? record(run.contextSnapshot?.aiRouterSelection) : null;
       const managed = router && selected ? await managedAgent(run.companyId, run.agentId, String(record(selected.binding)?.provider), { sourceRunId: run.id }) : null;
       const binding = router ? managed?.binding : saved ?? aiBindingForAuthRecovery(agent.adapterType, agent.adapterConfig, run);

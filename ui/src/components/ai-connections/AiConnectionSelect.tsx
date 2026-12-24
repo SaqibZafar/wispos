@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Plus, UserRound } from "lucide-react";
+import { Monitor, Plus, UserRound } from "lucide-react";
 import {
   aiConnectionCatalogSlug,
   type AiConnectionBinding,
@@ -47,6 +47,9 @@ function ConnectionLabel({
   );
 }
 
+const HOST_LOGIN = "host_login";
+export const HOST_LOGIN_LABEL = "This PC’s sign-in";
+
 /** The same connection control on Create agent and Harness / Runtime. */
 export function AiConnectionSelect({
   requirement,
@@ -64,13 +67,14 @@ export function AiConnectionSelect({
   adapterType,
   model,
   allowYouCom = true,
-  onUseHarnessAuth,
+  onUseHostLogin,
 }: AiConnectionPickerProps & {
   adapterType: string;
   model?: string;
   pluginProviders?: AiProviderPluginSummary[];
   allowYouCom?: boolean;
-  onUseHarnessAuth?: () => void;
+  /** Offers the Claude Code or Codex sign-in already on this PC; no binding means it is chosen. */
+  onUseHostLogin?: () => void;
 }) {
   const selectId = useId();
   const pluginProviderFor = (connection: AiConnectionSummary) =>
@@ -123,7 +127,7 @@ export function AiConnectionSelect({
     || Boolean(value && !unavailable && !loading && !error && !isAiConnectionCompatibleForSelection(selected ?? value, adapterType, model));
   const change = (id: string) => {
     if (id === "connect") return onConnect();
-    if (id === "harness_auth") return onUseHarnessAuth?.();
+    if (id === HOST_LOGIN) return onUseHostLogin?.();
     if (id === "responsible_user" && canUseDefault)
       return onChange({
         provider: requirement.provider,
@@ -149,7 +153,7 @@ export function AiConnectionSelect({
         value={
           value?.mode === "responsible_user"
             ? "responsible_user"
-            : (value?.connectionId ?? (onUseHarnessAuth ? "harness_auth" : ""))
+            : (value?.connectionId ?? (onUseHostLogin ? HOST_LOGIN : ""))
         }
         onValueChange={change}
         disabled={readOnly || loading || Boolean(error)}
@@ -164,11 +168,16 @@ export function AiConnectionSelect({
               ? <ConnectionLabel connection={selected} pluginProvider={pluginProviderFor(selected)} label={value?.mode === "responsible_user" ? "Responsible user’s default" : undefined} />
               : value?.mode === "responsible_user"
                 ? "Responsible user’s default"
-                : value ? "Unavailable connection" : onUseHarnessAuth ? "Use harness sign-in" : undefined}
+                : value ? "Unavailable connection" : onUseHostLogin ? HOST_LOGIN_LABEL : undefined}
           </SelectValue>
         </SelectTrigger>
         <SelectContent className={ANALYTICS_MASK_CLASS}>
-          {onUseHarnessAuth && <SelectItem value="harness_auth">Use harness sign-in</SelectItem>}
+          {onUseHostLogin && (
+            <SelectItem value={HOST_LOGIN}>
+              <span className="flex size-5 shrink-0 items-center justify-center"><Monitor className="size-4" /></span>
+              {HOST_LOGIN_LABEL}
+            </SelectItem>
+          )}
           {listedIncompatible && selected && (
             <SelectItem value={selected.id} disabled>
               <ConnectionLabel connection={selected} pluginProvider={pluginProviderFor(selected)} label={`${aiConnectionDisplayLabel(selected)} · Incompatible with this harness and model`} wrap />

@@ -70,7 +70,7 @@ test.describe("Chat launch after onboarding wizard", () => {
 
   for (const [option, reply] of [
     ["Help me accomplish a task", choiceReplies.do_task],
-    ["Tell me what Paperclip can do", choiceReplies.show_capabilities],
+    ["Tell me what WispOS can do", choiceReplies.show_capabilities],
   ]) {
     test(`scripted welcome answers “${option}”`, async ({ page, baseURL }) => {
       await installLaunchIntercepts(page, baseURL, true);

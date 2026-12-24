@@ -62,7 +62,9 @@ export {
   secondsToWindowLabel,
   fetchWithTimeout,
   codexHomeDir,
+  CodexRpcClient,
 } from "./quota.js";
+export { readCodexHostAccount, resolveHostCodexCommand } from "./host-cli.js";
 import type { AdapterSessionCodec } from "@paperclipai/adapter-utils";
 import { sessionCodec as acpxSessionCodec } from "@paperclipai/adapter-utils/acpx-engine/session-codec";
 import { normalizeAdapterExecutionTargetSessionIdentity } from "@paperclipai/adapter-utils/execution-target";

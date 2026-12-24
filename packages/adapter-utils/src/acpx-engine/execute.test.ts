@@ -200,6 +200,7 @@ async function runExecutor(
     runtimeMcp?: AdapterRuntimeMcpAccess;
     prepareRemoteManagedHome?: AcpxEngineExecutorOptions["prepareRemoteManagedHome"];
     startupTraceContext?: AdapterExecutionContext["startupTraceContext"];
+    packageRootDir?: string;
   } = {},
 ) {
   // Skill reconciliation must never inspect or modify the developer's real
@@ -218,6 +219,7 @@ async function runExecutor(
   const events: Array<{ eventType: string; payload?: Record<string, unknown> }> = [];
   const receipts: unknown[] = [];
   const execute = createAcpxEngineExecutor({
+    ...(options.packageRootDir ? { packageRootDir: options.packageRootDir } : {}),
     ...(options.stagedRuntimes ? { stagedRuntimes: options.stagedRuntimes } : {}),
     ...(options.prepareRemoteManagedHome
       ? { prepareRemoteManagedHome: options.prepareRemoteManagedHome }
@@ -10297,4 +10299,14 @@ describe("ACPX issue #26122 regressions", () => {
     expect(resumed.errorCode).toBe("context_window_exhausted");
     expect(resumed.clearSession).toBe(true);
   });
+});
+
+it.skipIf(process.platform !== "win32")("starts the built-in agent command as one word when its path has a space", async () => {
+  const root = path.join(await makeTempRoot(), "John Smith");
+  const command = path.join(root, "node_modules", ".bin", "claude-agent-acp.cmd");
+  await fs.mkdir(path.dirname(command), { recursive: true });
+  await fs.writeFile(command, "@exit /b 0\r\n");
+  const { runtimeOptions } = await runExecutor({ agent: "claude", cwd: root, stateDir: path.join(root, "state") }, { packageRootDir: root });
+  const registry = runtimeOptions[0]!.agentRegistry as { resolve(agent: string): unknown };
+  expect(registry.resolve("claude")).toEqual([command]);
 });

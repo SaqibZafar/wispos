@@ -163,6 +163,8 @@ export function healthRoutes(
     databaseBackupHealth?: InspectDatabaseBackupHealthOptions;
     runtimeEnv?: CloudInstanceEnv;
     isWarmStandby?: () => boolean;
+    /** Agents use the Claude Code and Codex sign-ins already on this PC (see supportsHostAiLogin). */
+    hostAiLoginSupported?: boolean;
   } = {
     deploymentMode: "local_trusted",
     deploymentExposure: "private",
@@ -508,6 +510,7 @@ export function healthRoutes(
         deploymentMode: opts.deploymentMode,
         deploymentExposure: opts.deploymentExposure,
         localAiLoginSupported: supportsLocalAiLogin(opts),
+        hostAiLoginSupported: opts.hostAiLoginSupported === true,
         hostedGoogleAiLoginSupported: supportsHostedGoogleAiLogin(opts),
         commit,
         bootstrapStatus,
@@ -535,6 +538,7 @@ export function healthRoutes(
       deploymentMode: opts.deploymentMode,
       deploymentExposure: opts.deploymentExposure,
       localAiLoginSupported: supportsLocalAiLogin(opts),
+      hostAiLoginSupported: opts.hostAiLoginSupported === true,
       hostedGoogleAiLoginSupported: supportsHostedGoogleAiLogin(opts),
       authReady: opts.authReady,
       bootstrapStatus,

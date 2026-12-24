@@ -5,6 +5,8 @@ import {
   createCodexOutputInactivityMonitor,
   formatOutputInactivityMonitorErrorMessage,
 } from "./output-inactivity-monitor.js";
+import { startWindowsProcessTree, waitForWindowsPidExit } from "@paperclipai/adapter-utils/test-support/windows-process-tree";
+import { signalCodexChild } from "./execute.js";
 import { createCodexProcessActivityMonitor } from "./process-activity-monitor.js";
 
 const FAKE_CODEX_SCRIPT = `
@@ -157,3 +159,16 @@ describe("codex inactivity monitor (integration: real subprocess)", () => {
     15_000,
   );
 });
+
+it.skipIf(process.platform !== "win32")("stops Codex itself, not only the .cmd wrapper it runs through", async () => {
+  const tree = await startWindowsProcessTree();
+  try {
+    const exited = new Promise((resolve) => tree.wrapper.once("exit", resolve));
+    expect(signalCodexChild({ pid: tree.wrapper.pid!, processGroupId: null }, "SIGTERM")).toBe(true);
+    await exited;
+    expect(await waitForWindowsPidExit(tree.grandchildPid, 5_000)).toBe(true);
+    expect(signalCodexChild({ pid: tree.wrapper.pid!, processGroupId: null }, "SIGKILL")).toBe(false);
+  } finally {
+    await tree.cleanup();
+  }
+}, 15_000);

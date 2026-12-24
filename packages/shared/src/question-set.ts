@@ -63,7 +63,7 @@ export function onboardingWelcomeQuestionPayload(): AskUserQuestionsPayload {
       required: true,
       options: [
         { id: "interview", label: "Interview me about my goals", recommended: true },
-        { id: "show_capabilities", label: "Tell me what Paperclip can do" },
+        { id: "show_capabilities", label: "Tell me what WispOS can do" },
         { id: "do_task", label: "Help me accomplish a task" },
       ],
     }, {

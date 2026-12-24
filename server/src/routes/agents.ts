@@ -195,7 +195,9 @@ import type {
   AdapterEnvironmentTestResult,
 } from "@paperclipai/adapter-utils";
 import { evaluateCodexCredentialReadiness } from "@paperclipai/adapter-codex-local/server";
-import type { AdapterAuthSignal, AdapterAuthSignalResponse, CodexAccountBindingClaim } from "@paperclipai/shared";
+import type { AdapterAuthSignal, AdapterAuthSignalResponse, CodexAccountBindingClaim, HostAiLoginAdapterType, HostAiLoginStatus } from "@paperclipai/shared";
+import { isHostAiLoginAdapterType, submitHostAiLoginCodeSchema } from "@paperclipai/shared";
+import { agentRunsOnThisPc, HostAiLoginConflictError, type HostAiLoginService } from "../services/host-ai-login.js";
 import { adapterSettingsService } from "../services/adapter-settings.js";
 import { skillVersionSelectionMap } from "../services/runtime-skill-selections.js";
 import { isFixedClaudeOAuthBinding, secretService } from "../services/secrets.js";
@@ -589,6 +591,8 @@ export function agentRoutes(
      * The caller registers the startup reaper and the graceful-shutdown cleanup.
      */
     onSetupTokenLoginService?: (service: SetupTokenSessionService) => void;
+    /** The Claude Code and Codex sign-ins on this PC. Absent where the deployment does not support them. */
+    hostAiLogin?: HostAiLoginService | null;
     /**
      * Binds the live setup-token login transport. When the caller provides it,
      * the session route is the live login path: the start route acquires a real
@@ -3697,7 +3701,7 @@ function inlineAgentFileMimeType(filename: string): string | null {
         await assertCanConfigureAgentSetup(req, savedAgent);
       }
       const testingSetup = savedAgent ? isAgentSetupDraft(savedAgent) : false;
-      let poolBinding = requestedBinding ?? (savedAgent?.runtimeConfig?.aiConnection ? aiRuntimeConnectionBindingSchema.parse(savedAgent.runtimeConfig.aiConnection) : undefined);
+      let poolBinding = requestedBinding ?? (req.body.aiConnection !== null && savedAgent?.runtimeConfig?.aiConnection ? aiRuntimeConnectionBindingSchema.parse(savedAgent.runtimeConfig.aiConnection) : undefined);
       const prospectiveCursorDefault = type === "cursor_cloud" && !savedAgent
         && (req.body.runner === undefined || req.body.runner === "auto")
         && managedCursorApiDefaultEnabled((await instanceSettings.get()).experimental);
@@ -4109,12 +4113,13 @@ function inlineAgentFileMimeType(filename: string): string | null {
   }
 
   // The cheap host-local authentication signal for one adapter type. The route
-  // reads host-local state only: a stored Claude login, a resolved environment
-  // env var, or the local Codex credential readiness check. It leases no
-  // sandbox, starts no shell command, and starts no model request. The two
-  // access gates below run before any read, so a caller who cannot create
-  // agents for the company and a foreign environment both fail closed before
-  // the route touches a credential source.
+  // reads host-local state: a stored Claude login, a resolved environment env
+  // var, or the local Codex credential readiness check. Where agents use the
+  // sign-ins on this PC (native Windows), it also asks the CLI itself through
+  // the PC sign-in service's cached status check. It leases no sandbox and
+  // starts no model request. The two access gates below run before any read,
+  // so a caller who cannot create agents for the company and a foreign
+  // environment both fail closed before the route touches a credential source.
   router.get(
     "/companies/:companyId/adapters/:type/auth-signal",
     async (req, res) => {
@@ -4122,9 +4127,8 @@ function inlineAgentFileMimeType(filename: string): string | null {
       const type = req.params.type as string;
       await assertCanCreateAgentsForCompany(req, companyId);
       const environmentId = asNonEmptyString(req.query.environmentId);
-      const onAgentComputer = environmentId
-        ? (await environmentsSvc.getById(environmentId))?.driver === "plugin"
-        : false;
+      const environmentDriver = environmentId ? (await environmentsSvc.getById(environmentId))?.driver : null;
+      const onAgentComputer = environmentDriver === "plugin";
       if (environmentId) {
         await assertAdapterTestEnvironmentForCompany(companyId, environmentId, onAgentComputer ? "paperclip_runner" : type);
       }
@@ -4139,6 +4143,11 @@ function inlineAgentFileMimeType(filename: string): string | null {
         } else if (type === "codex_local") {
           status = await evaluateCodexAuthSignal(req, companyId, environmentId);
         }
+        if (status !== "present" && isHostAiLoginAdapterType(type) && options.hostAiLogin
+          && (!environmentId || environmentDriver === "local")
+          && (await options.hostAiLogin.status(type)).signedIn === true) {
+          status = "present";
+        }
       } catch {
         // A failed read is never a claim that the credential is absent. Report
         // the neutral "unknown" signal instead, so the wizard falls back to
@@ -4150,6 +4159,69 @@ function inlineAgentFileMimeType(filename: string): string | null {
       res.json(body);
     },
   );
+
+  // The Claude Code and Codex sign-ins already on this PC, which agents without
+  // an AI connection run on (native Windows desktop only). For people, never
+  // agents: responses carry the account and the live sign-in page, so no-store.
+  function hostAiLoginFor(type: string): { service: HostAiLoginService; type: HostAiLoginAdapterType } {
+    if (!options.hostAiLogin) {
+      throw notFound("Using the Claude Code and Codex sign-ins on this PC is available only in the WispOS desktop app on Windows.");
+    }
+    if (!isHostAiLoginAdapterType(type)) throw notFound("Only Claude Code and Codex can use the sign-in on this PC.");
+    return { service: options.hostAiLogin, type };
+  }
+
+  function hostAiLoginMutation(
+    action: string,
+    run: (service: HostAiLoginService, type: HostAiLoginAdapterType, req: Request) => Promise<HostAiLoginStatus>,
+  ) {
+    return async (req: Request, res: Response) => {
+      const companyId = req.params.companyId as string;
+      if (req.actor.type !== "board" || !req.actor.userId) throw forbidden("Only a signed-in person can sign in on this PC.");
+      await assertBoardCanManageAgentsForCompany(req, companyId);
+      const { service, type } = hostAiLoginFor(req.params.type as string);
+      let status: HostAiLoginStatus;
+      try {
+        status = await run(service, type, req);
+      } catch (error) {
+        if (error instanceof HostAiLoginConflictError) throw conflict(error.message);
+        throw error;
+      }
+      const actor = getActorInfo(req);
+      await logActivity(db, {
+        companyId,
+        actorType: actor.actorType,
+        actorId: actor.actorId,
+        action,
+        entityType: "company",
+        entityId: companyId,
+        details: { adapterType: type, outcome: status.signIn.state },
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.json(status);
+    };
+  }
+
+  router.get("/companies/:companyId/adapters/:type/host-login", async (req, res) => {
+    if (req.actor.type !== "board") throw forbidden("Only a signed-in person can see the sign-in on this PC.");
+    await assertCanCreateAgentsForCompany(req, req.params.companyId as string);
+    const { service, type } = hostAiLoginFor(req.params.type as string);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await service.status(type));
+  });
+
+  router.post("/companies/:companyId/adapters/:type/host-login/sign-in",
+    hostAiLoginMutation("adapter.host_login_started", (service, type) => service.start(type)));
+
+  router.post("/companies/:companyId/adapters/:type/host-login/sign-in/code",
+    hostAiLoginMutation("adapter.host_login_code_submitted", (service, type, req) => {
+      const parsed = submitHostAiLoginCodeSchema.safeParse(req.body);
+      if (!parsed.success) throw badRequest("Paste the code from the sign-in page.");
+      return service.submitCode(type, parsed.data.code);
+    }));
+
+  router.post("/companies/:companyId/adapters/:type/host-login/sign-in/cancel",
+    hostAiLoginMutation("adapter.host_login_cancelled", (service, type) => service.cancel(type)));
 
   // Start a company-scoped adapter device login. The create form has no agent
   // identifier, so the route keys on the company and the adapter. The owner
@@ -6545,8 +6617,23 @@ function inlineAgentFileMimeType(filename: string): string | null {
       await assertAntigravityCandidateCoversEnvironment(existing.companyId, requestedAdapterType, nextAiConfig,
         hasOwn(patchData, "defaultEnvironmentId") ? patchData.defaultEnvironmentId as string | null : existing.defaultEnvironmentId);
     }
+    const clearsAiConnection = requestedRuntimeConfig?.aiConnection === null;
+    if (requestedRuntimeConfig && clearsAiConnection) {
+      // The null is only the request to clear; an agent without a connection has no such key.
+      const { aiConnection: _cleared, ...remaining } = requestedRuntimeConfig;
+      requestedRuntimeConfig = remaining;
+      if (existing.runtimeConfig.aiConnection && !isAgentSetupDraft(existing)) {
+        if (req.actor.type === "agent") throw forbidden("Only a person can move an agent to the sign-in on this PC.");
+        const nextEnvironmentId = hasOwn(patchData, "defaultEnvironmentId")
+          ? patchData.defaultEnvironmentId as string | null : existing.defaultEnvironmentId;
+        if (!options.hostAiLogin || !isHostAiLoginAdapterType(requestedAdapterType)
+          || !await agentRunsOnThisPc(db, nextEnvironmentId)) {
+          throw unprocessable("Choose an AI connection. This agent cannot use the sign-in on this PC.");
+        }
+      }
+    }
     if (existing.runtimeConfig.aiConnection && requestedRuntimeConfig && !requestedRuntimeConfig.aiConnection
-      && !isAgentSetupDraft(existing)) {
+      && !clearsAiConnection && !isAgentSetupDraft(existing)) {
       const existingBinding = aiRuntimeConnectionBindingSchema.safeParse(existing.runtimeConfig.aiConnection).data;
       if (existingBinding && agentHarnessType(existing.adapterType, existing.adapterConfig) === agentHarnessType(requestedAdapterType, nextAiConfig)
         && (existingBinding.mode === "router" || isAiConnectionCompatible(existingBinding,

@@ -9,6 +9,8 @@ import { fetchCodexQuota } from "@paperclipai/adapter-codex-local/server";
 import { fetchClaudeQuota } from "@paperclipai/adapter-claude-local/server";
 import { aiConnectionService } from "./ai-connections.js";
 import { trackIdleWork } from "./task-admission.js";
+import { companyHostLoginAdapterTypes, getActiveHostAiLogin } from "./host-ai-login.js";
+import type { HostAiLoginAdapterType } from "@paperclipai/shared";
 
 const QUOTA_SUCCESS_FRESH_TTL_MS = 180_000;
 const QUOTA_SUCCESS_STALE_TTL_MS = 300_000;
@@ -129,13 +131,49 @@ function setAccountCacheEntry(cacheKey: string, entry: AccountQuotaCacheEntry) {
   accountRequests.set(cacheKey, entry);
 }
 
-/** Managed connections use their own credentials regardless of where agents run.
- * Never silently substitute the control-plane host's login for a remote account. */
+const HOST_QUOTA_ACCOUNT_LABEL = "This PC";
+const hostQuotaRequests = new Map<HostAiLoginAdapterType, { result: Promise<ProviderQuotaResult>; until: number }>();
+
+/** This PC's own CLI usage, through the adapter's quota reader; one shared, briefly cached probe per adapter. */
+function readHostQuota(type: HostAiLoginAdapterType): Promise<ProviderQuotaResult> {
+  const cached = hostQuotaRequests.get(type);
+  if (cached && Date.now() < cached.until) return cached.result;
+  const provider = providerSlugForAdapterType(type);
+  const base = { provider, accountKey: `host:${provider}`, accountLabel: HOST_QUOTA_ACCOUNT_LABEL, source: "host" };
+  const entry = { until: Number.POSITIVE_INFINITY, result: null! as Promise<ProviderQuotaResult> };
+  entry.result = enqueueQuotaProbe(async () => {
+    const adapter = listServerAdapters().find((candidate) => candidate.type === type);
+    const quota = adapter?.getQuotaWindows
+      ? await withQuotaTimeout(type, Promise.resolve().then(() => adapter.getQuotaWindows!())).catch((error: unknown): ProviderQuotaResult =>
+        ({ provider, ok: false, error: String(error), windows: [] }))
+      : { provider, ok: false, error: "no quota reader", windows: [] };
+    entry.until = Date.now() + (quota.ok ? QUOTA_SUCCESS_FRESH_TTL_MS : QUOTA_ERROR_TTL_MS);
+    if (quota.ok) return { ...base, ok: true, windows: quota.windows, capturedAt: new Date().toISOString() };
+    logger.warn({ adapterType: type, errorFamily: quota.errorFamily,
+      diagnostic: redactDiagnosticText(quota.error ?? "Quota probe failed").slice(0, 2_000) }, "This PC's subscription quota unavailable");
+    return { ...base, ok: false, errorFamily: quota.errorFamily ?? "provider_unavailable", error: publicError, windows: [] };
+  }, "foreground").promise;
+  hostQuotaRequests.set(type, entry);
+  return entry.result;
+}
+
+/** Managed connections use their own credentials regardless of where agents run,
+ * and the control-plane host's login never stands in for a remote account. The
+ * one explicit exception: where agents use the sign-ins on this PC (native
+ * Windows), a provider with no managed account but with such an agent shows
+ * this PC's own usage, labelled as this PC. */
 export async function fetchCompanyQuotaWindows(db: Db, companyId: string, userId: string): Promise<ProviderQuotaResult[]> {
   const service = aiConnectionService(db);
-  const accounts = await service.quotaAccounts(companyId, userId);
+  const [accounts, hostTypes] = await Promise.all([
+    service.quotaAccounts(companyId, userId),
+    getActiveHostAiLogin() ? companyHostLoginAdapterTypes(db, companyId) : new Set<HostAiLoginAdapterType>(),
+  ]);
+  const hostResults = Promise.all([...hostTypes]
+    .filter((type) => !accounts.some((row) => row.summary.provider === providerSlugForAdapterType(type)))
+    .map(readHostQuota));
   if (!accounts.length) {
-    return ["anthropic", "openai"].map(provider => ({ provider, ok: false,
+    const host = await hostResults;
+    return ["anthropic", "openai"].map(provider => host.find((result) => result.provider === provider) ?? ({ provider, ok: false,
       accountKey: `unconnected:${companyId}:${provider}`, source: "managed-connection",
       errorFamily: "credentials_unavailable", error: "Connect a subscription account in AI connections to view its quota.", windows: [] }));
   }
@@ -333,7 +371,7 @@ export async function fetchCompanyQuotaWindows(db: Db, companyId: string, userId
       results[index] = await readAccount(accounts[index]);
     }
   }));
-  return results;
+  return [...results, ...await hostResults];
 }
 
 const QUOTA_PROVIDER_TIMEOUT_MS = 20_000;

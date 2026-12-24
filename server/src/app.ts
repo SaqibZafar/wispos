@@ -294,6 +294,9 @@ import { setPluginEventBus } from "./services/activity-log.js";
 import { createPluginDevWatcher } from "./services/plugin-dev-watcher.js";
 import { createAgentPrewarmCoordinator } from "./services/heartbeat/agent-prewarm.js";
 import { createPluginHostServiceCleanup } from "./services/plugin-host-service-cleanup.js";
+import { supportsHostAiLogin } from "./services/local-ai-login-policy.js";
+import { createHostAiLoginService, setActiveHostAiLogin } from "./services/host-ai-login.js";
+import { recheckAgentsAfterHostLogin } from "./services/host-ai-login-recheck.js";
 import { pluginRegistryService } from "./services/plugin-registry.js";
 import { createHostClientHandlers } from "@paperclipai/plugin-sdk";
 import type { BetterAuthSessionResult } from "./auth/better-auth.js";
@@ -590,6 +593,12 @@ export async function createApp(
   // HTTP admission and /api/health flip as soon as identity commits, while
   // background work stays held until the signed bootstrap response finishes.
   const isWarmStandby = () => isHttpWarmStandby() || isCloudBootstrapBackgroundHeld();
+  // Native Windows: agents without an AI connection run on the Claude Code and
+  // Codex sign-ins already on this PC.
+  const hostAiLogin = supportsHostAiLogin({ deploymentMode: opts.deploymentMode, platform: process.platform })
+    ? createHostAiLoginService({ onSignedIn: (type) => recheckAgentsAfterHostLogin(db, type) })
+    : null;
+  setActiveHostAiLogin(hostAiLogin);
   const health = healthRoutes(db, {
     deploymentMode: opts.deploymentMode,
     deploymentExposure: opts.deploymentExposure,
@@ -597,6 +606,7 @@ export async function createApp(
     companyDeletionEnabled: opts.companyDeletionEnabled,
     databaseBackupHealth: opts.databaseBackupHealth,
     isWarmStandby: isHttpWarmStandby,
+    hostAiLoginSupported: hostAiLogin !== null,
   });
   const captureRawBody = (
     req: express.Request,
@@ -963,6 +973,7 @@ export async function createApp(
       confidentialProxyAllowlist: setupTokenLoginProxyAllowlist,
       confidentialEdgeTlsTerminated: setupTokenLoginEdgeTlsTerminated,
       setupTokenLogin: setupTokenLoginTransport,
+      hostAiLogin,
       onSetupTokenLoginService: (service) => {
         // Capture the service, so the graceful-shutdown hook cancels every live
         // session and releases each lease. The standalone scheduled reaper owns
@@ -1694,6 +1705,9 @@ export async function createApp(
         // caller stops the database and the provider. A lease release that
         // fails stays a durable record for the startup reaper.
         await setupTokenLoginService?.shutdown();
+        // End any running PC sign-in and its whole process tree.
+        await hostAiLogin?.stop();
+        setActiveHostAiLogin(null);
         if (serverMetrics) stopServerMetrics(serverMetrics);
         stopRuntimePerfTelemetry(runtimePerfTelemetry);
         await prewarmShutdown;

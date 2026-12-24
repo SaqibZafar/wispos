@@ -2,6 +2,7 @@ import { getTableName, sql, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@paperclipai/db";
+import { DEFAULT_FULL_BACKUP } from "@paperclipai/shared";
 import type { AuthorizationActor } from "../services/authorization.js";
 import { createAttentionReadTiming } from "../services/attention-read-timing.js";
 
@@ -502,6 +503,7 @@ describe("Round 33 Chats sub-endpoints performance", () => {
             censorUsernameInLogs: false,
             feedbackDataSharingPreference: "prompt",
             backupRetention: { dailyDays: 7, weeklyWeeks: 4, monthlyMonths: 3 },
+            fullBackup: DEFAULT_FULL_BACKUP,
           }),
         },
       });

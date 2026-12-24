@@ -62,6 +62,9 @@ export function humanizeSystemNotice(input: {
       tone: presentationTone ?? "warning",
     };
   }
+  if (code === "codex_auth_required") {
+    return { title: "Task paused — Codex needs you to sign in", tone: presentationTone ?? "warning" };
+  }
   if (code === "configuration_incomplete" || body.includes("secret/env bindings are missing")) {
     return {
       title: "Task paused — a secret/config binding is missing",

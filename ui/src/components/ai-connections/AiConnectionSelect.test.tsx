@@ -237,3 +237,26 @@ it.each([true, false])("applies You.com availability to saved and default accoun
   expect(options.some(option => option.textContent?.includes("Inference account"))).toBe(allowYouCom);
   expect(options.some(option => option.textContent?.includes("Responsible user"))).toBe(allowYouCom);
 });
+
+it("offers this PC's sign-in first and shows it chosen while the agent has no binding", async () => {
+  const onUseHostLogin = vi.fn();
+  const onChange = vi.fn();
+  const claude = { id: "claude", grantId: "grant", companyId: "company", provider: "anthropic" as const,
+    method: "subscription" as const, name: "Claude subscription", ownership: "shared" as const, status: "connected" as const };
+  const options = await openConnections({ requirement: { companyId: "company", provider: "anthropic" }, adapterType: "claude_local",
+    connections: [claude], onUseHostLogin, onChange });
+  expect(container.querySelector('[role="combobox"]')?.textContent).toBe("This PC’s sign-in");
+  expect(options[0]?.textContent).toBe("This PC’s sign-in");
+  expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+
+  const options2 = await openConnections({ requirement: { companyId: "company", provider: "anthropic" }, adapterType: "claude_local",
+    connections: [claude], onUseHostLogin, onChange, value: { mode: "shared", provider: "anthropic", method: "subscription", connectionId: "claude", grantId: "grant" } });
+  flushSync(() => options2.find(option => option.textContent === "This PC’s sign-in")!.click());
+  expect(onUseHostLogin).toHaveBeenCalledTimes(1);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("keeps the PC sign-in option away from machines without it", async () => {
+  const options = await openConnections({ requirement: { companyId: "company", provider: "anthropic" }, adapterType: "claude_local" });
+  expect(options.some(option => option.textContent?.includes("This PC"))).toBe(false);
+});

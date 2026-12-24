@@ -67,7 +67,7 @@ describeEmbeddedPostgres("onboarding chat", () => {
     expect(comments).toHaveLength(1);
     expect(comments[0]).toMatchObject({ authorType: "system", createdByRunId: null,
       metadata: { onboardingWelcomeAgentId: agent.id },
-      body: "Welcome to Paperclip! I’m Ada, your first agent teammate." });
+      body: "Welcome to WispOS! I’m Ada, your first agent teammate." });
     const cards = await issueThreadInteractionService(ctx.db).listForIssue(first.body.id);
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ sourceCommentId: comments[0].id, continuationPolicy: "wake_assignee", addresseeUserId: userId });
@@ -129,7 +129,7 @@ describeEmbeddedPostgres("onboarding chat", () => {
       expect(card).toMatchObject({ sourceCommentId: welcome.id, addresseeUserId: userId,
         status: "pending", continuationPolicy: "wake_assignee", payload: { questions: [{ options: [
           { id: "interview", label: "Interview me about my goals" },
-          { id: "show_capabilities", label: "Tell me what Paperclip can do" },
+          { id: "show_capabilities", label: "Tell me what WispOS can do" },
           { id: "do_task", label: "Help me accomplish a task" },
         ] }, { id: "task_description", required: false }] } });
     }

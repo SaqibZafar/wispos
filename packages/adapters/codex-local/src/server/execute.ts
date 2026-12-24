@@ -15,6 +15,7 @@ import { copyBackCodexAuth } from "./codex-auth-copyback.js";
 import { prepareCodexSshSessionState } from "./ssh-session-state.js";
 import { readCodexSshHostHome, readCodexSshHostProfile, buildCodexSshHostRuntimeInstall } from "./ssh-host-runtime.js";
 import { shellQuote } from "@paperclipai/adapter-utils/ssh";
+import { killWindowsProcessTree } from "@paperclipai/adapter-utils/windows-process";
 import {
   ensureCodexAuthCacheEntryDir,
   isCodexAuthCacheEnabled,
@@ -52,6 +53,7 @@ import {
   buildInvocationEnvForLogs,
   ensureAbsoluteDirectory,
   ensurePaperclipSkillSymlink,
+  symlinkSkillDirectory,
   ensurePathInEnv,
   refreshPaperclipWorkspaceEnvForExecution,
   isPaperclipSkillSourceMissing,
@@ -175,7 +177,7 @@ export function firstMeaningfulStderrLine(text: string): string {
   return meaningful ?? firstNonEmptyLine(text);
 }
 
-function signalCodexChild(
+export function signalCodexChild(
   target: { pid: number | null; processGroupId: number | null },
   signal: NodeJS.Signals,
 ): boolean {
@@ -189,6 +191,12 @@ function signalCodexChild(
   }
   if (target.pid && target.pid > 0) {
     try {
+      if (process.platform === "win32") {
+        // Ending only the .cmd wrapper would leave Codex itself running.
+        process.kill(target.pid, 0);
+        void killWindowsProcessTree(target.pid);
+        return true;
+      }
       process.kill(target.pid, signal);
       return true;
     } catch {
@@ -547,11 +555,7 @@ export async function ensureCodexSkillsInjected(
           (await isLikelyPaperclipRuntimeSkillPath(resolvedLinkedPath, entry.runtimeName))
         ) {
           await fs.unlink(target);
-          if (linkSkill) {
-            await linkSkill(entry.source, target);
-          } else {
-            await fs.symlink(entry.source, target);
-          }
+          await (linkSkill ?? symlinkSkillDirectory)(entry.source, target);
           await onLog(
             "stdout",
             `[paperclip] Repaired Codex skill "${entry.runtimeName}" into ${skillsHome}\n`,
@@ -1380,13 +1384,15 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
             resumeSessionId,
             skipGitRepoCheck: executionTargetIsSandbox,
             networkAccess: env.PAPERCLIP_RUNNER_NETWORK_ACCESS !== "disabled",
+            localPlatform: executionTargetIsRemote ? undefined : process.platform,
           },
         );
         const args = execArgs.args;
         if (observabilityProfile) replaceCodexProfileArgs(args, observabilityProfile.name);
         else if (observabilityPreparationFailed) disableCodexObservabilityArgs(args);
         const pricingContext = execArgs.fastModeApplied ? { serviceTier: "fast" } : undefined;
-        const shellKeys = codexShellEnvironmentKeys(env, envConfigStrings, Boolean(ctx.agentIdentity));
+        // Remote targets keep their shell list; only a local Windows host needs its system names.
+        const shellKeys = codexShellEnvironmentKeys(env, envConfigStrings, Boolean(ctx.agentIdentity), executionTargetIsRemote ? "linux" : process.platform);
         args.unshift("-c", "features.shell_snapshot=false", "-c", 'shell_environment_policy.inherit="all"', "-c", "shell_environment_policy.ignore_default_excludes=true",
           "-c", `shell_environment_policy.include_only=${JSON.stringify(shellKeys)}`);
         const commandNotesWithFastMode =

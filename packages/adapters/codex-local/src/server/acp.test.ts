@@ -513,6 +513,40 @@ describe("codex_local ACP lane", () => {
     });
   });
 
+  it("starts the ACP bridge with full access on local Windows when the agent bypasses the sandbox", () => {
+    const config = buildCodexAcpConfig({ env: { CUSTOM: "kept" } }, { localPlatform: "win32" });
+    expect(config.env).toEqual({ CUSTOM: "kept", PAPERCLIP_CODEX_ACP_NETWORK_ACCESS: "true", INITIAL_AGENT_MODE: "agent-full-access" });
+    expect(buildCodexAcpConfig({ env: { INITIAL_AGENT_MODE: "agent-full-access" } }, { localPlatform: "win32" }).env)
+      .toEqual({ INITIAL_AGENT_MODE: "agent-full-access", PAPERCLIP_CODEX_ACP_NETWORK_ACCESS: "true" });
+  });
+
+  it.each<[Record<string, unknown>, Record<string, unknown>]>([
+    [
+      { dangerouslyBypassApprovalsAndSandbox: false, env: { CODEX_CONFIG: JSON.stringify({ windows: { sandbox: "elevated" }, features: { fast_mode: true }, model: "m" }) } },
+      { model: "m", features: { fast_mode: true } },
+    ],
+    [{ env: { INITIAL_AGENT_MODE: "agent" } }, {}],
+  ])("never lets a sandboxed Windows agent use the elevated sandbox %j", (input, kept) => {
+    const env = buildCodexAcpConfig(input, { localPlatform: "win32" }).env as Record<string, string>;
+    expect(env.INITIAL_AGENT_MODE ?? "agent").toBe("agent");
+    const codexConfig = JSON.parse(env.CODEX_CONFIG);
+    expect(codexConfig).toMatchObject({ windows: { sandbox: "unelevated" }, features: { prefer_mxc: true } });
+    expect(codexConfig).toMatchObject(kept);
+  });
+
+  it("changes the session settings when the Windows permission changes", () => {
+    const bypassing = buildCodexAcpConfig({ dangerouslyBypassApprovalsAndSandbox: true }, { localPlatform: "win32" });
+    const sandboxed = buildCodexAcpConfig({ dangerouslyBypassApprovalsAndSandbox: false }, { localPlatform: "win32" });
+    expect(bypassing.env).not.toEqual(sandboxed.env);
+  });
+
+  it.each([undefined, "linux", "darwin"] as const)("leaves the ACP permission settings alone for platform %s", (localPlatform) => {
+    for (const dangerouslyBypassApprovalsAndSandbox of [true, false]) {
+      expect(buildCodexAcpConfig({ dangerouslyBypassApprovalsAndSandbox, env: { CUSTOM: "kept" } }, { localPlatform }).env)
+        .toEqual({ CUSTOM: "kept", PAPERCLIP_CODEX_ACP_NETWORK_ACCESS: "true" });
+    }
+  });
+
   it("maps Codex config to the ACPX Codex target", () => {
     expect(buildCodexAcpConfig({
       engine: "acp",
@@ -603,6 +637,18 @@ describe("codex_local ACP lane", () => {
     );
   });
 
+  it.skipIf(process.platform !== "win32")("names the .cmd launcher the engine really starts on Windows", async () => {
+    const root = await makeTempRoot("paperclip-codex-acp-cmd-");
+    setNodeVersion("v24.11.0");
+    const result = await testCodexAcpEnvironment({
+      adapterType: "codex_local",
+      companyId: "company-1",
+      config: { engine: "acp", cwd: root, env: { OPENAI_API_KEY: "test-key" } },
+    });
+    const check = result.checks.find((entry) => entry.code === "codex_acp_command_resolvable");
+    expect(check?.message).toMatch(/codex-acp\.cmd$/i);
+  });
+
   it("detects shared managed Codex auth in ACP environment tests", async () => {
     const root = await makeTempRoot("paperclip-codex-acp-managed-auth-");
     const commandPath = path.join(root, "bin", "codex-acp");
@@ -650,6 +696,24 @@ describe("codex_local ACP lane", () => {
         code: "codex_acp_credentials_missing",
       }),
     );
+  });
+
+  it.skipIf(process.platform !== "win32")("fails the ACP environment test when Windows refuses the sign-in link", async () => {
+    const root = await makeTempRoot("paperclip-codex-acp-link-");
+    process.env.CODEX_HOME = path.join(root, "shared-codex-home");
+    process.env.PAPERCLIP_HOME = path.join(root, "paperclip-home");
+    delete process.env.OPENAI_API_KEY;
+    await fs.mkdir(process.env.CODEX_HOME, { recursive: true });
+    await fs.writeFile(path.join(process.env.CODEX_HOME, "auth.json"), '{"OPENAI_API_KEY":"sk-shared"}', "utf8");
+    setNodeVersion("v24.11.0");
+    const symlink = vi.spyOn(fs, "symlink").mockRejectedValue(Object.assign(new Error("not permitted"), { code: "EPERM" }));
+    try {
+      const result = await testCodexAcpEnvironment({ adapterType: "codex_local", companyId: "company-1", config: { engine: "acp", cwd: root } });
+      expect(result.status).toBe("fail");
+      expect(result.checks).toContainEqual(expect.objectContaining({ code: "codex_auth_link_not_allowed", level: "error" }));
+    } finally {
+      symlink.mockRestore();
+    }
   });
 
   it("explains the Paperclip server credential boundary when ACP auth is missing", async () => {

@@ -145,6 +145,32 @@ describe("AiConnectionCredentialStep", () => {
     },
   );
 
+  it("hands the choice to keep this PC's sign-in to the shared step without saving an account", async () => {
+    const onUseHostLogin = vi.fn();
+    const onComplete = vi.fn();
+    renderWithQuery(
+      <AiConnectionCredentialStep
+        companyId="company-1"
+        provider="anthropic"
+        name="My Claude subscription"
+        ownership="personal"
+        agentIds={[]}
+        allAgents={false}
+        onComplete={onComplete}
+        onUseHostLogin={onUseHostLogin}
+        onCancel={vi.fn()}
+      />,
+    );
+    await flush();
+    await flush();
+
+    const managedAccount = agentProviderConnectionProps.mock.calls.at(-1)?.[0]?.managedAccount as { onUseHostLogin?: () => void };
+    managedAccount.onUseHostLogin?.();
+    expect(onUseHostLogin).toHaveBeenCalledTimes(1);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(createAiConnection).not.toHaveBeenCalled();
+  });
+
   it("omits the environment selector for GitHub Copilot while passing the default environment on connect", async () => {
     renderWithQuery(
       <AiConnectionCredentialStep

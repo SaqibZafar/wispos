@@ -26,6 +26,15 @@ describe("humanizeSystemNotice", () => {
     expect(result.tone).toBe("warning");
   });
 
+  it("classifies codex_auth_required retry failures as a missing Codex sign-in", () => {
+    const result = humanizeSystemNotice({
+      body: "Paperclip automatically retried continuation for this assigned `in_progress` issue, but it still has no live " +
+        "execution path. Latest retry failure: `codex_auth_required` - Codex is signed out on this PC.",
+    });
+    expect(result.title).toBe("Task paused — Codex needs you to sign in");
+    expect(result.tone).toBe("warning");
+  });
+
   it("classifies configuration_incomplete failures", () => {
     const result = humanizeSystemNotice({
       body:

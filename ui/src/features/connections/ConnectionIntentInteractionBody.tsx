@@ -27,6 +27,12 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { AiConnectionCredentialStep } from "@/components/ai-connections/AiConnectionCredentialStep";
 import { AiProviderSetup } from "@/components/ai-connections/AiProviderSetup";
 import { defaultAiConnectionName } from "@/components/ai-connections/model";
+import { hostLoginToolName } from "@/components/host-login/HostLoginCard";
+import { useAgentsCanUseHostLogin } from "@/components/host-login/agentHostLogin";
+import { useHostAiLoginSupported } from "@/components/host-login/useHostAiLogin";
+import { Link } from "@/lib/router";
+import { agentRouteRef } from "@/lib/utils";
+import { agentDetailHref } from "@/pages/agent-detail-navigation";
 import { AppLogo } from "@/pages/apps/AppLogo";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { Button } from "@/components/ui/button";
@@ -101,11 +107,18 @@ export function ConnectionIntentInteractionBody({
     compact
   />;
   const accessRequest = interaction.payload.accessRequest;
+  const hostLoginTool = provider === "anthropic" ? "claude_local" : provider === "openai" ? "codex_local" : "";
+  const hostLoginSupported = useHostAiLoginSupported(hostLoginTool, isPending) === true;
   const agentQuery = useQuery({
     queryKey: ["agents", "detail", interaction.payload.requestingAgentId, interaction.companyId],
     queryFn: () => agentsApi.get(interaction.payload.requestingAgentId, interaction.companyId),
-    enabled: Boolean(accessRequest) && isPending,
+    enabled: (Boolean(accessRequest) || hostLoginSupported) && isPending,
   });
+  const requestingAgent = agentQuery.data;
+  // An agent without a binding already runs on this PC's sign-in, so no account can satisfy this request.
+  const canUseHostLogin = useAgentsCanUseHostLogin(interaction.companyId, requestingAgent ? [requestingAgent] : [], isPending) === true
+    && requestingAgent?.adapterType === hostLoginTool;
+  const usesHostLogin = canUseHostLogin && !requestingAgent?.runtimeConfig.aiConnection;
   const focusTargetId = `connection-intent-focus-target-${interaction.id}`;
 
   const invalidateTask = async (
@@ -222,7 +235,7 @@ export function ConnectionIntentInteractionBody({
     },
   });
   const declineMutation = useMutation({
-    mutationFn: () => connectionIntentsApi.decline(interaction.id),
+    mutationFn: (reason?: string) => connectionIntentsApi.decline(interaction.id, reason),
     onSuccess: async (updatedInteraction) => {
       await invalidateTask(updatedInteraction);
       setOpen(false);
@@ -292,6 +305,18 @@ export function ConnectionIntentInteractionBody({
     },
   });
 
+  const keepHostLogin = usesHostLogin
+    ? () => declineMutation.mutate(`${interaction.payload.requestingAgentName} uses the ${hostLoginToolName(hostLoginTool)} sign-in on this PC. Retry the task to continue.`)
+    : undefined;
+  // This PC's sign-in cannot satisfy a saved connection, so say what does.
+  const hostLoginNote = <>
+    A separate subscription sign-in isn’t available on Windows. Use an API key
+    {canUseHostLogin && requestingAgent ? <>, or choose “This PC’s sign-in” in{" "}
+      <Link className="underline underline-offset-2 hover:text-foreground" to={agentDetailHref(agentRouteRef(requestingAgent), "runtime")}>
+        {interaction.payload.requestingAgentName}’s settings
+      </Link></> : null}.
+  </>;
+
   const setupProps: ConnectionSetupFlowProps | null = setupQuery.data ? {
     host: "dialog",
     upstreamServiceName: interaction.payload.upstreamService?.name,
@@ -310,6 +335,7 @@ export function ConnectionIntentInteractionBody({
     onOAuthDeclined: () => declineMutation.mutate(),
     onPhaseChange: handlePhaseChange,
     onCancel: () => { closeSetup(); returnFocusToCard(); },
+    onUseHostLogin: keepHostLogin,
   } : null;
 
   const resultOutcome = interaction.result?.outcome;
@@ -330,7 +356,7 @@ export function ConnectionIntentInteractionBody({
         ? {
             icon: XCircle,
             title: accessRequest ? "Access declined" : "Connection declined",
-            body: accessRequest ? null : isAi ? "The task still needs a working AI connection before it can run." : `${interaction.payload.requestingAgentName} was notified and can continue without it.`,
+            body: accessRequest ? null : isAi ? interaction.result?.reason?.trim() || "The task still needs a working AI connection before it can run." : `${interaction.payload.requestingAgentName} was notified and can continue without it.`,
           }
         : interaction.status === "expired"
           ? {
@@ -527,6 +553,7 @@ export function ConnectionIntentInteractionBody({
         ownership={repair.connection.ownership}
         agentIds={[interaction.payload.requestingAgentId]}
         allAgents={false}
+        hostLoginNote={hostLoginNote}
         onComplete={(result) => selectAiAccountMutation.mutate({ ...result, generation })}
         onCancel={() => { closeSetup(); returnFocusToCard(); }}
       /> : <p role="status" className={cn("text-sm text-muted-foreground", ANALYTICS_MASK_CLASS)}>
@@ -545,6 +572,8 @@ export function ConnectionIntentInteractionBody({
           agentIds={[interaction.payload.requestingAgentId]}
           allAgents={false}
           onComplete={(result) => selectAiAccountMutation.mutate({ ...result, generation })}
+          onUseHostLogin={keepHostLogin}
+          hostLoginNote={hostLoginNote}
           onCancel={() => { closeSetup(); returnFocusToCard(); }}
         /> : setupContent;
 

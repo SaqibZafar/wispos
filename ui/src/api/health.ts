@@ -40,6 +40,8 @@ export type HealthStatus = {
   deploymentMode?: "local_trusted" | "authenticated";
   deploymentExposure?: "private" | "public";
   localAiLoginSupported?: boolean;
+  /** Agents use the Claude Code and Codex sign-ins already on this PC (native Windows). */
+  hostAiLoginSupported?: boolean;
   /** This local board opens only through a sign-in link from `paperclipai open`. */
   localOperatorSignInRequired?: boolean;
   hostedGoogleAiLoginSupported?: boolean;

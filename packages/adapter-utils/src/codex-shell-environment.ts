@@ -1,4 +1,5 @@
 import { AGENT_OBSERVABILITY_ENV_KEYS } from "./agent-observability.js";
+import { WINDOWS_SYSTEM_ENV_KEYS } from "./windows-process.js";
 
 const SECRET_NAME = /key|secret|token/i;
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -13,11 +14,13 @@ const GITHUB_LAUNCHER_KEYS = ["PAPERCLIP_GITHUB_BROKER_TOKEN", "PAPERCLIP_GITHUB
 /** Only resolved adapter configuration can opt a service secret into shell access.
  * The launch environment here is Paperclip-built, never ambient process.env.
  * Return names only: values must stay out of provider config and argv.
+ * `platform` is where Codex runs its shells, not where Paperclip runs.
  */
 export function codexShellEnvironmentKeys(
   environment: Record<string, string>,
   configuredEnvironment: Record<string, unknown>,
   hasAgentIdentity: boolean,
+  platform: NodeJS.Platform = process.platform,
 ): string[] {
   const configuredSecrets = new Set(Object.entries(configuredEnvironment)
     .filter(([key, value]) => ENVIRONMENT_NAME.test(key) && typeof value === "string" && typeof environment[key] === "string"
@@ -33,5 +36,7 @@ export function codexShellEnvironmentKeys(
       && (key === "PAPERCLIP_API_KEY" || configuredSecrets.has(key) || !SECRET_NAME.test(key))),
     ...GITHUB_LAUNCHER_KEYS.filter(key => environment[key]),
     ...(hasAgentIdentity ? IDENTITY_KEYS : []),
+    // Codex matches these names in any case.
+    ...(platform === "win32" ? WINDOWS_SYSTEM_ENV_KEYS : []),
   ])].sort();
 }

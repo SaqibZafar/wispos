@@ -120,7 +120,7 @@ export function Companies() {
     <div className="space-y-6">
       <div className="flex items-center justify-end">
         {isCloud ? null : (
-          <Button size="sm" onClick={() => openOnboarding()}>
+          <Button size="sm" onClick={() => openOnboarding({ initialStep: 1 })}>
             <Plus className="h-3.5 w-3.5 mr-1.5" />
             New Organization
           </Button>

@@ -160,7 +160,7 @@ export async function completeOnboarding(page: Page, {
 
   await expect(
     page.getByText(
-      `Welcome to Paperclip! I’m ${agentName}, your first agent teammate.`,
+      `Welcome to WispOS! I’m ${agentName}, your first agent teammate.`,
       { exact: true },
     ),
   ).toBeVisible({ timeout: 20_000 });
@@ -169,7 +169,7 @@ export async function completeOnboarding(page: Page, {
   await expect(choices.getByRole("radio")).toHaveCount(4);
   for (const label of [
     "Interview me about my goals Recommended",
-    "Tell me what Paperclip can do",
+    "Tell me what WispOS can do",
     "Help me accomplish a task",
     "Other",
   ]) {

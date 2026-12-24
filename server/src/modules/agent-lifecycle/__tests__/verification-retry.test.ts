@@ -14,6 +14,7 @@ import { DELIVERY_QUEUES, notifyDeliveryWork } from "../../../services/delivery-
 import { resolveExternalTestDatabaseUrl } from "../../../__tests__/helpers/external-test-database.js";
 
 import { aiConnectionService } from "../../../services/ai-connections.js";
+import { recheckAgentsAfterHostLogin } from "../../../services/host-ai-login-recheck.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_LIFECYCLE_VERIFICATION_RETRY_TEST_DATABASE_URL");
 const support = external ? { supported: true } : await getEmbeddedPostgresTestSupport();
@@ -128,6 +129,37 @@ const support = external ? { supported: true } : await getEmbeddedPostgresTestSu
     await restarted.sweep();
     expect((await current(hired.id)).lifecycleState).toBe("ready");
     expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks only the waiting agents that use the sign-in on this PC once the person has signed in", async () => {
+    let signedIn = false;
+    const work = configureAgentLifecycle(db, { requiredPluginIds: async () => [], runPlugin: async () => "complete" as const,
+      runHost: async (agent: LifecycleAgent) => {
+        if (agent.lifecycleState === "verifying" && !signedIn) throw Object.assign(new Error("auth failed"), { code: "harness_auth_failed" });
+        return "complete" as const;
+      } });
+    workers.push(work);
+    const hire = async (name: string, adapterType: string) => {
+      const agent = await createAgentLifecycle(db).requestHire(companyId, { name, adapterType });
+      await work.process(agent.id);
+      expect(await current(agent.id)).toMatchObject({ lifecycleState: "verifying", lifecycleOperation: { retryRequired: true } });
+      return agent.id;
+    };
+    const waiting = await hire("Uses this PC", "claude_local");
+    const managed = await hire("Has a connection", "claude_local");
+    await db.update(agents).set({ runtimeConfig: { aiConnection: { provider: "anthropic", method: "subscription", mode: "responsible_user" } } })
+      .where(eq(agents.id, managed));
+    const codex = await hire("Uses Codex", "codex_local");
+
+    signedIn = true;
+    await recheckAgentsAfterHostLogin(db, "claude_local");
+    await work.sweep();
+
+    expect(await current(waiting)).toMatchObject({ lifecycleState: "ready", lifecycleError: null });
+    for (const id of [managed, codex]) expect((await current(id)).lifecycleOperation?.retryRequired).toBe(true);
+    expect(await db.select({ agentId: activityLog.entityId, actorType: activityLog.actorType }).from(activityLog)
+      .where(and(eq(activityLog.companyId, companyId), eq(activityLog.action, "agent.lifecycle_retried"))))
+      .toEqual([{ agentId: waiting, actorType: "system" }]);
   });
 
   it("persists a failed test across worker restarts without scanning, claiming, or probing it again", async () => {

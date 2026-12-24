@@ -45,6 +45,9 @@ import { materializeNativeInteractionResponses } from "../services/native-runtim
 import { toolAccessService } from "../services/tool-access.js";
 import { toolAccessPolicyService } from "../services/tool-access-policy.js";
 import { connectionIntentService } from "../services/connection-intents.js";
+import { createHostAiLoginService, setActiveHostAiLogin } from "../services/host-ai-login.js";
+import { classifyRunLiveness } from "../services/run-liveness.js";
+import { projectTaskInterruption } from "../services/task-interruption-presentation.js";
 import { connectionManagementService, createCapabilityProbeScope } from "../services/connection-management.js";
 import { resolveManagedGitHubIdentitySelection } from "../services/git-credentials.js";
 import { instanceSettingsService } from "../services/instance-settings.js";
@@ -1299,6 +1302,44 @@ describeEmbeddedPostgres("connectionIntentService", () => {
         .from(issueThreadInteractions)
         .where(eq(issueThreadInteractions.issueId, issueId)),
     ).toHaveLength(0);
+  });
+
+  it("keeps the plain Sign-in required state for an agent on this PC's own Claude Code sign-in", async () => {
+    const companyId = randomUUID();
+    const agentId = randomUUID();
+    const issueId = randomUUID();
+    const runId = randomUUID();
+    const userId = `pc-user-${randomUUID().slice(0, 8)}`;
+    await db.insert(companies).values({ id: companyId, name: "PC sign-in Co", issuePrefix: `PC${randomUUID().slice(0, 4).toUpperCase()}` });
+    await db.insert(companyMemberships).values({ companyId, principalType: "user", principalId: userId, membershipRole: "owner", status: "active" });
+    await db.insert(agents).values({ id: agentId, companyId, name: "Claude on this PC", role: "general", adapterType: "claude_local", adapterConfig: {}, runtimeConfig: {} });
+    await db.insert(issues).values({ id: issueId, companyId, title: "Write the report", status: "in_progress", assigneeAgentId: agentId });
+    const providerFailure = { schema: "paperclip.provider-failure.v1", provider: "anthropic", phase: "turn",
+      category: "authentication", message: "Not logged in · Please run /login", retryability: "requires_action" };
+    await db.insert(heartbeatRuns).values({ id: runId, companyId, agentId, status: "failed", responsibleUserId: userId,
+      errorCode: "adapter_failed", contextSnapshot: { issueId }, resultJson: { providerFailure } });
+    const intents = connectionIntentService(db);
+    const cardsForIssue = () => db.select().from(issueThreadInteractions).where(eq(issueThreadInteractions.issueId, issueId));
+
+    setActiveHostAiLogin(createHostAiLoginService({ platform: "win32" }));
+    try {
+      const card = await intents.requestForRunAuthFailure(runId);
+      expect(card).toBeNull();
+      expect(await cardsForIssue()).toHaveLength(0);
+      const liveness = classifyRunLiveness({ runStatus: "failed", errorCode: "adapter_failed", resultJson: { providerFailure },
+        issue: { status: "in_progress", title: "Write the report", description: null }, stdoutExcerpt: null, stderrExcerpt: null,
+        error: null, continuationAttempt: 0, evidence: null, authenticationRepairRequested: Boolean(card?.interactionId) });
+      expect(projectTaskInterruption({ id: issueId, companyId, status: "in_progress", assigneeAgentId: agentId, projectId: null }, {
+        run: { id: runId, agentId, status: "failed", scheduledRetryAt: null, errorCode: "adapter_failed", error: null,
+          livenessState: liveness.livenessState, resultJson: { providerFailure } },
+        agent: { status: "idle", pauseReason: null }, paused: false, approval: false,
+      })).toMatchObject({ state: "waiting_for_user", userAction: "reconnect", canRetry: true });
+    } finally {
+      setActiveHostAiLogin(null);
+    }
+
+    // Elsewhere the same failure still asks for a connection.
+    await expect(intents.requestForRunAuthFailure(runId)).resolves.toMatchObject({ service: "anthropic", state: "needs_user_action" });
   });
 
   async function accessFixture(source = "composio") {

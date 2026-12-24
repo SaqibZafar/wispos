@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { AcpRuntimeOptions } from "acpx/runtime";
+import { assertWindowsWorkingFolderLength } from "../windows-process.js";
 
 // A type alias, not an interface, so callers can treat options as plain records.
 export type AcpxAgentSpawnHooks = {
@@ -21,9 +22,13 @@ export type AcpxAgentSpawnHooks = {
  * `spawnAgent` only for the agent process, so the agent's pid is known here;
  * `processLifecycle.onSpawned` also fires for command probes and is filtered
  * to that pid before admission. Its rejection terminates the child, as before.
+ * On Windows, `processLifecycle.onBeforeSpawn` (agent and probes alike)
+ * refuses a working folder too long to start a program in, before the failed
+ * start can raise an uncaught pipe error.
  */
 export function stockAcpRuntimeOptions<T extends AcpRuntimeOptions & AcpxAgentSpawnHooks>(
   options: T,
+  platform: NodeJS.Platform = process.platform,
 ): Omit<T, keyof AcpxAgentSpawnHooks> {
   const { spawnCwd, onAgentStderr, onAgentSpawn, agentEnvironment, ...stock } = options;
   if (spawnCwd === undefined && !onAgentStderr && !onAgentSpawn && !agentEnvironment) return stock;
@@ -50,13 +55,22 @@ export function stockAcpRuntimeOptions<T extends AcpRuntimeOptions & AcpxAgentSp
       }
       return child;
     },
-    ...(onAgentSpawn ? {
+    ...(onAgentSpawn || platform === "win32" ? {
       processLifecycle: {
         ...stock.processLifecycle,
-        onSpawned: async (process) => {
-          await stock.processLifecycle?.onSpawned?.(process);
-          if (agentPids.has(process.pid)) await onAgentSpawn({ pid: process.pid, startedAt: process.startedAt });
-        },
+        ...(platform === "win32" ? {
+          onBeforeSpawn: async (launch) => {
+            const cwd = spawnCwd ?? launch.cwd;
+            if (cwd) assertWindowsWorkingFolderLength(cwd, platform);
+            await stock.processLifecycle?.onBeforeSpawn?.(launch);
+          },
+        } : {}),
+        ...(onAgentSpawn ? {
+          onSpawned: async (process) => {
+            await stock.processLifecycle?.onSpawned?.(process);
+            if (agentPids.has(process.pid)) await onAgentSpawn({ pid: process.pid, startedAt: process.startedAt });
+          },
+        } : {}),
       },
     } : {}),
   };

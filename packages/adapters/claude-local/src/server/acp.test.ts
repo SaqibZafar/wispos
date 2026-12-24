@@ -520,6 +520,18 @@ describe("claude_local ACP lane", () => {
     } finally { mkdir.mockRestore(); }
   });
 
+  it.skipIf(process.platform !== "win32")("names the .cmd launcher the engine really starts on Windows", async () => {
+    const root = await makeTempRoot("paperclip-claude-acp-cmd-");
+    setNodeVersion("v24.11.0");
+    const result = await testClaudeAcpEnvironment({
+      adapterType: "claude_local",
+      companyId: "company-1",
+      config: { engine: "acp", cwd: root, env: { CLAUDE_CODE_USE_BEDROCK: "1" } },
+    });
+    const check = result.checks.find((entry) => entry.code === "claude_acp_command_resolvable");
+    expect(check?.message).toMatch(/claude-agent-acp\.cmd$/i);
+  });
+
   it("reports ACP prerequisites for the ACP lane", async () => {
     const root = await makeTempRoot("paperclip-claude-acp-env-");
     const commandPath = path.join(root, "bin", "claude-agent-acp");

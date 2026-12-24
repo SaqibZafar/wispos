@@ -13,6 +13,7 @@ import {
   isGoogleWorkspaceConnectionConfig,
   isRetiredComposioConnection,
   RETIRED_COMPOSIO_MESSAGE,
+  type HostAiLoginAdapterType,
 } from "@paperclipai/shared";
 import { AssistantConnectionTile, useAssistantConnections } from "./AssistantConnection";
 import { TailscaleConnectorCard } from "./TailscaleConnector";
@@ -22,6 +23,9 @@ import { ManagedAiConnectionRow } from "@/components/ai-connections/ManagedAiCon
 import { useAiConnectionDefaults } from "@/components/ai-connections/useAiConnectionDefaults";
 import { AiDefaultCrown, AiDefaultError, AiDefaultMenuItem } from "@/components/ai-connections/AiConnectionDefault";
 import { AI_PROVIDERS } from "@/components/ai-connections/model";
+import { HostLoginDialog } from "@/components/ai-connections/HostLoginDialog";
+import { hostLoginToolName } from "@/components/host-login/HostLoginCard";
+import { useHostAiLogin, useHostAiLoginSupported } from "@/components/host-login/useHostAiLogin";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -33,6 +37,7 @@ import {
   ExternalLink,
   Link2,
   Loader2,
+  Monitor,
   MoreHorizontal,
   PauseCircle,
   Plus,
@@ -1510,6 +1515,7 @@ export function ConnectorCard({
   const collapsible = variant !== "page" && connectionCount > 1;
   const expanded = !collapsible || (expandedOverride?.defaultExpanded === defaultExpanded
     ? expandedOverride.open : defaultExpanded || attentionCount > 0);
+  const hostLoginType = HOST_LOGIN_APPS[row.slug];
   const onPrimaryAction = () => {
     if (row.aggregatorApp && isInstalled(row)) onManageAggregator?.(row.aggregatorApp, row.upstreamApps?.find(app => app.accounts.length > 0)?.connectionId);
     else if (row.aggregatorApp) onConnectAggregator?.(row.aggregatorApp);
@@ -1566,6 +1572,7 @@ export function ConnectorCard({
         </Button>}
       </div>}
 
+      {hostLoginType && <HostLoginAccountRow adapterType={hostLoginType} bordered={variant !== "page"} />}
       <Collapsible open={expanded} onOpenChange={open => setExpandedOverride({ open, defaultExpanded })}>
         {collapsible ? (
           <CollapsibleTrigger className="flex w-full items-center gap-2 border-t border-border px-4 py-3 text-left text-sm text-muted-foreground hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
@@ -1833,6 +1840,35 @@ function ConnectionAccountRow({
           </DropdownMenuContent>
         </DropdownMenu>
     </ConnectionAccountRowLayout>
+  );
+}
+
+const HOST_LOGIN_APPS: Partial<Record<string, HostAiLoginAdapterType>> = { anthropic: "claude_local", openai: "codex_local" };
+
+/** The Claude Code or Codex sign-in on this PC, which agents without a connection use. */
+function HostLoginAccountRow({ adapterType, bordered }: { adapterType: HostAiLoginAdapterType; bordered: boolean }) {
+  const { selectedCompanyId } = useCompany();
+  const supported = useHostAiLoginSupported(adapterType) === true;
+  const login = useHostAiLogin(selectedCompanyId, adapterType, supported);
+  const [open, setOpen] = useState(false);
+  if (!supported || !selectedCompanyId) return null;
+  const tool = hostLoginToolName(adapterType);
+  const status = login.status;
+  const state: ConnectionState = login.checking ? { kind: "paused", label: "Checking", message: null }
+    : status?.signIn.state === "running" ? { kind: "draft", label: "Signing in", message: "Signing in…" }
+    : login.signedIn ? { kind: "connected", label: "Signed in", message: status?.plan ? `${status.plan} plan` : null }
+    : { kind: "attention", label: "Not signed in", message: login.error ?? status?.error ?? "Not signed in" };
+  return (
+    <div className={cn(bordered && "border-t border-border")}>
+      <ConnectionAccountRowLayout state={state} accountName={login.signedIn && status?.account ? status.account : `${tool} on this PC`}
+        source={<><Monitor className="size-4" aria-hidden="true" /><span>On this PC</span></>}
+        openLabel={`${tool} sign-in on this PC`} onOpen={() => setOpen(true)}>
+        <Button type="button" size="sm" variant="outline" disabled={login.checking} onClick={() => setOpen(true)}>
+          {login.signedIn ? "Change account" : "Sign in"}
+        </Button>
+      </ConnectionAccountRowLayout>
+      <HostLoginDialog companyId={selectedCompanyId} adapterType={adapterType} open={open} onOpenChange={setOpen} />
+    </div>
   );
 }
 

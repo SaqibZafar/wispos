@@ -15,6 +15,7 @@ import { adaptersApi } from "../api/adapters";
 import { canQualifyRunnerEnvironment, qualifyRunnerEnvironment } from "../lib/qualify-claude-setup";
 import { aiRoutingHarness } from "@paperclipai/shared";
 import { AiConnectionField } from "./ai-connections/AiConnectionField";
+import { useAgentsCanUseHostLogin } from "./host-login/agentHostLogin";
 import {
   findManagedAiHarnessForAgent,
   listManagedAiHarnesses,
@@ -1231,6 +1232,11 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
   const editedAgentId = isCreate ? undefined : props.agent.id;
   const aiAccounts = useQuery(aiConnectionsQueryOptions(selectedCompanyId, { agentId: editedAgentId }));
   const selectedHarness = aiRoutingHarness(adapterType, runnerProvider, runnerAcpxAgent);
+  const canUseHostLogin = useAgentsCanUseHostLogin(selectedCompanyId, isCreate ? [] : [{
+    adapterType: fieldsAdapterType,
+    adapterConfig: { env: eff("adapterConfig", "env", (config.env ?? EMPTY_ENV) as Record<string, EnvBinding>) },
+    defaultEnvironmentId: rawCurrentDefaultEnvironmentId || null,
+  }]) === true;
   const managedHarnesses = useMemo(() => {
     const listed = listManagedAiHarnesses(aiAccounts.data?.pluginProviders);
     return listed.filter(
@@ -1522,7 +1528,8 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
       });
       const adapterConfig = buildAdapterConfigForTest(adapterConfigPatch);
       const agentId = isCreate ? undefined : props.agent.id;
-      const aiConnection = isCreate ? undefined : aiRuntimeConnectionBindingSchema.safeParse(
+      // null: the unsaved choice is this PC's sign-in, which the server tests instead of the saved connection.
+      const aiConnection = isCreate ? undefined : currentAiConnection === null ? null : aiRuntimeConnectionBindingSchema.safeParse(
         currentAiConnection,
       ).data;
       const testRunnerSelection = isCursorCloudRunner
@@ -2490,6 +2497,11 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
             pluginRunner={adapterType === "paperclip_runner" && upgradeEnvironment?.driver === "plugin"}
             routerAdapterType={adapterType} value={aiRuntimeConnectionBindingSchema.safeParse(currentAiConnection).data}
             model={String(eff("adapterConfig", "model", config.model) ?? "")} environmentId={currentDefaultEnvironmentId || undefined} legacy
+            onUseHostLogin={canUseHostLogin ? () => {
+              pendingConnectionModelSyncRef.current = null;
+              // An explicit null tells the server to drop a saved binding; with none saved the form is clean again.
+              mark("runtime", "runtimeConfig", { ...(runtimeOverlay ?? runtimeConfig), aiConnection: runtimeConfig.aiConnection ? null : undefined });
+            } : undefined}
             onChange={binding => {
               mark("runtime", "runtimeConfig", { ...(runtimeOverlay ?? runtimeConfig), aiConnection: binding });
               const accounts = aiAccounts.data ?? queryClient.getQueryData<AiConnectionList>(queryKeys.aiConnections.all(selectedCompanyId));

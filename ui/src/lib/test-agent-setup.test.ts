@@ -48,6 +48,15 @@ it("does not launch an ambient provider hello test for a pool preview", async ()
   expect(testEnvironment).toHaveBeenCalledTimes(1);
   expect(testEnvironment.mock.calls[0]?.[2].aiConnection).toEqual({ mode: "router", connectionId: "pool-id" });
 });
+it("passes an explicit null on, so the server tests the sign-in on this PC instead of the saved connection", async () => {
+  testEnvironment.mockResolvedValue(ready);
+  await testAgentSetup({ ...input, adapterType: "claude_local", providerAdapter: "claude_local", environmentId: null, aiConnection: null });
+  expect(testEnvironment.mock.calls.length).toBeGreaterThan(0);
+  for (const call of testEnvironment.mock.calls) {
+    expect(Object.hasOwn(call[2], "aiConnection")).toBe(true);
+    expect(call[2].aiConnection).toBeNull();
+  }
+});
 it("does not report a connection when runtime readiness passes but provider authentication fails", async () => {
   testEnvironment
     .mockResolvedValueOnce(ready)

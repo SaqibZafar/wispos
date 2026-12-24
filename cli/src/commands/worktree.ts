@@ -22,6 +22,7 @@ import { Readable } from "node:stream";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { withWorktreeJunctionsUnlinked } from "@paperclipai/adapter-utils/worktree-junctions";
 import {
   resolveCanonicalWorktreeSeedSource,
   resolveRegisteredWorktreeSeedSource,
@@ -2954,10 +2955,10 @@ export async function worktreeCleanupCommand(nameArg: string, opts: WorktreeClea
       try {
         const removeArgs = ["worktree", "remove", linkedWorktree.worktree];
         if (opts.force) removeArgs.push("--force");
-        execFileSync("git", removeArgs, {
+        await withWorktreeJunctionsUnlinked(linkedWorktree.worktree, async () => execFileSync("git", removeArgs, {
           cwd: sourceCwd,
           stdio: ["ignore", "pipe", "pipe"],
-        });
+        }));
         spinner.stop(`Removed git worktree at ${linkedWorktree.worktree}.`);
       } catch (error) {
         spinner.stop(pc.yellow(`Could not remove worktree cleanly, will prune instead.`));

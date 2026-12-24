@@ -93,7 +93,8 @@ function resolveAgentJwtSecretStatus(
 
   return {
     status: "warn",
-    message: "missing (run `npx paperclipai onboard`)",
+    // The desktop app creates it before the server starts; npx would fetch upstream.
+    message: "missing: agents get no API key (`paperclipai onboard` creates it)",
   };
 }
 

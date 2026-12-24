@@ -12,12 +12,15 @@ import { ToastProvider } from "@/context/ToastContext";
 import { PanelProvider } from "@/context/PanelContext";
 import { agentDetailQueryKey, fetchAgentDetailWithAliases } from "@/lib/agent-detail-query";
 import { isTerminalRunStatus } from "@/lib/heartbeat-run-cache";
+import { queryKeys } from "@/lib/queryKeys";
 import { useAgentLifecycleStatus } from "@/components/AgentLifecycleStatus";
 import { LogViewer } from "@/components/run-log/LogViewer";
 import { RunDetail } from "@/pages/AgentDetail";
 
 const mockAgentsApi = vi.hoisted(() => ({
   get: vi.fn(),
+  list: vi.fn(),
+  getHostAiLogin: vi.fn(),
 }));
 
 const mockHeartbeatsApi = vi.hoisted(() => ({
@@ -560,6 +563,28 @@ describe("RunDetail and LogViewer dedup & terminal run caching", () => {
     expect(capturedEventsSignal?.aborted).toBe(true);
     expect(capturedIssuesSignal?.aborted).toBe(true);
     expect(capturedOpsSignal?.aborted).toBe(true);
+  });
+
+  it.each([
+    ["claude_local", "claude_auth_required", "Claude"],
+    ["codex_local", "codex_auth_required", "Codex"],
+  ])("offers the sign-in of this PC on a %s run that was refused", async (adapterType, errorCode, tool) => {
+    const run = makeRun({ status: "failed", error: "Not signed in", errorCode });
+    mockHeartbeatsApi.get.mockResolvedValue(run);
+    mockAgentsApi.list.mockResolvedValue([
+      makeAgent({ id: run.agentId, companyId: run.companyId, adapterType, adapterConfig: {}, runtimeConfig: {}, defaultEnvironmentId: null }),
+    ]);
+    queryClient.setQueryDefaults(queryKeys.health, { staleTime: Infinity });
+    queryClient.setQueryDefaults(queryKeys.instance.settings, { staleTime: Infinity });
+    queryClient.setQueryData(queryKeys.health, { status: "ok", hostAiLoginSupported: true });
+    queryClient.setQueryData(queryKeys.instance.settings, { defaultEnvironmentId: null });
+
+    await renderTree(<RunDetail run={run} agentRouteId="run-agent" adapterType={adapterType} adapterConfig={{}} />);
+    await flushReact();
+
+    const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(buttons).toContain(`Sign in to ${tool}`);
+    expect(buttons).not.toContain("Login to Claude Code");
   });
 
   it("keeps incremental afterSeq polling intact for active running runs", async () => {

@@ -216,6 +216,7 @@ export function AiProviderSetup({
   submitLabel,
   reconnect,
   onCancel,
+  onUseHostLogin,
   onComplete,
 }: {
   companyId: string;
@@ -234,6 +235,8 @@ export function AiProviderSetup({
   submitLabel?: string;
   reconnect?: AiManagedConnectionSummary;
   onCancel: () => void;
+  /** The person keeps the Claude Code or Codex sign-in on this PC; nothing is saved. */
+  onUseHostLogin?: () => void;
   onComplete: (
     binding: Exclude<AiConnectionBinding, { mode: "responsible_user" }>,
   ) => void;
@@ -576,6 +579,7 @@ export function AiProviderSetup({
           onCancel={cancel}
           defaults={accessDefaults}
           disabled={!reconnect && ownership === "shared" && !allAgents && agentIds.size === 0}
+          onUseHostLogin={onUseHostLogin}
           onComplete={complete}
         />
       ) : (

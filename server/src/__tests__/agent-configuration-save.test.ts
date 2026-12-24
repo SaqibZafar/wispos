@@ -17,6 +17,7 @@ import { createLocalDiskStorageProvider } from "../storage/local-disk-provider.j
 import { aiConnectionService } from "../services/ai-connections.js";
 import * as environmentTests from "../services/agent-environment-test.js";
 import { instanceSettingsService } from "../services/instance-settings.js";
+import type { HostAiLoginService } from "../services/host-ai-login.js";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "./helpers/embedded-postgres.js";
 
 const support = await getEmbeddedPostgresTestSupport();
@@ -37,6 +38,15 @@ describePostgres("agent configuration save latency", () => {
   const probe = vi.fn<ReturnType<typeof realEnvironmentTests>["testManagedEnvironment"]>();
   const release = vi.fn(async () => undefined);
   const readAgent = async () => (await db.select().from(agents).where(eq(agents.id, agent.id)))[0];
+  const serve = (actor: express.Request["actor"], options?: Parameters<typeof agentRoutes>[1]) => {
+    const server = express(); server.use(express.json());
+    server.use((req, _res, next) => { req.actor = actor; next(); });
+    server.use("/api", agentRoutes(db, options));
+    server.use((error: { status?: number; message: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+      res.status(error.status ?? 500).json({ error: error.message });
+    });
+    return server;
+  };
 
   beforeAll(async () => {
     home = await realpath(await mkdtemp(path.join(os.tmpdir(), "paperclip-config-save-")));
@@ -64,12 +74,7 @@ describePostgres("agent configuration save latency", () => {
       ...realEnvironmentTests(database, manager), resolveAdapterTestExecutionContext: allocate, testManagedEnvironment: probe,
     }));
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("A save must not contact the provider"));
-    app = express(); app.use(express.json());
-    app.use((req, _res, next) => { req.actor = { type: "board", source: "local_implicit", userId, companyIds: [companyId] }; next(); });
-    app.use("/api", agentRoutes(db));
-    app.use((error: { status?: number; message: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-      res.status(error.status ?? 500).json({ error: error.message });
-    });
+    app = serve({ type: "board", source: "local_implicit", userId, companyIds: [companyId] });
   });
   afterEach(() => vi.restoreAllMocks());
   afterAll(async () => {
@@ -216,6 +221,79 @@ describePostgres("agent configuration save latency", () => {
     expect((await readAgent()).runtimeConfig.aiConnection).toEqual(binding);
     expect((await request(app).patch(`/api/agents/${agent.id}`).send(patch)).status).toBe(409);
     expect(allocate).not.toHaveBeenCalled(); expect(probe).not.toHaveBeenCalled();
+  });
+
+  describe("clearing a connection so the agent uses the sign-in on this PC", () => {
+    const hostAiLogin = {} as HostAiLoginService;
+    const heartbeat = { enabled: true, intervalSec: 900 };
+    const board = (): express.Request["actor"] => ({ type: "board", source: "local_implicit", userId, companyIds: [agent.companyId] });
+    const connectLocalCodex = (values: Partial<typeof agents.$inferInsert> = {}) => db.update(agents)
+      .set({ adapterType: "codex_local", adapterConfig: { model: "gpt-5.6-sol" }, runtimeConfig: { aiConnection: binding, heartbeat }, ...values })
+      .where(eq(agents.id, agent.id));
+    const clear = { runtimeConfig: { aiConnection: null, heartbeat } };
+    const clearFromRoster = { runtimeSettings: { harness: "codex_local", aiConnection: null,
+      expected: { model: "gpt-5.6-sol", aiConnection: binding } } };
+
+    it.each([["the agent's settings", clear], ["the roster", clearFromRoster]])("drops the saved connection from %s", async (_name, patch) => {
+      await connectLocalCodex();
+      const response = await request(serve(board(), { hostAiLogin })).patch(`/api/agents/${agent.id}`).send(patch);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect((await readAgent()).runtimeConfig).toEqual({ heartbeat });
+      expect(await db.select().from(agentConfigRevisions).where(eq(agentConfigRevisions.agentId, agent.id))).toHaveLength(1);
+      expect(await db.select().from(activityLog).where(and(eq(activityLog.entityId, agent.id), eq(activityLog.action, "agent.updated")))).toHaveLength(1);
+      expect(allocate).not.toHaveBeenCalled(); expect(probe).not.toHaveBeenCalled();
+    });
+
+    it("keeps the saved connection when a runtime edit does not mention it", async () => {
+      await connectLocalCodex();
+      const response = await request(serve(board(), { hostAiLogin })).patch(`/api/agents/${agent.id}`)
+        .send({ runtimeConfig: { heartbeat: { enabled: false, intervalSec: 900 } } });
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect((await readAgent()).runtimeConfig).toEqual({ aiConnection: binding, heartbeat: { enabled: false, intervalSec: 900 } });
+    });
+
+    it("never stores the marker when there was nothing to clear", async () => {
+      await connectLocalCodex({ runtimeConfig: {} });
+      const response = await request(app).patch(`/api/agents/${agent.id}`).send(clear);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect((await readAgent()).runtimeConfig).toEqual({ heartbeat });
+    });
+
+    it.each(["settings", "roster"])("refuses it from the %s where this server has no PC sign-in", async from => {
+      await connectLocalCodex();
+      const response = await request(app).patch(`/api/agents/${agent.id}`).send(from === "settings" ? clear : clearFromRoster);
+      expect(response.status, JSON.stringify(response.body)).toBe(422);
+      expect(response.body.error).toBe("Choose an AI connection. This agent cannot use the sign-in on this PC.");
+      expect((await readAgent()).runtimeConfig).toEqual({ aiConnection: binding, heartbeat });
+    });
+
+    it("refuses it for an agent that runs somewhere else", async () => {
+      const [environment] = await db.insert(environments).values({ name: `Remote ${agent.companyId}`, driver: "sandbox", config: { provider: "daytona" } }).returning();
+      const server = serve(board(), { hostAiLogin });
+      await connectLocalCodex({ defaultEnvironmentId: environment.id });
+      expect((await request(server).patch(`/api/agents/${agent.id}`).send(clear)).status).toBe(422);
+      // Moving away from this PC and clearing the connection in one edit is the same mistake.
+      await connectLocalCodex({ defaultEnvironmentId: null });
+      expect((await request(server).patch(`/api/agents/${agent.id}`).send({ ...clear, defaultEnvironmentId: environment.id })).status).toBe(422);
+      expect((await readAgent()).runtimeConfig).toEqual({ aiConnection: binding, heartbeat });
+    });
+
+    it("refuses it for a runner that cannot use the sign-in on this PC", async () => {
+      await db.update(agents).set({ runtimeConfig: { aiConnection: binding, heartbeat } }).where(eq(agents.id, agent.id));
+      const response = await request(serve(board(), { hostAiLogin })).patch(`/api/agents/${agent.id}`).send(clear);
+      expect(response.status, JSON.stringify(response.body)).toBe(422);
+      expect((await readAgent()).runtimeConfig).toEqual({ aiConnection: binding, heartbeat });
+    });
+
+    it("does not let an agent move itself onto the owner's sign-in", async () => {
+      await connectLocalCodex();
+      const server = serve({ type: "agent", source: "agent_key", agentId: agent.id, companyId: agent.companyId }, { hostAiLogin });
+      const ordinary = await request(server).patch(`/api/agents/${agent.id}`).send({ runtimeConfig: { aiConnection: binding, heartbeat: { enabled: false } } });
+      expect(ordinary.status, JSON.stringify(ordinary.body)).toBe(200);
+      const response = await request(server).patch(`/api/agents/${agent.id}`).send(clear);
+      expect(response.status, JSON.stringify(response.body)).toBe(403);
+      expect((await readAgent()).runtimeConfig).toEqual({ aiConnection: binding, heartbeat: { enabled: false } });
+    });
   });
 
   it("rejects an account without an installation for this agent", async () => {

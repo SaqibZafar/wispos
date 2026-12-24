@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  AiConnectionBinding,
-  AiConnectionLoginIntent,
-  AiProvider,
-  EnvBinding,
+import {
+  isHostAiLoginAdapterType,
+  type AiConnectionBinding,
+  type AiConnectionLoginIntent,
+  type AiProvider,
+  type EnvBinding,
+  type HostAiLoginStatus,
 } from "@paperclipai/shared";
 import { agentsApi } from "@/api/agents";
 import { aiConnectionsApi } from "@/api/ai-connections";
@@ -16,6 +18,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useLoginAttemptHost } from "@/lib/agent-computer-login";
 import { normalizeApiKeyInput } from "@/lib/onboarding-login-helpers";
 import { useLocalAiLogin } from "../ai-connections/useLocalAiLogin";
+import { HostLoginCard } from "../host-login/HostLoginCard";
+import { useHostAiLogin } from "../host-login/useHostAiLogin";
 import { AdapterLoginPanel } from "../AgentConfigForm";
 import {
   CONNECT_SOURCE_NAMES,
@@ -61,6 +65,8 @@ export type ProviderConnection = {
   storedSessionId?: string;
   grantId?: string;
   applyStoredClaudeLogin?: boolean;
+  /** The agent runs on the CLI's own sign-in on this PC: no AI connection, stored login or credential env. */
+  usesHostLogin?: boolean;
 };
 
 export type ProviderAuthPhase =
@@ -101,6 +107,10 @@ export type ProviderAuthManagedAccount = {
     method: "subscription" | "api_key";
   }) => void;
   onOtherModels?: () => void;
+  /** The person keeps the sign-in already on this PC, so there is no account to save. */
+  onUseHostLogin?: () => void;
+  /** Without `onUseHostLogin`: what to do instead, because the sign-in on this PC does not help here. */
+  hostLoginNote?: ReactNode;
 };
 
 export interface ProviderAuthStepProps {
@@ -115,6 +125,10 @@ export interface ProviderAuthStepProps {
   onRetryLoginComputer?: () => void;
   retryingLoginComputer?: boolean;
   localEnvironment?: boolean;
+  /** Until the environment is known, no existing sign-in is used by itself. */
+  environmentStatus?: "ready" | "loading" | "failed";
+  /** The provider turned the sign-in on this PC away. */
+  hostLoginRefused?: boolean;
   preparingEnvironment?: boolean;
   /** Whether to query & render SavedProviderKeySelect (true for New Agent, false for Onboarding & Connections). */
   allowSavedCredentials?: boolean;
@@ -187,6 +201,8 @@ export function ProviderAuthStep({
   onRetryLoginComputer,
   retryingLoginComputer = false,
   localEnvironment = false,
+  environmentStatus = "ready",
+  hostLoginRefused = false,
   preparingEnvironment = false,
   allowSavedCredentials = false,
   setAsDefaultOnCreate = false,
@@ -244,10 +260,13 @@ export function ProviderAuthStep({
     health.data?.localAiLoginSupported ?? health.data?.deploymentMode === "local_trusted",
   );
   const hostedGoogleAiLoginSupported = Boolean(health.data?.hostedGoogleAiLoginSupported);
+  // Native Windows: agents run on the Claude Code and Codex sign-ins already on this PC,
+  // and the isolated browser sign-in, which needs a Unix terminal, is never started.
+  const hostLoginSupported = localEnvironment && Boolean(health.data?.hostAiLoginSupported);
   const canUseLocalLogin =
     adapterType === "antigravity_runtime"
       ? hostedGoogleAiLoginSupported || (localEnvironment && localAiLoginSupported)
-      : localEnvironment && localAiLoginSupported;
+      : localEnvironment && localAiLoginSupported && !hostLoginSupported;
   const googleHostedRedirect: boolean | "optional" =
     adapterType === "antigravity_runtime" && hostedGoogleAiLoginSupported
       ? localAiLoginSupported
@@ -353,6 +372,22 @@ export function ProviderAuthStep({
     onActiveMethodSync?.(method);
   }, [method, onActiveMethodSync]);
 
+  const usesPcSignIn =
+    hostLoginSupported && method === "subscription" && !savedKeys.loading && !savedSubscription && !storedLogin.data;
+  const hostLoginNote =
+    usesPcSignIn && isHostAiLoginAdapterType(adapterType) && managedAccount && !managedAccount.onUseHostLogin
+      ? managedAccount.hostLoginNote
+      : undefined;
+  const hostLoginType = usesPcSignIn && !hostLoginNote && isHostAiLoginAdapterType(adapterType) ? adapterType : null;
+  const grokSignInUnavailable = usesPcSignIn && adapterType === "grok_local";
+  const hostLogin = useHostAiLogin(companyId, adapterType, Boolean(hostLoginType));
+  const hostSignInRunning = hostLogin.status?.signIn.state === "running";
+  const hostSignInActive = hostSignInRunning || hostLogin.starting;
+  const hostSignInStarting = useRef(hostLogin.startingAdapter);
+  hostSignInStarting.current = hostLogin.startingAdapter;
+  // Until both have answered, it is unknown whether this PC's sign-in needs a press first.
+  const signInSourceKnown = environmentStatus === "ready" && (!needsHealth || Boolean(health.data));
+
   const reusingSubscription = method === "subscription" && Boolean(savedSubscription);
   const disabled =
     disabledByParent || (allowSavedCredentials && preparingEnvironment && !reusingSubscription);
@@ -407,6 +442,8 @@ export function ProviderAuthStep({
       agentsApi.getAdapterAuthSignal(companyId, adapterType, environmentId ?? undefined),
     enabled:
       !managedAccount &&
+      signInSourceKnown &&
+      !hostLoginSupported &&
       adapterType !== "antigravity_runtime" &&
       Boolean(companyId) &&
       method === "subscription" &&
@@ -445,7 +482,20 @@ export function ProviderAuthStep({
   // the pasted key and keep the new-key input active.
   useEffect(() => {
     if (prevAdapterTypeRef.current === adapterType) return;
+    const previousType = prevAdapterTypeRef.current;
     prevAdapterTypeRef.current = adapterType;
+    // The hook already follows the new provider, so stop a sign-in the previous one left running.
+    const previousHostKey = queryKeys.agents.hostLogin(companyId, previousType);
+    if (
+      isHostAiLoginAdapterType(previousType) &&
+      (hostSignInStarting.current === previousType ||
+        queryClient.getQueryData<HostAiLoginStatus>(previousHostKey)?.signIn.state === "running")
+    ) {
+      void agentsApi.cancelHostAiLogin(companyId, previousType).then(
+        (next) => queryClient.setQueryData(previousHostKey, next),
+        () => queryClient.invalidateQueries({ queryKey: previousHostKey }),
+      );
+    }
     epoch.current++;
     savedManagedAccount.current = null;
     lastConnectionRef.current = null;
@@ -474,7 +524,7 @@ export function ProviderAuthStep({
       setSubscriptionId(null);
       setApiKey("");
     }
-  }, [adapterType, setApiKey, setMethodChoice]);
+  }, [adapterType, companyId, queryClient, setApiKey, setMethodChoice]);
   const panelMountedForNewSub =
     !managedAccount &&
     method === "subscription" &&
@@ -526,6 +576,8 @@ export function ProviderAuthStep({
         ? loginPhase
         : localLogin.status === "ready" || busy || externalBusy
           ? "connecting"
+          : hostLoginType
+            ? hostLogin.checking ? "loading" : hostSignInRunning ? "waiting" : "ready"
           : canUseLocalLogin && !savedSubscription && !storedLogin.data
             ? localLogin.preparing || !localLogin.authorizationUrl
               ? "loading"
@@ -538,9 +590,10 @@ export function ProviderAuthStep({
 
   const cancelRunningSignIn = useCallback(
     (emitAbandon: boolean) => {
-      if (emitAbandon && method === "subscription" && (needsLogin || canUseLocalLogin)) {
+      if (emitAbandon && method === "subscription" && (needsLogin || canUseLocalLogin || hostSignInActive)) {
         onOAuthEvent?.("abandoned", activePhase);
       }
+      if (hostSignInActive) hostLogin.cancel();
       epoch.current++;
       signingInForNewSub.current = false;
       handedOff.current = false;
@@ -601,6 +654,8 @@ export function ProviderAuthStep({
       canUseLocalLogin,
       companyId,
       environmentId,
+      hostLogin,
+      hostSignInActive,
       localLogin,
       localLoginPrimary,
       method,
@@ -886,6 +941,8 @@ export function ProviderAuthStep({
       method !== "subscription" ||
       needsLogin ||
       canUseLocalLogin ||
+      !signInSourceKnown ||
+      hostLoginSupported ||
       disabled ||
       busy ||
       externalBusy ||
@@ -904,9 +961,53 @@ export function ProviderAuthStep({
     connect,
     disabled,
     externalBusy,
+    hostLoginSupported,
     managedAccount,
     method,
     needsLogin,
+    signInSourceKnown,
+  ]);
+
+  // The account on this PC: the agent gets no AI connection and runs on the CLI's own sign-in.
+  const continueWithHostLogin = useCallback(() => {
+    if (managedAccount) managedAccount.onUseHostLogin?.();
+    else void connect({ env: {}, usesHostLogin: true });
+  }, [connect, managedAccount]);
+  const hostLoginContinues = Boolean(hostLoginType) && (!managedAccount || Boolean(managedAccount.onUseHostLogin));
+
+  const lastHostSignInState = useRef<string | null>(null);
+  useEffect(() => {
+    const state = hostLoginType ? hostLogin.status?.signIn.state ?? null : null;
+    const previous = lastHostSignInState.current;
+    lastHostSignInState.current = state;
+    if (state === previous) return;
+    if (state === "running") onOAuthEvent?.("started", activePhase);
+    if (state === "failed" && previous === "running") onLoginFailed?.();
+  }, [activePhase, hostLogin.status?.signIn.state, hostLoginType, onLoginFailed, onOAuthEvent]);
+
+  // Move on by itself only after a sign-in started from the card. An account that was
+  // already signed in waits, so the person sees which account the agent will use.
+  const hostAutoContinued = useRef(false);
+  useEffect(() => {
+    if (hostSignInRunning) {
+      hostAutoContinued.current = false;
+      return;
+    }
+    if (!hostLogin.signedInHere || !hostLoginContinues || hostAutoContinued.current) return;
+    if (disabled || busy || externalBusy) return;
+    hostAutoContinued.current = true;
+    onOAuthEvent?.("connected", activePhase);
+    continueWithHostLogin();
+  }, [
+    activePhase,
+    busy,
+    continueWithHostLogin,
+    disabled,
+    externalBusy,
+    hostLogin.signedInHere,
+    hostLoginContinues,
+    hostSignInRunning,
+    onOAuthEvent,
   ]);
 
   const switchMode = (nextMode: CredentialMode) => {
@@ -993,6 +1094,26 @@ export function ProviderAuthStep({
         icon: "spinner" as FooterPrimaryIcon,
         disabled: true,
         onClick: () => {},
+      };
+    }
+    if (hostLoginType && managedAccount && !managedAccount.onUseHostLogin) {
+      // Nothing to save: the sign-in on this PC is already what agents use.
+      return {
+        label: "Done",
+        icon: "none" as FooterPrimaryIcon,
+        disabled: !onBack,
+        onClick: () => {
+          cancelRunningSignIn(true);
+          onBack?.();
+        },
+      };
+    }
+    if (hostLoginType) {
+      return {
+        label: "Use this account",
+        icon: "arrow" as FooterPrimaryIcon,
+        disabled: disabled || !hostLogin.signedIn,
+        onClick: continueWithHostLogin,
       };
     }
     if (localReady && combinedError) {
@@ -1162,7 +1283,8 @@ export function ProviderAuthStep({
     !hideFooterOnInlineSubscription ||
     !inlineSubscriptionActive ||
     Boolean(localReady && combinedError) ||
-    Boolean(footerPrimaryOverride);
+    Boolean(footerPrimaryOverride) ||
+    Boolean(hostLoginType);
 
   return (
     <div className="min-w-0 max-w-full">
@@ -1194,7 +1316,7 @@ export function ProviderAuthStep({
               value={savedSubscription?.id ?? ""}
               onChange={(id) => {
                 onDraftChanged?.();
-                if (id && (needsLogin || canUseLocalLogin) && !savedSubscription) {
+                if (id && (needsLogin || canUseLocalLogin || hostSignInActive) && !savedSubscription) {
                   cancelRunningSignIn(true);
                 }
                 handedOff.current = false;
@@ -1306,6 +1428,7 @@ export function ProviderAuthStep({
             </p>
           ) : preparingEnvironment ||
             (needsHealth && health.isPending && !needsLogin) ||
+            (environmentStatus === "loading" && !needsLogin) ||
             (canUseLocalLogin &&
               !needsLogin &&
               !savedSubscription &&
@@ -1322,6 +1445,14 @@ export function ProviderAuthStep({
             >
               {null}
             </ProviderSubscriptionCard>
+          ) : hostLoginType ? (
+            <HostLoginCard adapterType={hostLoginType} login={hostLogin} refused={hostLoginRefused} disabled={disabled || busy || externalBusy} />
+          ) : hostLoginNote ? (
+            <p role="status" className="text-sm text-muted-foreground">{hostLoginNote}</p>
+          ) : grokSignInUnavailable ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Grok&rsquo;s browser sign-in isn&rsquo;t available on Windows yet. Use an API key instead.
+            </p>
           ) : needsLogin && awaitingLoginRequest ? (
             <OnboardingLoginCard
               revealTogether

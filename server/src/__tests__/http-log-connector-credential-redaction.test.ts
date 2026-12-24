@@ -3,7 +3,7 @@ import express from "express";
 import pino from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { unprocessable } from "../errors.js";
+import { conflict, unprocessable } from "../errors.js";
 import { HTTP_LOG_REDACT_PATHS } from "../middleware/http-log-redaction.js";
 import { errorHandler } from "../middleware/error-handler.js";
 import { createHttpLogger } from "../middleware/logger.js";
@@ -47,5 +47,27 @@ describe("HTTP logger connector credential redaction", () => {
     expect(logs[0].reqBody.galleryKey).toBe("tailscale");
     expect(logs[0].reqBody.configValues).toEqual({ tailnet: "-" });
     expect(logs[0].msg).toBe("POST /api/companies/company-1/tools/apps/connect 422");
+  });
+
+  it.each([
+    "/api/companies/company-1/ai-connections/local/attempts/session-1/code",
+    "/api/companies/company-1/adapters/claude_local/host-login/sign-in/code",
+  ])("keeps a refused sign-in code out of the log of %s", async (path) => {
+    for (const refuse of [
+      (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(conflict("No sign-in is waiting for a code.")),
+      (_req: express.Request, res: express.Response) => { res.status(400).json({ error: "Paste the code." }); },
+    ]) {
+      const chunks: string[] = [];
+      const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(chunk.toString()); callback(); } });
+      const app = express();
+      app.use(express.json());
+      app.use(createHttpLogger(pino({ redact: [...HTTP_LOG_REDACT_PATHS] }, stream)));
+      app.post(path, refuse);
+      app.use(errorHandler);
+      await request(app).post(path).send({ code: "sign-in-code-canary" });
+      const output = chunks.join("");
+      expect(output).not.toContain("canary");
+      expect(JSON.parse(output.trim())).toMatchObject({ reqBody: "[REDACTED]" });
+    }
   });
 });

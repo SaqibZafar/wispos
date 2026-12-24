@@ -179,6 +179,27 @@ describe("acpx identity split and launch environment", () => {
     });
   });
 
+  it("keeps the Windows system folders a local Windows agent needs, only on Windows", () => {
+    const inherited = {
+      Path: "C:\\Windows\\system32",
+      SystemRoot: "C:\\Windows",
+      APPDATA: "C:\\Users\\a\\AppData\\Roaming",
+      LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local",
+      ProgramData: "C:\\ProgramData",
+      "ProgramFiles(x86)": "C:\\Program Files (x86)",
+      PSModulePath: "C:\\modules",
+      NUMBER_OF_PROCESSORS: "8",
+      CLAUDE_CODE_GIT_BASH_PATH: "C:\\Program Files\\Git\\bin\\bash.exe",
+      GH_TOKEN: "host-github-secret",
+    };
+    const { GH_TOKEN: _secret, ...expected } = inherited;
+    expect(projectAcpxInheritedHostEnvironment(inherited, "claude", true, "win32")).toEqual(expected);
+    expect(projectAcpxInheritedHostEnvironment(inherited, "codex", true, "linux")).toEqual({
+      Path: "C:\\Windows\\system32",
+      SystemRoot: "C:\\Windows",
+    });
+  });
+
   it("does not project any ambient host environment across a remote boundary", () => {
     const inherited = {
       PATH: "/host/bin",

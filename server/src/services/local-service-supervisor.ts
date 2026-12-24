@@ -5,8 +5,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
+import { killWindowsProcessTree } from "@paperclipai/adapter-utils/windows-process";
 import { resolvePaperclipInstanceRoot } from "../home-paths.js";
-import { processExists } from "./controller-process-identity.js";
+import { observedProcessStartedAt, processExists } from "./controller-process-identity.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -538,9 +539,21 @@ export async function touchLocalServiceRegistryRecord(
   return next;
 }
 
+// The recorded process was already running when it was last seen, so one that
+// started later only has the same id. Windows gives ids of ended processes out again.
+const PROCESS_START_TOLERANCE_MS = 2_000;
+
+async function isReusedWindowsPid(pid: number, lastSeenAt: string | undefined): Promise<boolean> {
+  const seenAt = Date.parse(lastSeenAt ?? "");
+  if (!Number.isFinite(seenAt)) return false;
+  const startedAt = await observedProcessStartedAt(pid);
+  return startedAt !== null && startedAt > seenAt + PROCESS_START_TOLERANCE_MS;
+}
+
+/** Pass `lastSeenAt` with a pid read from storage; a live child's pid needs no check. */
 export async function terminateLocalService(
   record: Pick<LocalServiceRegistryRecord, "pid" | "processGroupId"> &
-    Partial<Pick<LocalServiceRegistryRecord, "port">>,
+    Partial<Pick<LocalServiceRegistryRecord, "port" | "lastSeenAt">>,
   opts?: { signal?: NodeJS.Signals; forceAfterMs?: number; verifyAfterMs?: number },
 ) {
   const signal = opts?.signal ?? "SIGTERM";
@@ -567,8 +580,15 @@ export async function terminateLocalService(
     return await targetIsGone();
   };
 
+  // Windows has no process groups and a soft stop does not reach hidden console
+  // programs, so both stops end the whole tree under the recorded pid.
+  const windowsTree = process.platform === "win32";
+  if (windowsTree && isPidAlive(record.pid) && await isReusedWindowsPid(record.pid, record.lastSeenAt)) return;
+
   try {
-    if (targetProcessGroup) {
+    if (windowsTree) {
+      await killWindowsProcessTree(record.pid);
+    } else if (targetProcessGroup) {
       process.kill(-record.processGroupId!, signal);
     } else {
       process.kill(record.pid, signal);
@@ -579,7 +599,9 @@ export async function terminateLocalService(
 
   if (await waitUntilGone(opts?.forceAfterMs ?? 2_000)) return;
   try {
-    if (targetProcessGroup) {
+    if (windowsTree) {
+      await killWindowsProcessTree(record.pid);
+    } else if (targetProcessGroup) {
       process.kill(-record.processGroupId!, "SIGKILL");
     } else {
       process.kill(record.pid, "SIGKILL");

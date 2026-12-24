@@ -76,6 +76,7 @@ import {
 import { assetsApi } from "../api/assets";
 import { StatusBadge } from "../components/StatusBadge";
 import { AgentPausePill, AgentLifecycleStatus, keyCreationBlockReasonFor, useAgentLifecycleStatus } from "../components/AgentLifecycleStatus";
+import { RunSignIn } from "../components/host-login/RunSignIn";
 import { MarkdownBody } from "../components/MarkdownBody";
 import { CopyText } from "../components/CopyText";
 import { IssueRow } from "../components/IssueRow";
@@ -3985,8 +3986,9 @@ export function RunDetail({ run: initialRun, agentRouteId, adapterType, adapterC
                 {run.errorCode && <span className="text-muted-foreground ml-1">({run.errorCode})</span>}
               </div>
             )}
+            {run.errorCode === "codex_auth_required" && adapterType === "codex_local" && <RunSignIn companyId={run.companyId} agentId={run.agentId} />}
             {run.errorCode === "claude_auth_required" && adapterType === "claude_local" && (
-              <div className="space-y-2">
+              <RunSignIn companyId={run.companyId} agentId={run.agentId}><div className="space-y-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -4030,7 +4032,7 @@ export function RunDetail({ run: initialRun, agentRouteId, adapterType, adapterC
                     )}
                   </>
                 )}
-              </div>
+              </div></RunSignIn>
             )}
             {responsibleDenialCode && (
               <ResponsibleUserDenialNotice

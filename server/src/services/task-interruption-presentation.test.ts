@@ -523,6 +523,12 @@ it("projects uncarded authentication and permission failures as user-owned witho
   })).toMatchObject({ state: "failed", userAction: null, canRetry: true, nextRetryAt: null });
 });
 
+it.each(["codex_auth_required", "claude_auth_required"])("asks for a sign-in with Retry when setup finds %s on this PC", (errorCode) => {
+  const failed = { ...run, errorCode, error: "Codex is signed out on this PC. Sign in to Codex, then retry.", livenessState: "failed", resultJson: null };
+  expect(projectTaskInterruption({ ...issue, status: "todo" }, { run: failed, agent, paused: false, approval: false }))
+    .toMatchObject({ state: "waiting_for_user", responsibility: "user", userAction: "reconnect", canRetry: true });
+});
+
 describe("task project-access interruption", () => {
   it("explains a project denial without offering a futile retry", () => {
     expect(projectTaskInterruption(issue, { run, agent, paused: false, approval: false })).toMatchObject({

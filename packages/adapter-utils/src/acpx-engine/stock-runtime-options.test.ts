@@ -48,6 +48,29 @@ describe("stock ACPX spawn options", () => {
   });
 });
 
+describe("Windows working folder", () => {
+  const longFolder = `C:\\${"a".repeat(300)}`;
+
+  it("refuses to start the agent or a probe in a folder Windows cannot start programs in", async () => {
+    const onBeforeSpawn = vi.fn();
+    const stock = stockAcpRuntimeOptions({ ...base, agentEnvironment: () => ({}), processLifecycle: { onBeforeSpawn } }, "win32");
+    await expect(stock.processLifecycle!.onBeforeSpawn!({ ...launch, cwd: longFolder })).rejects.toThrow("longer than 258 characters");
+    expect(onBeforeSpawn).not.toHaveBeenCalled();
+    await stock.processLifecycle!.onBeforeSpawn!({ ...launch, cwd: "C:\\work" });
+    expect(onBeforeSpawn).toHaveBeenCalledOnce();
+  });
+
+  it("checks the host-only folder the agent really starts in", async () => {
+    const stock = stockAcpRuntimeOptions({ ...base, spawnCwd: longFolder, agentEnvironment: () => ({}) }, "win32");
+    await expect(stock.processLifecycle!.onBeforeSpawn!({ ...launch, cwd: "C:\\work" })).rejects.toThrow("longer than 258 characters");
+  });
+
+  it("leaves other platforms alone", async () => {
+    const stock = stockAcpRuntimeOptions({ ...base, agentEnvironment: () => ({}) }, "linux");
+    expect(stock.processLifecycle?.onBeforeSpawn).toBeUndefined();
+  });
+});
+
 describe("agent environment", () => {
   it("launches with exactly the engine's environment, read at each spawn", () => {
     const spawnAgent = vi.fn((_input: unknown) => fakeChild(44));

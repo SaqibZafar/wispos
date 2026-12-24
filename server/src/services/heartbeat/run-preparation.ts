@@ -69,7 +69,7 @@ import {
   toolProfileEntries,
   toolProfiles,
 } from "@paperclipai/db";
-import { HttpError } from "../../errors.js";
+import { HttpError, unprocessable } from "../../errors.js";
 import { isAiConnectionIncompatible } from "../ai-connection-runtime.js";
 import { assertCompanyAiBillingPolicyAllowsRunEnv } from "../ai-billing-policy.js";
 import { ReviewedChatBindingNotReadyError, type ReviewedChatBindingDenialReason } from "../reviewed-chat-binding-diagnostics.js";
@@ -128,6 +128,7 @@ import {
   isUuidLike,
 } from "@paperclipai/shared";
 import { evaluateCodexCredentialReadiness } from "@paperclipai/adapter-codex-local/server";
+import { codexCredentialStoreAdvice, getActiveHostAiLogin, isCodexSignInOutOfReach } from "../host-ai-login.js";
 import { mergeExecutionEnv, readRoutineExecutionEnvironment } from "../execution-environment-bindings.js";
 import type { TrustPresetResolution } from "../trust-preset-resolver.js";
 
@@ -634,9 +635,19 @@ export async function resolveExecutionRunAdapterConfig(input: {
       configuredApiKey: readNonEmptyString(resolvedEnv.OPENAI_API_KEY),
     });
     if (readiness.managed && !readiness.ready) {
+      // Where agents use this PC's own Codex sign-in, a person repairs this by
+      // signing in, so it takes the sign-in path a signed-out Claude agent takes.
+      const hostLogin = !input.environmentDriver || input.environmentDriver === "local" ? getActiveHostAiLogin() : null;
+      const hostStatus = hostLogin ? await hostLogin.status("codex_local") : null;
+      const keptOutOfReach = hostStatus !== null && (hostStatus.signedIn === true || isCodexSignInOutOfReach(hostStatus));
+      if (hostLogin && !keptOutOfReach) {
+        throw unprocessable("Codex is signed out on this PC. Sign in to Codex, then retry.", { code: "codex_auth_required" });
+      }
       throw new ConfigurationIncompleteFailure(
-        `configuration incomplete: no Codex credentials available for managed home "${readiness.effectiveHome}". ` +
-          `Sign in to Codex on the host with a ChatGPT subscription, or bind a per-agent OPENAI_API_KEY secret for this agent.`,
+        keptOutOfReach
+          ? codexCredentialStoreAdvice(readiness.sharedSourceHome)
+          : `configuration incomplete: no Codex credentials available for managed home "${readiness.effectiveHome}". ` +
+            `Sign in to Codex on the host with a ChatGPT subscription, or bind a per-agent OPENAI_API_KEY secret for this agent.`,
         {
           configurationIncomplete: {
             reason: "codex_credentials_missing",

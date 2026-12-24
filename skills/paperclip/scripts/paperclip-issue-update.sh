@@ -80,17 +80,46 @@ elif [[ ! -t 0 ]]; then
   comment="$(cat)"
 fi
 
-require_command jq
+# jq is often missing (native Windows); node always runs agents. Text goes
+# through stdin because Git Bash rewrites path-like arguments to native programs.
+if command -v jq >/dev/null 2>&1; then
+  have_jq=1
+else
+  have_jq=0
+  require_command node
+fi
 
-payload="$(
-  jq -nc \
-    --arg status "$status" \
-    --arg comment "$comment" \
+if [[ "$have_jq" == "1" ]]; then
+  payload="$(
+    jq -nc \
+      --arg status "$status" \
+      --arg comment "$comment" \
+      '
+        (if $status == "" then {} else {status: $status} end) +
+        (if $comment == "" then {} else {comment: $comment} end)
+      '
+  )"
+else
+  payload="$(
+    printf '%s' "$comment" | node -e '
+      const comment = require("fs").readFileSync(0, "utf8");
+      const status = process.argv[1];
+      console.log(JSON.stringify({ ...(status ? { status } : {}), ...(comment ? { comment } : {}) }));
+    ' "$status"
+  )"
+fi
+
+# Prints .status of the JSON on stdin, or nothing.
+read_status() {
+  if [[ "$have_jq" == "1" ]]; then
+    jq -r '.status // empty'
+  else
+    node -e '
+      const value = JSON.parse(require("fs").readFileSync(0, "utf8")).status;
+      if (value !== undefined && value !== null && value !== false) console.log(typeof value === "string" ? value : JSON.stringify(value));
     '
-      (if $status == "" then {} else {status: $status} end) +
-      (if $comment == "" then {} else {comment: $comment} end)
-    '
-)"
+  fi
+}
 
 if [[ "$dry_run" == "1" ]]; then
   printf '%s\n' "$payload"
@@ -113,14 +142,16 @@ while :; do
   http_code=""
   body=""
   set +e
+  # The payload goes through stdin: curl on Windows reads its arguments in the
+  # ANSI code page and would mangle non-ASCII text.
   response="$(
     curl -sS -m 30 -X PATCH \
       "$PAPERCLIP_API_URL/api/issues/$issue_id" \
       -H "Authorization: Bearer $PAPERCLIP_API_KEY" \
       -H "X-Paperclip-Run-Id: $PAPERCLIP_RUN_ID" \
       -H 'Content-Type: application/json' \
-      --data-binary "$payload" \
-      -w '\n%{http_code}'
+      --data-binary @- \
+      -w '\n%{http_code}' <<<"$payload"
   )"
   curl_exit=$?
   set -e
@@ -136,7 +167,7 @@ while :; do
       exit 1
     fi
     if [[ -n "$status" ]]; then
-      returned_status="$(jq -r '.status // empty' <<<"$body" 2>/dev/null || true)"
+      returned_status="$(read_status <<<"$body" 2>/dev/null || true)"
       if [[ "$returned_status" != "$status" ]]; then
         printf 'Issue update FAILED: server echoed status %s instead of requested %s.\n' "${returned_status:-<none>}" "$status" >&2
         printf '%s\n' "$body" >&2

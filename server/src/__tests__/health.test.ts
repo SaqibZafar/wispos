@@ -438,6 +438,7 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostAiLoginSupported: false,
       hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",
@@ -497,12 +498,37 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostAiLoginSupported: false,
       hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",
       bootstrapInviteActive: false,
     });
     expect(res.body.serverInfo).toBeUndefined();
+  });
+
+  it("says when agents use the Claude Code and Codex sign-ins on this PC", async () => {
+    const devServerStatus = await import("../dev-server-status.js");
+    vi.spyOn(devServerStatus, "readPersistedDevServerStatus").mockReturnValue(null);
+    const { healthRoutes } = await import("../routes/health.js");
+    const db = {
+      execute: vi.fn().mockResolvedValue([{ "?column?": 1 }]),
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ count: 1 }]) })) })),
+    } as unknown as Db;
+    const app = express();
+    app.use("/health", healthRoutes(db, {
+      deploymentMode: "local_trusted",
+      deploymentExposure: "private",
+      authReady: true,
+      companyDeletionEnabled: true,
+      serverInfo: testServerInfo,
+      hostAiLoginSupported: true,
+    }));
+
+    const res = await request(app).get("/health");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ localAiLoginSupported: true, hostAiLoginSupported: true });
   });
 
   it("redacts detailed metadata when authenticated mode is reached without auth middleware", async () => {
@@ -537,6 +563,7 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostAiLoginSupported: false,
       hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",

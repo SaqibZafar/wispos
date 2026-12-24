@@ -27,6 +27,7 @@ import {
   DEFAULT_ACP_ENGINE_PERMISSION_MODE,
   DEFAULT_ACP_ENGINE_WARM_HANDLE_IDLE_MS,
 } from "@paperclipai/adapter-utils/acpx-engine/constants";
+import { findAncestorBin } from "@paperclipai/adapter-utils/acpx-engine/ancestor-bin";
 import type {
   AcpxEngineExecutorOptions,
   AcpxRemoteManagedHomeContext,
@@ -56,6 +57,7 @@ import {
   logSandboxProbeDiagnostic,
 } from "./probe-diagnostics.js";
 import { createWorkspaceRestoreTeardown } from "@paperclipai/adapter-utils/workspace-restore-teardown";
+import { hostCliCommand, resolveHostClaudeExecutable } from "./host-cli.js";
 import { buildLocalAdapterTestProbeEnv } from "./probe-env.js";
 import {
   detectClaudeLoginRequired,
@@ -606,17 +608,6 @@ async function findCommandOnPath(binName: string): Promise<string | null> {
   return null;
 }
 
-async function findAncestorBin(startDir: string, binName: string): Promise<string | null> {
-  let current = path.resolve(startDir);
-  while (true) {
-    const candidate = path.join(current, "node_modules", ".bin", binName);
-    if (await pathExists(candidate)) return candidate;
-    const parent = path.dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
-}
-
 async function commandIsResolvable(
   command: string,
   input?: ClaudeEngineResolutionInput,
@@ -813,6 +804,7 @@ export async function probeClaudeAcpSandboxLogin(input: {
   }
 
   let command: string;
+  let commandArgs: string[] = [];
   let env: Record<string, string>;
   let cwd: string;
   if (targetIsRemote && target) {
@@ -820,22 +812,21 @@ export async function probeClaudeAcpSandboxLogin(input: {
     env = callerEnv;
     cwd = target.kind === "remote" ? target.remoteCwd : process.cwd();
   } else {
-    const built = await buildLocalAdapterTestProbeEnv({
-      callerEnv,
-      trustedEnv: process.env,
-    });
-    if (!built.command) {
+    // Probe the Claude Code the bridge runs, which needs no `claude` on PATH.
+    const executable = resolveHostClaudeExecutable({ env: process.env });
+    if (!executable) {
       return [buildAcpLoginProbeUnavailableCheck("Claude is not installed on the Paperclip host.")];
     }
-    command = built.command;
-    env = built.env;
+    if (/\.[cm]?js$/i.test(executable)) ({ command, args: commandArgs } = hostCliCommand(executable, []));
+    else command = executable;
+    ({ env } = await buildLocalAdapterTestProbeEnv({ callerEnv, trustedEnv: process.env }));
     cwd = asString(config.cwd, process.cwd());
   }
 
   Object.assign(env, claudeSandboxPermissionEnv({
     dangerouslySkipPermissions: asBoolean(config.dangerouslySkipPermissions, true), targetIsSandbox,
   }));
-  const args = ["--print", "-", "--output-format", "stream-json", "--verbose"];
+  const args = [...commandArgs, "--print", "-", "--output-format", "stream-json", "--verbose"];
   if (config.managedAiConnection) args.push("--setting-sources", "user");
   args.push(
     ...buildClaudeProbePermissionArgs({

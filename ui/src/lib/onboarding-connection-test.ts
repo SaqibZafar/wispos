@@ -67,13 +67,21 @@ export function resolveOnboardingUpdateRunner(input: {
   return upgradingIncompatibleLegacy ? "auto" : undefined;
 }
 
+/** The provider answered the hello test by asking for a login. */
+export function refusedLogin(result: AdapterEnvironmentTestResult): boolean {
+  return result.checks.some((check) => /_hello_probe_auth_required$/.test(check.code));
+}
+
 /**
  * Whether an adapter environment test result blocks creating the onboarding
  * agent. True on `status === "fail"` and on `warn`/`pass` results carrying
- * `ADAPTER_AUTH_MISSING_CHECK_CODE`.
+ * `ADAPTER_AUTH_MISSING_CHECK_CODE`. With the sign-in on this PC, only a hello
+ * that was answered will do: the server's own check of the hired agent rejects
+ * the same warnings, and the agent would never start.
  */
-export function blocksAgentCreate(result: AdapterEnvironmentTestResult): boolean {
+export function blocksAgentCreate(result: AdapterEnvironmentTestResult, usesHostLogin = false): boolean {
   if (result.status === "fail") return true;
+  if (usesHostLogin && (refusedLogin(result) || result.checks.some((check) => /_login_probe_unavailable$/.test(check.code)))) return true;
   return result.checks.some((check) => check.code === ADAPTER_AUTH_MISSING_CHECK_CODE);
 }
 

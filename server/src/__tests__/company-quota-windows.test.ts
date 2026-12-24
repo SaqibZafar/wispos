@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   codex: vi.fn(),
   claude: vi.fn(),
   adapters: vi.fn(),
+  hostLogin: vi.fn(),
+  hostTypes: vi.fn(),
 }));
 vi.mock("../services/ai-connections.js", () => ({
   aiConnectionService: () => ({
@@ -23,6 +25,10 @@ vi.mock("@paperclipai/adapter-codex-local/server", () => ({
 }));
 vi.mock("@paperclipai/adapter-claude-local/server", () => ({
   fetchClaudeQuota: mocks.claude,
+}));
+vi.mock("../services/host-ai-login.js", () => ({
+  getActiveHostAiLogin: mocks.hostLogin,
+  companyHostLoginAdapterTypes: mocks.hostTypes,
 }));
 import { fetchCompanyQuotaWindows } from "../services/quota-windows.js";
 import { idleWorkSnapshot } from "../services/task-admission.js";
@@ -59,6 +65,7 @@ describe("connected account quotas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     revision = 1;
+    mocks.hostLogin.mockReturnValue(null);
     mocks.refresh.mockRejectedValue(new Error("authentication_required"));
     mocks.credential.mockResolvedValue(
       JSON.stringify({
@@ -576,5 +583,44 @@ describe("connected account quotas", () => {
     expect(rejected[0].ok).toBe(false);
     expect(rejected[0].errorFamily).toBe("authentication_required");
     expect(rejected[0].windows).toEqual([]);
+  });
+});
+
+describe("this PC's own usage", () => {
+  const pcUsage = { label: "Current session", usedPercent: 42, resetsAt: null, valueLabel: null, detail: null };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.hostLogin.mockReturnValue({});
+    mocks.accounts.mockResolvedValue([]);
+    mocks.adapters.mockReturnValue([
+      { type: "claude_local", getQuotaWindows: vi.fn(async () => ({ provider: "anthropic", source: "anthropic-oauth", ok: true, windows: [pcUsage] })) },
+      { type: "codex_local", getQuotaWindows: vi.fn(async () => ({ provider: "openai", ok: false, error: "private CLI diagnostics", windows: [] })) },
+    ]);
+  });
+
+  it("shows this PC's usage for a provider whose agents use the PC's sign-in", async () => {
+    mocks.hostTypes.mockResolvedValue(new Set(["claude_local"]));
+    const [anthropic, openai] = await fetchCompanyQuotaWindows(db, "pc-company-1", "user");
+    expect(mocks.hostTypes).toHaveBeenCalledWith(db, "pc-company-1");
+    expect(anthropic).toMatchObject({ provider: "anthropic", ok: true, source: "host", accountLabel: "This PC", windows: [pcUsage] });
+    expect(openai).toMatchObject({ provider: "openai", source: "managed-connection", errorFamily: "credentials_unavailable" });
+  });
+
+  it("keeps the PC's CLI diagnostics private", async () => {
+    mocks.hostTypes.mockResolvedValue(new Set(["codex_local"]));
+    const [, openai] = await fetchCompanyQuotaWindows(db, "pc-company-2", "user");
+    expect(openai).toMatchObject({ provider: "openai", ok: false, source: "host", accountLabel: "This PC" });
+    expect(JSON.stringify(openai)).not.toContain("private CLI diagnostics");
+  });
+
+  it("never uses the PC's login for a provider with a managed account", async () => {
+    mocks.accounts.mockResolvedValue([account("managed-codex")]);
+    mocks.credential.mockResolvedValue(JSON.stringify({ tokens: { access_token: "private-token", account_id: "account" } }));
+    mocks.codex.mockResolvedValue([{ label: "5h", usedPercent: 1, resetsAt: null, valueLabel: null }]);
+    mocks.hostTypes.mockResolvedValue(new Set(["codex_local"]));
+    const results = await fetchCompanyQuotaWindows(db, "pc-company-3", "user");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ source: "managed-connection", accountLabel: "managed-codex" });
+    expect(mocks.adapters).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ProviderQuotaResult, QuotaWindow } from "@paperclipai/adapter-utils";
+import { resolveHostClaudeCommand } from "./host-cli.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -138,10 +139,13 @@ interface ClaudeAuthStatus {
 
 export async function readClaudeAuthStatus(): Promise<ClaudeAuthStatus | null> {
   try {
-    const { stdout } = await execFileAsync("claude", ["auth", "status"], {
+    const launch = resolveHostClaudeCommand(["auth", "status"]);
+    const { stdout } = await execFileAsync(launch.command, launch.args, {
       env: process.env,
       timeout: 5_000,
       maxBuffer: 1024 * 1024,
+      windowsHide: true,
+      windowsVerbatimArguments: launch.windowsVerbatimArguments,
     });
     const parsed = JSON.parse(stdout) as Record<string, unknown>;
     return {

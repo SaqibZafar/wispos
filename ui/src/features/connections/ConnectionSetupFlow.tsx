@@ -591,6 +591,8 @@ export interface ConnectionSetupFlowProps {
   onOAuthDeclined?: () => void;
   onPhaseChange?: (phase: "requested" | "authorizing" | "needs_retry") => void;
   onCancel?: () => void;
+  /** The person keeps the Claude Code or Codex sign-in on this PC instead of saving an AI account. Defaults to cancelling. */
+  onUseHostLogin?: () => void;
 }
 
 export interface DialogOAuthBaseline {
@@ -700,6 +702,7 @@ function StandardConnectionSetupFlow({
   requiredAiOwnership,
   onPhaseChange,
   onCancel,
+  onUseHostLogin,
   renderCredentialStep,
 }: ConnectionSetupFlowProps = {}) {
   const workspaceSelectionRef = useRef<GoogleWorkspaceServiceSelection | null>(null);
@@ -3154,6 +3157,7 @@ function StandardConnectionSetupFlow({
     ownership={(reconnectConnection?.connectionPurpose === "ai" ? reconnectConnection.credentialPolicy === "shared" : effectiveGrantKind === "organization") ? "shared" : "personal"}
     agentIds={[...installAgentIds]} allAgents={installChoice === "all"}
     onCancel={cancelSetup}
+    onUseHostLogin={onUseHostLogin ?? cancelSetup}
     onComplete={result => { onComplete?.({ connectionId: result.connectionId }); if (!onComplete) navigate(`/apps/${result.connectionId}/permissions`); }}
   /> : undefined);
   // One screen per connector (PAP-659): a selected app has a single step, so

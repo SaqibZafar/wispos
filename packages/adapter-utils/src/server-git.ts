@@ -9,6 +9,8 @@ import { RepositoryBusyError, RepositoryNotWritableError, asRepositoryError, isR
 import { listSome, readLimited, readLimitedBytes } from "./repository-records.js";
 import { MAX_SETTINGS_BYTES, formatRepositorySettings, isGitBoolean, isGitTrue, isPlainRepositorySetting, isRepositorySettingsFileDamaged, readRepositorySettingsFile, type RepositorySetting } from "./repository-settings.js";
 import { resolvePaperclipInstanceRootForAdapter } from "./instance-root.js";
+import { WINDOWS_WORKING_FOLDER_TOO_LONG_CODE, assertWindowsWorkingFolderLength } from "./windows-process.js";
+import { withWorktreeJunctionsUnlinked } from "./worktree-junctions.js";
 
 export const REPOSITORY_UNREADABLE_CODE = "workspace_repository_unreadable";
 export const SAVED_SETTINGS_DAYS = 30;
@@ -39,7 +41,7 @@ export function throwIfRepositoryUnavailable(error: unknown): void {
 }
 
 type CommandError = { code?: unknown; syscall?: string; killed?: boolean; signal?: string | null };
-const NOT_AN_ANSWER = new Set<unknown>(["ABORT_ERR", "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"]);
+const NOT_AN_ANSWER = new Set<unknown>(["ABORT_ERR", "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", WINDOWS_WORKING_FOLDER_TOO_LONG_CODE]);
 const BRIEF_FILE_ERRORS = new Set<unknown>(["ENOENT", "ENOTDIR", "EMFILE", "ENFILE", "EAGAIN", "EBUSY", "EINTR", "ESTALE"]);
 const withoutFolderOrGit = new WeakSet<object>();
 
@@ -73,6 +75,7 @@ export function ifGitGivesNoResult<T>(unknown: () => T): (error: unknown) => T {
 
 export function noticeMissingFolder<T>(input: ServerGitInput, isRestricted: boolean, run: StartGit<T>): StartGit<T> {
   return async (args, env) => {
+    if (input.cwd) assertWindowsWorkingFolderLength(input.cwd);
     try {
       return await run(args, env);
     } catch (error) {
@@ -630,6 +633,7 @@ async function listSubmodules(repository: ServerRepository, env: NodeJS.ProcessE
 
 function listSubmoduleNames(top: string, env: NodeJS.ProcessEnv, overrides: readonly string[], timeout: number): Promise<string[]> {
   return new Promise((resolve, reject) => {
+    assertWindowsWorkingFolderLength(top);
     const child = spawn("git", [...overrides, "ls-files", "--stage", "-z"], { cwd: top, env, timeout, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"] });
     const names = new Set<string>();
     let rest: Buffer = Buffer.alloc(0);
@@ -658,6 +662,7 @@ async function assertKnownFormat(repository: ServerRepository, settings: readonl
   if (isOrdinary) return;
   const name = format.map(({ key, value }) => `${key}=${value}`).join("\n");
   const isKnown = knownFormats.get(name)?.value ?? remember(knownFormats, name, { stamp: "", value: await new Promise<boolean>((resolve) => {
+    assertWindowsWorkingFolderLength(repository.top ?? repository.gitFolder);
     execFile("git", ["rev-parse", "--git-dir"], { cwd: repository.top ?? repository.gitFolder, timeout: 30_000, killSignal: "SIGKILL", env: {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GIT_DIR: repository.gitFolder, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: os.devNull, LC_ALL: "C",
     } }, (error, _stdout, stderr) => resolve(!error || !/extension|repo version|repositoryformatversion/i.test(stderr)));
@@ -858,9 +863,12 @@ export async function withServerGit<T>(
   options: RepositoryLockOptions = {},
 ): Promise<T> {
   const isRestricted = await hostProcessesRestricted();
-  const run = noticeMissingFolder(input, isRestricted, runGit);
+  const { command, index, directory, gitFolder } = splitArguments(input.args, input.cwd ?? process.cwd());
+  const removedWorktree = command === "worktree" && input.args[index + 1] === "remove"
+    ? input.args.slice(index + 2).find((argument) => !argument.startsWith("-")) : undefined;
+  const run = noticeMissingFolder(input, isRestricted, removedWorktree === undefined ? runGit
+    : (args, env) => withWorktreeJunctionsUnlinked(path.resolve(directory, removedWorktree), () => runGit(args, env)));
   if (!isRestricted) return await run([...input.args], input.env);
-  const { command, directory, gitFolder } = splitArguments(input.args, input.cwd ?? process.cwd());
   const { repository, env } = await duringChecks(async () => {
     const found = NO_REPOSITORY_COMMANDS.has(command) ? null : gitFolder ? await repositoryAt(gitFolder, null, await companyOfStart(gitFolder)) : await findServerRepository(directory);
     return { repository: found, env: await serverEnvironment(input.env, found, directory, readsLocalSource(input.args, command)) };

@@ -13,6 +13,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { AgentIdentityChipContent, agentIdentityChipClass } from "./AgentIdentityChip";
 import { ModelDropdown } from "@/components/AgentConfigForm";
 import { AiConnectionField, aiProviderForAdapter } from "@/components/ai-connections/AiConnectionField";
+import { HOST_LOGIN_LABEL } from "@/components/ai-connections/AiConnectionSelect";
+import { useAgentsCanUseHostLogin } from "@/components/host-login/agentHostLogin";
 import { aiConnectionDisplayLabel, bindingProblem, isAiConnectionCompatibleForSelection } from "@/components/ai-connections/model";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,7 +36,10 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
   const label = getAdapterLabel(harness);
   const [changeConnection, setChangeConnection] = useState(false);
   const [changeModel, setChangeModel] = useState(false);
-  const [binding, setBinding] = useState<AiConnectionBinding>();
+  const hostLogin = useAgentsCanUseHostLogin(companyId, agents) === true;
+  /** Null: no binding, so the agents use the Claude Code or Codex sign-in on this PC. */
+  const [picked, setBinding] = useState<AiConnectionBinding | null>();
+  const binding = picked !== undefined ? picked : hostLogin ? null : undefined;
   const [selectionError, setSelectionError] = useState("");
   const [model, setModel] = useState("");
   const [modelOpen, setModelOpen] = useState(false);
@@ -44,13 +49,13 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
   const [failures, setFailures] = useState<Failure[] | null>(null);
   const targets = failures ? failures.map(f => f.agent) : agents;
   const catalogs = useQuery({
-    queryKey: ["bulk-agent-models", companyId, targets.map(a => [a.id, a.defaultEnvironmentId ?? null, nativeTaskModelCatalogOptions(a) ?? null]), changeConnection ? binding : null],
+    queryKey: ["bulk-agent-models", companyId, targets.map(a => [a.id, a.defaultEnvironmentId ?? null, nativeTaskModelCatalogOptions(a) ?? null]), changeConnection ? binding === null ? "host-login" : binding ?? null : null],
     queryFn: async () => {
       const modelRequests = new Map<string, Promise<AdapterModel[]>>();
       const results = await mapBulkAgents(targets, async agent => {
         const accounts = await aiConnectionsApi.list(companyId, agent.id);
         const current = agentConnection(agent);
-        const effective = changeConnection && binding ? binding : current?.mode !== "router" ? current : undefined;
+        const effective = changeConnection && binding !== undefined ? binding ?? undefined : current?.mode !== "router" ? current : undefined;
         const connection = resolveBulkConnection(effective, accounts);
         const routing = connection?.routing;
         const openRouter = routing?.kind === "openrouter" || (!routing && effective?.provider === "openrouter");
@@ -91,13 +96,14 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
   );
   const modelName = (id: string | null | undefined) => id ? modelLabels.get(id) ?? modelDisplayLabel(id) : "Harness default";
   const connectionName = (value: AiConnectionBinding | ReturnType<typeof agentConnection>, accounts?: AiConnectionList) => {
+    if (!value && hostLogin) return HOST_LOGIN_LABEL;
     const connection = value && value.mode !== "router" && value.mode !== "responsible_user"
       ? accounts?.connections.find(c => c.id === value.connectionId && c.grantId === value.grantId) : undefined;
     return connection ? aiConnectionDisplayLabel(connection) : bulkConnectionName(value, accounts);
   };
   const allowManualModel = rows.length === targets.length && rows.every(r => !r.restricted);
-  const changed = targets.filter(a => (changeConnection && binding && !sameBinding(binding, agentConnection(a))) || (changeModel && model && model !== agentDefaultModel(a)));
-  const missing = (!changeConnection && !changeModel) || (changeConnection && !binding) || (changeModel && !model);
+  const changed = targets.filter(a => (changeConnection && binding !== undefined && !sameBinding(binding ?? undefined, agentConnection(a))) || (changeModel && model && model !== agentDefaultModel(a)));
+  const missing = (!changeConnection && !changeModel) || (changeConnection && binding === undefined) || (changeModel && !model);
   const problems = targets.flatMap(agent => {
     const row = rows.find(r => r.agent.id === agent.id);
     if (!row || missing) return [];
@@ -126,12 +132,12 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
     savingRef.current = true;
     setSaving(true);
     const results = await mapBulkAgents(changed, async agent => {
-      const patch = { harness, ...(changeConnection && binding ? { aiConnection: binding } : {}), ...(changeModel ? { model } : {}), expected: { model: agentDefaultModel(agent), aiConnection: agentConnection(agent) ?? null } };
+      const patch = { harness, ...(changeConnection && binding !== undefined ? { aiConnection: binding } : {}), ...(changeModel ? { model } : {}), expected: { model: agentDefaultModel(agent), aiConnection: agentConnection(agent) ?? null } };
       // A lost response may hide a successful commit. Re-read before retrying so
       // an acknowledged or already-applied edit never creates a second write.
       if (failures) {
         const latest = await agentsApi.get(agent.id, companyId);
-        if (bulkAgentHarness(latest) === harness && (!changeConnection || sameBinding(binding, agentConnection(latest))) && (!changeModel || agentDefaultModel(latest) === model)) return latest;
+        if (bulkAgentHarness(latest) === harness && (!changeConnection || sameBinding(binding ?? undefined, agentConnection(latest))) && (!changeModel || agentDefaultModel(latest) === model)) return latest;
       }
       return agentsApi.updateRuntimeSettings(agent.id, patch, companyId);
     });
@@ -159,7 +165,8 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
       {failures && <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm"><p className="font-medium">{updatedIds.length} updated · {failures.length} couldn’t be saved</p>{failures.map(f => <p key={f.agent.id} className="text-muted-foreground">{f.agent.name}: {f.message}</p>)}<p className="text-xs text-muted-foreground">Retry updates only the remaining agents. Close and reopen to review changed settings.</p></div>}
       <fieldset disabled={saving || failures !== null} className="flex min-w-0 flex-col gap-6 disabled:opacity-60">
         <section className="min-w-0 space-y-3"><label className="flex cursor-pointer items-start gap-3"><Checkbox checked={changeConnection} disabled={!aiProviderForAdapter(harness)} onCheckedChange={value => setChangeConnection(value === true)} aria-label="Change connection" className="mt-0.5" /><span className="space-y-1"><span className="block text-sm font-medium">Change connection</span><span className="block text-xs text-muted-foreground">{currentConnections.length === 1 ? currentConnections[0] : `${currentConnections.length} different connections`}{!changeConnection && " · Keep current"}</span></span></label>
-          {changeConnection && <div className="min-w-0 pl-7"><AiConnectionField companyId={companyId} agentId={agents[0].id} agentName={`${agents.length} agents`} adapterType={harness} model={changeModel ? model : undefined} value={binding} readOnly={saving || failures !== null} onChange={value => {
+          {changeConnection && <div className="min-w-0 pl-7"><AiConnectionField companyId={companyId} agentId={agents[0].id} agentName={`${agents.length} agents`} adapterType={harness} model={changeModel ? model : undefined} value={binding ?? undefined} readOnly={saving || failures !== null}
+            onUseHostLogin={hostLogin ? () => { setSelectionError(""); setBinding(null); } : undefined} onChange={value => {
             if (value.mode === "router") { setSelectionError("Configure connection pools on each agent’s configuration page."); return; }
             setSelectionError(""); setBinding(value);
           }} /></div>}
@@ -172,7 +179,7 @@ export function AgentBulkSettingsSheet({ companyId, agents, totalSelected, onClo
       {(catalogs.error || loadErrors.length > 0) && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{catalogs.error ? describeError(catalogs.error).body : undefined}</p>{loadErrors.map(r => <p key={r.agent.id}>{r.agent.name}: {"error" in r ? r.error : ""}</p>)}<Button variant="outline" size="sm" onClick={() => void catalogs.refetch()}>Retry loading options</Button></div>}
       {selectionError && <p role="alert" className="text-sm text-destructive">{selectionError}</p>}
       {shownProblems.length > 0 && <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm">{shownProblems.map(p => <p key={p.message}>{p.names.length > 0 && <span className="font-medium">{p.names.join(", ")}: </span>}{p.message}</p>)}{!changeModel && !failures && <Button size="sm" variant="outline" onClick={() => setChangeModel(true)}>Change default model</Button>}</div>}
-      {!missing && changed.length > 0 && <section className="space-y-3" aria-label="Changes to apply"><h3 className="text-xs font-medium text-muted-foreground">CHANGES TO APPLY</h3><div className="divide-y divide-border">{changed.map(agent => <div key={agent.id} className="space-y-1.5 py-3 text-xs"><p className="text-sm font-medium">{agent.name}</p>{changeConnection && !sameBinding(binding, agentConnection(agent)) && <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground"><span>{connectionName(agentConnection(agent), rows.find(r => r.agent.id === agent.id)?.accounts)}</span><ArrowRight className="size-3" aria-label="to" /><span className="text-foreground">{connectionName(binding, rows.find(r => r.agent.id === agent.id)?.accounts)}</span></p>}{changeModel && model !== agentDefaultModel(agent) && <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground"><span title={agentDefaultModel(agent) ?? undefined}>{modelName(agentDefaultModel(agent))}</span><ArrowRight className="size-3" aria-label="to" /><span className="text-foreground" title={model}>{modelName(model)}</span></p>}</div>)}</div>{targets.length > changed.length && <p className="text-xs text-muted-foreground">{targets.length - changed.length} already have these settings.</p>}</section>}
+      {!missing && changed.length > 0 && <section className="space-y-3" aria-label="Changes to apply"><h3 className="text-xs font-medium text-muted-foreground">CHANGES TO APPLY</h3><div className="divide-y divide-border">{changed.map(agent => <div key={agent.id} className="space-y-1.5 py-3 text-xs"><p className="text-sm font-medium">{agent.name}</p>{changeConnection && !sameBinding(binding ?? undefined, agentConnection(agent)) && <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground"><span>{connectionName(agentConnection(agent), rows.find(r => r.agent.id === agent.id)?.accounts)}</span><ArrowRight className="size-3" aria-label="to" /><span className="text-foreground">{connectionName(binding ?? undefined, rows.find(r => r.agent.id === agent.id)?.accounts)}</span></p>}{changeModel && model !== agentDefaultModel(agent) && <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground"><span title={agentDefaultModel(agent) ?? undefined}>{modelName(agentDefaultModel(agent))}</span><ArrowRight className="size-3" aria-label="to" /><span className="text-foreground" title={model}>{modelName(model)}</span></p>}</div>)}</div>{targets.length > changed.length && <p className="text-xs text-muted-foreground">{targets.length - changed.length} already have these settings.</p>}</section>}
       {!missing && !changed.length && <p className="text-sm text-muted-foreground">All selected agents already have these settings.</p>}
       <p className="text-xs text-muted-foreground">Applies to future runs. Running work keeps its current settings. Task-specific model overrides stay in place. A model change may start a fresh session; existing sessions may retain their connection until reset.</p>
     </div>

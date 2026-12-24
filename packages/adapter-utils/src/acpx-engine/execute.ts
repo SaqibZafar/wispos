@@ -6,8 +6,10 @@ import { createWorkspaceRestoreTeardown } from "../workspace-restore-teardown.js
 import { isOpenRouterUrl, openRouterClaudeHeaders } from "@paperclipai/shared/openrouter-attribution";
 import { prepareAcpxCodexObservabilityHome } from "../codex-observability-home.js";
 import { codexShellEnvironmentKeys } from "../codex-shell-environment.js";
+import { WINDOWS_SYSTEM_ENV_KEYS, windowsSymlinkPermissionError } from "../windows-process.js";
 import { applyObservabilityEnvironment } from "../agent-observability.js";
 import { cancellableSandboxStartup } from "./startup-cancellation.js";
+import { findAncestorBin } from "./ancestor-bin.js";
 import { emitStartupReuse, environmentStartupReuse, summarizeStartupReuse, type StartupReuseReason } from "../startup-reuse.js";
 import { withAdapterExecutionPhase, type AdapterExecutionPhase } from "../execution-phase.js";
 import fs from "node:fs/promises";
@@ -647,6 +649,12 @@ const ACPX_INHERITED_HOST_ENV_KEYS = new Set([
   "NO_PROXY",
   "ALL_PROXY",
 ]);
+// A local Windows agent also needs the system folders its tools start from,
+// and Claude Code needs to find Git Bash. None of these carry credentials.
+const ACPX_INHERITED_WINDOWS_HOST_ENV_KEYS: ReadonlySet<string> = new Set([
+  ...WINDOWS_SYSTEM_ENV_KEYS,
+  "CLAUDE_CODE_GIT_BASH_PATH",
+]);
 
 const ACPX_INHERITED_PROVIDER_ENV_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   codex: new Set([
@@ -703,6 +711,7 @@ export function projectAcpxInheritedHostEnvironment(
   inheritedEnv: NodeJS.ProcessEnv,
   acpxAgent: string,
   inheritHostEnvironment: boolean,
+  platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
   // A runner-backed remote sandbox crosses a serialization boundary. Ambient
   // server state is never part of that contract: provider auth/config must be
@@ -716,6 +725,7 @@ export function projectAcpxInheritedHostEnvironment(
     const normalizedKey = key.toUpperCase();
     const allowed =
       ACPX_INHERITED_HOST_ENV_KEYS.has(normalizedKey) ||
+      (platform === "win32" && ACPX_INHERITED_WINDOWS_HOST_ENV_KEYS.has(normalizedKey)) ||
       /^LC_[A-Z0-9_]{1,32}$/.test(normalizedKey) ||
       providerKeys?.has(normalizedKey) === true;
     if (allowed) projected[key] = value;
@@ -887,23 +897,7 @@ function resolveManagedGrokHomeDir(companyId: string): string {
   return path.join(defaultPaperclipInstanceDir(), "companies", companyId, "grok-home");
 }
 
-// Walk up from startDir looking for `node_modules/.bin/<binName>`. This matches
-// npm/pnpm binary hoisting in packaged installs while preserving monorepo dev.
-export async function findAncestorBin(startDir: string, binName: string): Promise<string | null> {
-  let current = path.resolve(startDir);
-  while (true) {
-    const binDir = path.join(current, "node_modules", ".bin");
-    const candidates = process.platform === "win32"
-      ? [path.join(binDir, `${binName}.cmd`), path.join(binDir, binName)]
-      : [path.join(binDir, binName)];
-    for (const candidate of candidates) {
-      if (await pathExists(candidate)) return candidate;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
-}
+export { findAncestorBin };
 
 interface BuiltInAgentCommand {
   command: string;
@@ -1028,13 +1022,13 @@ async function ensureSymlink(target: string, source: string): Promise<void> {
   const existing = await fs.lstat(target).catch(() => null);
   if (!existing) {
     await ensureParentDir(target);
-    await symlinkOrCopyFile(resolvedSource, target);
+    await linkSharedCodexAuth(resolvedSource, target);
     return;
   }
 
   if (!existing.isSymbolicLink()) {
     await fs.rm(target, { recursive: true, force: true });
-    await symlinkOrCopyFile(resolvedSource, target);
+    await linkSharedCodexAuth(resolvedSource, target);
     return;
   }
 
@@ -1045,13 +1039,17 @@ async function ensureSymlink(target: string, source: string): Promise<void> {
   if (resolvedLinkedPath === resolvedSource) return;
 
   await fs.unlink(target);
-  await symlinkOrCopyFile(resolvedSource, target);
+  await linkSharedCodexAuth(resolvedSource, target);
 }
 
-async function symlinkOrCopyFile(source: string, target: string): Promise<void> {
+// On Windows never fall back to a copy: Codex rotates the refresh token in this
+// file, and a copy signs the person out of their own Codex at its next refresh.
+export async function linkSharedCodexAuth(source: string, target: string, platform: NodeJS.Platform = process.platform): Promise<void> {
   try {
     await fs.symlink(source, target);
   } catch (err) {
+    const windowsError = windowsSymlinkPermissionError(err, platform);
+    if (windowsError) throw windowsError;
     if (!isErrnoException(err, "EPERM")) throw err;
     await fs.copyFile(source, target);
   }
@@ -2172,7 +2170,10 @@ async function buildRuntime(input: {
     env.GEMINI_MODEL = requestedModel;
   }
   if (acpxAgent === "codex") {
-    const shellEnvironmentKeys = codexShellEnvironmentKeys(env, resolvedAdapterEnv, Boolean(input.ctx.agentIdentity));
+    // Remote targets keep their shell list; only a local Windows host needs its system names.
+    const shellEnvironmentKeys = codexShellEnvironmentKeys(
+      env, resolvedAdapterEnv, Boolean(input.ctx.agentIdentity), executionTargetIsRemote ? "linux" : process.platform,
+    );
     const codexStartupConfig = buildCodexStartupConfig({
       existingConfig: env.CODEX_CONFIG,
       shellEnvironmentKeys,
@@ -2772,9 +2773,13 @@ async function buildRuntime(input: {
   const overrideCommand = relayArgv
     ? relayArgv.map((part) => JSON.stringify(part)).join(" ")
     : agentCommand;
+  // A resolved built-in path is one word, whatever spaces its folders have.
+  const builtInCommandArgv = !configuredCommand && agentCommand && path.isAbsolute(agentCommand) ? [agentCommand] : null;
   // ACPX launches only argv arrays on Windows; keep POSIX command identities unchanged.
   const overrides = overrideCommand
-    ? { [acpxAgent]: process.platform === "win32" ? relayArgv ?? splitWindowsAgentCommand(overrideCommand) : overrideCommand }
+    ? { [acpxAgent]: process.platform === "win32"
+      ? relayArgv ?? builtInCommandArgv ?? splitWindowsAgentCommand(overrideCommand)
+      : overrideCommand }
     : undefined;
   const agentRegistry = createAgentRegistry({ overrides });
   const loggedEnv = buildInvocationEnvForLogs(env, {
@@ -2904,10 +2909,12 @@ function resolveRuntimeEnv(
   },
 ): Record<string, string> {
   const inheritedEnv = withoutServerEnvironmentMarker(options.inheritedEnv ?? process.env);
+  const platform = options.platform ?? process.platform;
   const projectedHostEnv = projectAcpxInheritedHostEnvironment(
     inheritedEnv,
     acpxAgent,
     options.inheritHostEnvironment,
+    platform,
   );
   const inheritedLaunchEnv = options.inheritHostEnvironment
     ? ensurePathInEnv(projectedHostEnv)
@@ -2915,7 +2922,7 @@ function resolveRuntimeEnv(
   const mergedEnv = mergeRuntimeEnvironment(
     inheritedLaunchEnv,
     env,
-    (options.platform ?? process.platform) === "win32",
+    platform === "win32",
   );
   const finalEnv = Object.fromEntries(
     Object.entries(mergedEnv).filter(

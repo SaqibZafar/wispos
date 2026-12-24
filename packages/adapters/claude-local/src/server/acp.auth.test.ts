@@ -48,6 +48,7 @@ import {
   testClaudeAcpEnvironment,
 } from "./acp.js";
 import { ADAPTER_AUTH_MISSING_CHECK_CODE } from "./auth-check.js";
+import { resolveHostClaudeCommand } from "./host-cli.js";
 
 const sandboxTarget: AdapterExecutionTarget = {
   kind: "remote",
@@ -416,6 +417,7 @@ describe("Claude ACP hello probe on local and SSH targets", () => {
     "CLAUDE_CONFIG_DIR",
     "CLAUDE_CODE_USE_BEDROCK",
     "ANTHROPIC_BEDROCK_BASE_URL",
+    "CLAUDE_CODE_EXECUTABLE",
   ];
   let tempDir: string | null = null;
   let claudePath = "";
@@ -434,6 +436,8 @@ describe("Claude ACP hello probe on local and SSH targets", () => {
       savedEnv[key] = process.env[key];
       delete process.env[key];
     }
+    // The probe starts the Claude Code the bridge runs; the stub stands in for it.
+    process.env.CLAUDE_CODE_EXECUTABLE = claudePath;
   });
 
   afterEach(async () => {
@@ -467,6 +471,17 @@ describe("Claude ACP hello probe on local and SSH targets", () => {
     const checks = await probeClaudeAcpSandboxLogin({ config: { engine: "acp" }, target: null });
     expect(checks.some((check) => check.code === "claude_hello_probe_auth_required")).toBe(true);
     expect(checks.some((check) => check.code === ADAPTER_AUTH_MISSING_CHECK_CODE)).toBe(false);
+  });
+
+  it("probes the bundled Claude Code when the host has no claude on PATH", async () => {
+    delete process.env.CLAUDE_CODE_EXECUTABLE;
+    await rm(claudePath);
+    probeResult.value = { exitCode: 0, stdout: helloStdout, stderr: "", timedOut: false };
+    const checks = await probeClaudeAcpSandboxLogin({ config: { engine: "acp" }, target: null });
+    expect(checks.map((check) => check.code)).toEqual(["claude_hello_probe_passed"]);
+    const call = runAdapterExecutionTargetProcess.mock.calls[0] as unknown as unknown[];
+    expect(call[2]).toBe(resolveHostClaudeCommand([]).command);
+    expect(call[2]).toContain("claude-agent-sdk-");
   });
 
   it("runs on an SSH target and reports auth-required without adapter_auth_missing", async () => {

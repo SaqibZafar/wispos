@@ -1117,6 +1117,18 @@ describe("agent test-environment route", () => {
     }
   });
 
+  it("tests this PC's sign-in, not the saved pool, when the unsaved choice is no connection", async () => {
+    const agentId = "11111111-1111-4111-8111-111111111111";
+    mockAgentService.getById.mockResolvedValue({ id: agentId, companyId: "company-1", adapterType: "external_test",
+      adapterConfig: {}, runtimeConfig: { aiConnection: { mode: "router", connectionId: "22222222-2222-4222-8222-222222222222" } },
+      createdByUserId: "local-board" });
+    const res = await request(await createApp()).post("/api/companies/company-1/adapters/external_test/test-environment")
+      .send({ adapterConfig: {}, agentId, aiConnection: null });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(testEnvironmentSpy).toHaveBeenCalledOnce();
+    expect(JSON.stringify(res.body)).not.toContain("ai_connection_pool_task_test_required");
+  });
+
   it("passes one-shot provider credentials only to the probe, never persistence normalization", async () => {
     const app = await createApp();
     const res = await request(app)

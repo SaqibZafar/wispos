@@ -19,6 +19,7 @@ import {
   writableKvLabelsRecordSchema,
 } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
+import { HOST_AI_LOGIN_ADAPTER_TYPES, submitHostAiLoginCodeSchema } from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
@@ -1512,6 +1513,11 @@ const mcpSkillsBoardOperations = [
 ] as const;
 
 const BOARD_ONLY_OPERATIONS = new Set([
+  // A sign-in on this PC is read, started, answered and cancelled by a person (routes/agents.ts rejects agent actors).
+  "GET /api/companies/{companyId}/adapters/{type}/host-login",
+  "POST /api/companies/{companyId}/adapters/{type}/host-login/sign-in",
+  "POST /api/companies/{companyId}/adapters/{type}/host-login/sign-in/code",
+  "POST /api/companies/{companyId}/adapters/{type}/host-login/sign-in/cancel",
   // Workload identity status and key rotation are board-only (assertBoard in routes/workload-identity.ts).
   "GET /api/companies/{companyId}/workload-identity",
   "POST /api/companies/{companyId}/workload-identity/rotation",
@@ -1710,6 +1716,7 @@ const INSTANCE_ADMIN_OPERATIONS = new Set([
   "POST /api/companies",
   "POST /api/plugins/install",
   "POST /api/instance/database-backups",
+  "POST /api/instance/full-backups",
   "GET /api/instance/server-metrics",
   "GET /api/diagnostics/perf/runtime",
   "POST /api/admin/users/{userId}/promote-instance-admin",
@@ -1768,6 +1775,7 @@ const CREATED_OPERATIONS = new Set([
   "POST /api/admin/users/{userId}/promote-instance-admin",
   "POST /api/plugins/install",
   "POST /api/instance/database-backups",
+  "POST /api/instance/full-backups",
   "POST /api/companies/{companyId}/tools/action-requests/{actionRequestId}/trust-rule",
   "POST /api/tool-gateway/sessions",
 ]);
@@ -4632,6 +4640,51 @@ registry.registerPath({
     query: z.object({ environmentId: z.string().optional() }),
   },
   responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden },
+});
+
+const hostLoginDescription = "The Claude Code and Codex sign-ins already on the PC that runs WispOS, which agents without an AI connection use. Available only to a trusted local board on native Windows; elsewhere, and for other adapter types, the answer is 404. Every route answers a HostAiLoginStatus and is never cached.";
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/adapters/{type}/host-login",
+  tags: ["adapters"],
+  summary: "Read whether this PC's Claude Code or Codex is signed in",
+  description: `${hostLoginDescription} Board people only, never agents: the answer holds the account and the sign-in page.`,
+  request: { params: z.object({ companyId: z.string(), type: z.enum(HOST_AI_LOGIN_ADAPTER_TYPES) }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/companies/{companyId}/adapters/{type}/host-login/sign-in",
+  tags: ["adapters"],
+  summary: "Start the CLI's own sign-in on this PC",
+  description: `${hostLoginDescription} Board people only, never agents. Starting while a sign-in runs returns the running one.`,
+  request: { params: z.object({ companyId: z.string(), type: z.enum(HOST_AI_LOGIN_ADAPTER_TYPES) }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/companies/{companyId}/adapters/{type}/host-login/sign-in/code",
+  tags: ["adapters"],
+  summary: "Give the running Claude Code sign-in the code from its page",
+  description: `${hostLoginDescription} Board people only, never agents. 409 when no sign-in waits for a code.`,
+  request: {
+    params: z.object({ companyId: z.string(), type: z.enum(HOST_AI_LOGIN_ADAPTER_TYPES) }),
+    body: jsonBody(submitHostAiLoginCodeSchema),
+  },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 409: r.conflict },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/companies/{companyId}/adapters/{type}/host-login/sign-in/cancel",
+  tags: ["adapters"],
+  summary: "Cancel the running sign-in on this PC",
+  description: `${hostLoginDescription} Board people only, never agents.`,
+  request: { params: z.object({ companyId: z.string(), type: z.enum(HOST_AI_LOGIN_ADAPTER_TYPES) }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
 });
 
 registry.registerPath({
@@ -11032,6 +11085,15 @@ registry.registerPath({
   tags: ["instance"],
   summary: "Trigger a database backup",
   description: "Instance admins only: agent credentials receive 403, and cloud-managed instances run backups for you. Automatic gzip-compressed backups run about hourly by default; instance admins set how long they are kept in the Backup retention section of the company-prefixed /company/settings page. The web UI has no control that creates or restores a backup. For a backup now, an instance admin calls this endpoint, or an operator with shell access to the server runs `paperclipai db:backup` (add --json for metadata). The result names a gzip-compressed SQL file (backupFile) on the server host and its size. Paperclip has no restore endpoint or command: to check a backup, an operator restores the file with psql into a separate, empty PostgreSQL database, never over the live one, and then checks the restored data.",
+  responses: { 201: r.ok(), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/instance/full-backups",
+  tags: ["instance"],
+  summary: "Trigger a full backup",
+  description: "Instance admins only: agent credentials receive 403, and cloud-managed instances run backups for you. Makes a database backup, then writes a dated folder with that backup, the uploaded files, the secret keys and the instance configuration to the full-backup folder from the instance's general settings, whether or not the daily full backup is on. The folder holds secret keys, so keep it private. The result names the folder (backupPath) on the server host, its contents and its size.",
   responses: { 201: r.ok(), 401: r.unauthorized, 403: r.forbidden },
 });
 

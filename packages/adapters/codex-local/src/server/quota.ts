@@ -1,5 +1,5 @@
 import { withoutServerEnvironmentMarker } from "@paperclipai/adapter-utils/remote-command-environment";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +8,7 @@ import {
   classifyCodexAuthRefreshFailure,
   type CodexAuthRefreshFailureClass,
 } from "./parse.js";
+import { resolveHostCodexCommand } from "./host-cli.js";
 
 const CODEX_USAGE_SOURCE_RPC = "codex-rpc";
 const CODEX_USAGE_SOURCE_WHAM = "codex-wham";
@@ -472,15 +473,8 @@ type PendingRequest = {
   timer: NodeJS.Timeout;
 };
 
-class CodexRpcClient {
-  private proc = spawn(
-    "codex",
-    // Only account-read RPCs are sent; no agent turn is started. Keep the
-    // read-only sandbox and use the approval policy supported by current CLIs.
-    ["-s", "read-only", "-a", "on-request", "app-server"],
-    { stdio: ["pipe", "pipe", "pipe"], env: withoutServerEnvironmentMarker(process.env) },
-  );
-
+/** JSON-RPC lines over the stdio of a running `codex app-server`. */
+export class CodexRpcClient {
   private nextId = 1;
   private buffer = "";
   private pending = new Map<number, PendingRequest>();
@@ -488,7 +482,10 @@ class CodexRpcClient {
   private failure: Error | null = null;
   private closed = false;
 
-  constructor() {
+  constructor(
+    private readonly proc: ChildProcessWithoutNullStreams,
+    private readonly onNotification?: (method: string, params: Record<string, unknown>) => void,
+  ) {
     this.proc.stdout.setEncoding("utf8");
     this.proc.stderr.setEncoding("utf8");
     this.proc.stdout.on("data", (chunk: string) => this.onStdout(chunk));
@@ -539,7 +536,13 @@ class CodexRpcClient {
       if (!value || typeof value !== "object" || Array.isArray(value)) continue;
       const parsed = value as Record<string, unknown>;
       const id = typeof parsed.id === "number" ? parsed.id : null;
-      if (id == null) continue;
+      if (id == null) {
+        if (typeof parsed.method === "string") {
+          const params = parsed.params && typeof parsed.params === "object" && !Array.isArray(parsed.params) ? parsed.params : {};
+          this.onNotification?.(parsed.method, params as Record<string, unknown>);
+        }
+        continue;
+      }
       const pending = this.pending.get(id);
       if (!pending) continue;
       this.pending.delete(id);
@@ -557,7 +560,7 @@ class CodexRpcClient {
     }
   }
 
-  private request(method: string, params: Record<string, unknown> = {}, timeoutMs = 6_000): Promise<Record<string, unknown>> {
+  request(method: string, params: Record<string, unknown> = {}, timeoutMs = 6_000): Promise<Record<string, unknown>> {
     if (this.failure) return Promise.reject(this.failure);
     const id = this.nextId++;
     const payload = JSON.stringify({ id, method, params }) + "\n";
@@ -635,7 +638,15 @@ class CodexRpcClient {
 }
 
 export async function fetchCodexRpcQuota(): Promise<CodexRpcQuotaSnapshot> {
-  const client = new CodexRpcClient();
+  // Only account-read RPCs are sent; no agent turn is started. Keep the
+  // read-only sandbox and use the approval policy supported by current CLIs.
+  const launch = resolveHostCodexCommand(["-s", "read-only", "-a", "on-request", "app-server"]);
+  const client = new CodexRpcClient(spawn(launch.command, launch.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: withoutServerEnvironmentMarker(process.env),
+    windowsHide: true,
+    windowsVerbatimArguments: launch.windowsVerbatimArguments,
+  }));
   try {
     await client.initialize();
     const [limits, account] = await Promise.all([

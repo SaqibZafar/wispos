@@ -29,6 +29,8 @@ import { SANDBOX_INSTALL_COMMAND } from "../index.js";
 import { codexHomeDir, readCodexAuthInfo } from "./quota.js";
 import { buildCodexExecArgs } from "./codex-args.js";
 import {
+  codexAuthLinkCheck,
+  evaluateCodexCredentialReadiness,
   isManagedCodexHomePath,
   prepareManagedCodexHome,
   resolveSharedCodexHomeDir,
@@ -422,6 +424,16 @@ export async function testEnvironment(
     }
   }
 
+  if (!targetIsRemote && !config.managedAiRouting) {
+    const linkCheck = await codexAuthLinkCheck(await evaluateCodexCredentialReadiness({
+      env: process.env,
+      companyId: ctx.companyId,
+      configuredCodexHome: env.CODEX_HOME,
+      configuredApiKey: configOpenAiKey ?? hostOpenAiKey,
+    }));
+    if (linkCheck) checks.push(linkCheck);
+  }
+
   const canRunProbe =
     checks.every((check) => check.code !== "codex_cwd_invalid" && check.code !== "codex_command_unresolvable");
   // Models with a verified CLI floor are compared against the installed Codex
@@ -463,7 +475,7 @@ export async function testEnvironment(
     } else {
       const execArgs = buildCodexExecArgs(
         { ...config, fastMode: false },
-        { skipGitRepoCheck: targetIsSandbox },
+        { skipGitRepoCheck: targetIsSandbox, localPlatform: targetIsRemote ? undefined : process.platform },
       );
       // A connection test needs one small response, not plugin catalog sync,
       // repository instructions, or a durable session. Keep provider/model

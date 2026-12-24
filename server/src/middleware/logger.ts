@@ -11,6 +11,7 @@ import {
   isPrivateMuseHttpRequest,
   isPrivateDotPrincipalHttpRequest,
   isPrivateToolCallHttpRequest,
+  secretSensitiveRouteFamily,
   shouldSilenceHttpSuccessLog,
 } from "./http-log-policy.js";
 import {
@@ -252,6 +253,8 @@ export function createHttpLogger(baseLogger: Logger) {
           };
         }
         const toolCall = isPrivateToolCallHttpRequest(requestClassificationUrl(req));
+        // The body of a sign-in code request is the code, under a field name no redaction rule knows.
+        const privateBody = toolCall || secretSensitiveRouteFamily(req.method, requestClassificationUrl(req)) === "local_ai_login_code";
         if (ctx) {
           const secretSensitiveRoute = isSecretSensitiveHttpRequest(
             req.method,
@@ -264,14 +267,14 @@ export function createHttpLogger(baseLogger: Logger) {
             errorContext: secretSensitiveRoute
               ? { name: "Error" }
               : redactSensitive(ctx.error),
-            reqBody: toolCall ? "[REDACTED]" : redactSensitive(ctx.reqBody),
+            reqBody: privateBody ? "[REDACTED]" : redactSensitive(ctx.reqBody),
             reqParams: redactSensitive(ctx.reqParams),
             ...(toolCall && (req as any).route?.path ? { routePath: (req as any).route.path } : {}),
           };
         }
         const props: Record<string, unknown> = {};
         const { body, params } = req as any;
-        if (toolCall) {
+        if (privateBody) {
           props.reqBody = "[REDACTED]";
         } else if (body && typeof body === "object" && Object.keys(body).length > 0) {
           props.reqBody = redactSensitive(body);

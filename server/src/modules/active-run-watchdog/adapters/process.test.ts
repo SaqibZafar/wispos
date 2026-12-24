@@ -117,6 +117,28 @@ describe("adapters", () => {
       });
     });
 
+    it("passes on when a stored process started, so a program that got its id later is left alone", async () => {
+      mockedIsPidAlive.mockReturnValue(true);
+      mockedIsProcessGroupAlive.mockReturnValue(false);
+      mockedTerminateLocalService.mockResolvedValue(undefined);
+      const adapter = createProcessAdapter();
+      const input = {
+        runId: "run-1", adapterType: "codex_local", fallbackPid: 4242, fallbackProcessGroupId: null,
+        fallbackStartedAt: new Date("2026-01-01T00:00:00.000Z"),
+      };
+
+      await adapter.cleanupRunProcess(input);
+      expect(mockedTerminateLocalService).toHaveBeenLastCalledWith(
+        { pid: 4242, processGroupId: null, lastSeenAt: "2026-01-01T00:00:00.000Z" }, undefined,
+      );
+
+      runningProcesses.set("run-1", { child: { pid: 777 }, graceSec: 1, processGroupId: null } as never);
+      await adapter.cleanupRunProcess(input);
+      expect(mockedTerminateLocalService).toHaveBeenLastCalledWith(
+        { pid: 777, processGroupId: null }, { forceAfterMs: 1000 },
+      );
+    });
+
     it("uses a valid process group when no pid is available", async () => {
       mockedIsProcessGroupAlive.mockReturnValueOnce(true).mockReturnValueOnce(false);
       mockedTerminateLocalService.mockResolvedValue(undefined);

@@ -1,7 +1,7 @@
 {
   "name": "wispos-desktop",
   "productName": "WispOS",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Windows desktop app for WispOS: runs the local server and shows the UI in its own window.",
   "main": "src/main.js",

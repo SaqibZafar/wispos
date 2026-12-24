@@ -6,6 +6,7 @@ import {
   supportsYouComInference,
   aiConnectionBindingSchema,
   isAiConnectionCompatible,
+  isHostAiLoginAdapterType,
   type AiRuntimeConnectionBinding,
   type AiAuthMethod,
   type AiConnectionBinding,
@@ -21,6 +22,7 @@ import { AiConnectionSelect } from "./AiConnectionSelect";
 import { AiProviderSetup } from "./AiProviderSetup";
 import { AiConnectionCredentialStep } from "./AiConnectionCredentialStep";
 import { AiConnectionLegacyNotice } from "./AiConnectionManagement";
+import { AiConnectionHostLogin } from "./AiConnectionHostLogin";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -94,7 +96,7 @@ export function AiConnectionField({
   preferAdvanced = false,
   pluginRunner = false,
   routerAdapterType,
-  onUseHarnessAuth,
+  onUseHostLogin,
 }: {
   companyId: string;
   agentId?: string;
@@ -109,7 +111,8 @@ export function AiConnectionField({
   preferAdvanced?: boolean;
   pluginRunner?: boolean;
   routerAdapterType?: string;
-  onUseHarnessAuth?: () => void;
+  /** Offers the Claude Code or Codex sign-in on this PC, which an agent without a binding uses. */
+  onUseHostLogin?: () => void;
 }) {
   const allowYouCom = supportsYouComInference(adapterType, pluginRunner);
   const multiProviderHarness = adapterType === "pi_local" || adapterType === "opencode_local";
@@ -169,6 +172,10 @@ export function AiConnectionField({
     selectDefault.reset();
     setConnecting(true);
   };
+  const chooseHostLogin = onUseHostLogin && (() => {
+    closeConnection();
+    onUseHostLogin();
+  });
   const apiKeyOnlyHarness = adapterType === "pi_local" || adapterType === "opencode_local";
   const method: AiAuthMethod = apiKeyOnlyHarness
     ? "api_key"
@@ -177,7 +184,7 @@ export function AiConnectionField({
       ?? (provider === "openrouter" || provider === "google" || provider === "github" ? "api_key" : "subscription");
   const compatiblePools = agentId ? accounts.data?.pools?.filter(pool => pool.enabled && pool.members.some(member => isAiConnectionCompatible(member.binding, routerAdapterType ?? adapterType, member.profile.model, member.profile.provider, member.profile.acpxAgent))) ?? [] : [];
   if (!provider) return null;
-  if (legacy && !value && !adopting)
+  if (legacy && !value && !adopting && !onUseHostLogin)
     return (
       <AiConnectionLegacyNotice
         readOnly={readOnly}
@@ -202,7 +209,7 @@ export function AiConnectionField({
         allowYouCom={allowYouCom}
         adapterType={adapterType}
         model={model}
-        onUseHarnessAuth={onUseHarnessAuth}
+        onUseHostLogin={onUseHostLogin}
         requirement={{ companyId, provider }}
         connections={accounts.data?.connections ?? []}
         pluginProviders={accounts.data?.pluginProviders}
@@ -220,6 +227,9 @@ export function AiConnectionField({
         onReconnect={(!value || value.mode === "responsible_user") && personalDefault && personalDefault.status !== "connected" ? () => openConnection(personalDefault) : undefined}
         onRetry={accountsView.retry}
       />}
+      {onUseHostLogin && !value && isHostAiLoginAdapterType(adapterType) && (
+        <AiConnectionHostLogin companyId={companyId} adapterType={adapterType} disabled={readOnly} />
+      )}
       <Dialog open={connecting} onOpenChange={(open) => { if (!open && !selectDefault.isPending) closeConnection(); }}>
         <DialogContent className={cn("max-h-(--sz-85vh) overflow-y-auto scrollbar-none connect-account-dialog gap-6 p-6 sm:max-w-2xl sm:p-10", ANALYTICS_MASK_CLASS)} onCloseAutoFocus={restoreFocus}>
           <DialogHeader className="items-center gap-1 text-center sm:text-center">
@@ -238,6 +248,7 @@ export function AiConnectionField({
             advancedOnly={preferAdvanced}
             initialProtocol={adapterType === "claude_local" ? "messages" : adapterType === "codex_local" ? "responses" : "chat"}
             onCancel={() => preferAdvanced ? closeConnection() : showSetup(false)}
+            onUseHostLogin={chooseHostLogin}
             onComplete={binding => {
               if (generation !== viewGeneration.current) return;
               void client.invalidateQueries({ queryKey: queryKeys.aiConnections.all(companyId) });
@@ -270,6 +281,8 @@ export function AiConnectionField({
             environmentId={environmentId}
             loginAgentId={agentId}
             onCancel={() => closeConnection()}
+            onUseHostLogin={chooseHostLogin}
+            hostLoginNote="A separate subscription sign-in isn’t available on Windows. Use an API key for this agent instead."
             onComplete={(result) => {
               if (generation !== viewGeneration.current) return;
               setSavedAccount(result);

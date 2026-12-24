@@ -18,6 +18,8 @@ import {
 } from "../services/heartbeat.ts";
 import type { AuthorizationActor, AuthorizationDecision } from "../services/authorization.ts";
 import { resolveManagedProjectWorkspaceDir } from "../home-paths.ts";
+import { isAiAuthenticationActionRequired } from "../services/ai-auth-failure.ts";
+import { codexCredentialStoreAdvice, setActiveHostAiLogin } from "../services/host-ai-login.ts";
 
 describe("resolveExecutionRunAdapterConfig", () => {
   it("strips stored task shell selectors before secret resolution and provider projection", async () => {
@@ -760,6 +762,42 @@ describe("resolveExecutionRunAdapterConfig codex_local credential pre-dispatch g
         } as any,
       }).catch((err) => err.message),
     ).resolves.not.toContain("sk-");
+  });
+
+  describe("on a PC whose own Codex sign-in the agent uses", () => {
+    const resolveOnThisPc = async (signedIn: boolean | null, error: string | null = null) => {
+      const { managedAgentHome } = await stubManagedCodexEnv({ seedSharedAuth: false });
+      setActiveHostAiLogin({ status: vi.fn(async () => ({ signedIn, error })) } as any);
+      const config = { command: "codex", env: { CODEX_HOME: managedAgentHome } };
+      return resolveExecutionRunAdapterConfig({
+        companyId: "company-1", agentId: "agent-1", adapterType: "codex_local", environmentDriver: "local",
+        executionRunConfig: config, projectEnv: null,
+        secretsSvc: {
+          resolveAdapterConfigForRuntime: vi.fn().mockResolvedValue({ config, secretKeys: new Set<string>(), manifest: [] }),
+          resolveEnvBindings: vi.fn(), collectMissingRuntimeBindings: vi.fn().mockResolvedValue([]),
+        } as any,
+      }).then(() => null, (error) => error);
+    };
+    afterEach(() => setActiveHostAiLogin(null));
+
+    it.each([false, null])("asks for a sign-in on this PC when Codex answers signedIn=%s", async (signedIn) => {
+      const error = await resolveOnThisPc(signedIn);
+      expect(error).toMatchObject({ status: 422, details: { code: "codex_auth_required" } });
+      expect(error.message).toBe("Codex is signed out on this PC. Sign in to Codex, then retry.");
+      expect(isAiAuthenticationActionRequired({ errorCode: error.details.code })).toBe(true);
+    });
+
+    it("explains a sign-in that Codex keeps where agents cannot use it", async () => {
+      const error = await resolveOnThisPc(true);
+      expect(error).toMatchObject({ code: "configuration_incomplete", resultJson: { configurationIncomplete: { reason: "codex_credentials_missing" } } });
+      expect(error.message).toContain('cli_auth_credentials_store = "file"');
+    });
+
+    it("gives the same advice when the status already reports the sign-in out of reach", async () => {
+      const error = await resolveOnThisPc(null, codexCredentialStoreAdvice("C:\\Users\\person\\.codex"));
+      expect(error).toMatchObject({ code: "configuration_incomplete", resultJson: { configurationIncomplete: { reason: "codex_credentials_missing" } } });
+      expect(error.message).toContain('cli_auth_credentials_store = "file"');
+    });
   });
 
   it("dispatches normally when a per-agent OPENAI_API_KEY is resolved", async () => {

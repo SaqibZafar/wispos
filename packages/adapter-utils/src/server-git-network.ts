@@ -6,6 +6,7 @@ import { RepositoryRecords, lstat, readLimited } from "./repository-records.js";
 import { RepositoryBusyError, repositoryStateFolder, withRepositoriesInUse, type RepositoryLockOptions } from "./repository-lock.js";
 import { formatRepositorySettings } from "./repository-settings.js";
 import { assertOwnGitFolder, duringChecks, noticeMissingFolder, plainRepositorySettings, prepareSeparateGit, replaceLockedFile, serverRepositoryFor, withServerGit, type ServerGitInput, type ServerRepository } from "./server-git.js";
+import { assertWindowsWorkingFolderLength } from "./windows-process.js";
 
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 const APPLY_DELAYS_MS = [100, 200, 400, 800, 1_500];
@@ -18,6 +19,7 @@ type Refs = Map<string, { commit: string; target: string }>;
 
 function readGit(args: string[], env: NodeJS.ProcessEnv | undefined, cwd: string, input?: string): Promise<string> {
   return new Promise((resolve, reject) => {
+    assertWindowsWorkingFolderLength(cwd);
     const child = execFile("git", args, { cwd, env: { ...env ?? process.env, LC_ALL: "C" }, timeout: 60_000, killSignal: "SIGKILL", maxBuffer: 128 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error) reject(Object.assign(error, { stdout, stderr }));
       else resolve(stdout);

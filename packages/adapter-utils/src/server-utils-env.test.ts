@@ -12,4 +12,12 @@ describe("sanitizeInheritedPaperclipEnv", () => {
       PATH: "/usr/bin",
     });
   });
+
+  it("drops the server's session secret and database address", () => {
+    expect(sanitizeInheritedPaperclipEnv({
+      BETTER_AUTH_SECRET: "secret",
+      Database_Url: "postgres://server/private",
+      PATH: "/usr/bin",
+    })).toEqual({ PATH: "/usr/bin" });
+  });
 });

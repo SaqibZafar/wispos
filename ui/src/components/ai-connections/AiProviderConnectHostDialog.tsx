@@ -195,6 +195,7 @@ function Step2ConnectModelContent({
         hideProviderHeading
         submitLabel={submitLabel}
         onCancel={onCancel}
+        onUseHostLogin={onCancel}
         onComplete={onComplete}
       />
     );
@@ -218,6 +219,8 @@ function Step2ConnectModelContent({
         loginAgentId={resolvedLoginAgentId}
         onOtherModels={() => setSelectedAdapter(null)}
         onCancel={() => setSelectedAdapter(null)}
+        // Agents already use the sign-in on this PC, so there is no account to hand to the requester.
+        onUseHostLogin={onCancel}
         onComplete={(result) => {
           onComplete({
             provider: selectedEntry.provider,

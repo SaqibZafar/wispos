@@ -75,6 +75,8 @@ export type RunProcessMetadata = {
   adapterType: string;
   fallbackPid: number | null;
   fallbackProcessGroupId: number | null;
+  /** When the process behind `fallbackPid` was started. */
+  fallbackStartedAt?: Date | null;
 };
 
 export type RunProcessCleanupOutcome =

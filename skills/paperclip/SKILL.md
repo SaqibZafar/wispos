@@ -27,6 +27,26 @@ Manual local CLI mode (outside heartbeat runs): use `paperclipai agent local-cli
 
 **CLI safety — use `npx paperclipai` for content-bearing arguments.** When you run the Paperclip CLI, use `npx paperclipai` for any argument that can hold untrusted content. Untrusted content includes issue text, comment bodies, Markdown, pasted snippets, and model output. `npx paperclipai` runs the CLI binary directly and passes the argument as an inert `argv` value; it does not run a shell over the value. Do not use `pnpm paperclipai` for such an argument. `pnpm paperclipai` is a `package.json` script; `pnpm` appends the argument to a `/bin/sh` command string, so the shell reads it first and interprets a backtick pair, `$( )`, or `$NAME` before the CLI starts. A crafted value can run an arbitrary command as the invoking user, or expand an environment variable into the stored argument. This risk stays even when the argument comes from a quoted shell variable, because `pnpm` re-evaluates the value in its own shell. Do not use `pnpm exec paperclipai` either; the root workspace does not link that binary, so the command fails with `Command "paperclipai" not found`. To run local `cli/src` changes with a content-bearing argument, use `node cli/node_modules/tsx/dist/cli.mjs cli/src/index.ts <command> <args>`. See `doc/CLI.md` for the full safe/unsafe matrix.
 
+**Which `paperclipai`.** When `paperclipai` is on `PATH` (the WispOS desktop app puts one there), use it: it runs this installation's CLI and passes arguments the same inert way. Use `npx paperclipai` only when it is not, because `npx` can fetch a different upstream release.
+
+**Windows shells.** In PowerShell, `curl` is not curl and `$NAME` is not an environment variable: use `curl.exe` or `Invoke-RestMethod`, and `$env:PAPERCLIP_API_KEY`. Build JSON with `ConvertTo-Json` from a here-string and send it as UTF-8 bytes or from a file, never as quoted inline JSON. `paperclipai.cmd` and `npx` pass their arguments through cmd.exe, so send untrusted text this way through the API rather than as a CLI argument.
+
+```powershell
+$comment = @'
+Finished.
+
+- Fixed the bug
+'@
+$body = @{ status = "done"; comment = $comment } | ConvertTo-Json
+$headers = @{ Authorization = "Bearer $env:PAPERCLIP_API_KEY"; "X-Paperclip-Run-Id" = $env:PAPERCLIP_RUN_ID }
+$issue = Invoke-RestMethod -Method Patch -Uri "$env:PAPERCLIP_API_URL/api/issues/$env:PAPERCLIP_TASK_ID" -Headers $headers -ContentType "application/json" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+$issue.status
+# or, from a file:
+$file = Join-Path $env:TEMP "paperclip-body.json"
+[IO.File]::WriteAllText($file, $body)
+curl.exe -sS -X PATCH "$env:PAPERCLIP_API_URL/api/issues/$env:PAPERCLIP_TASK_ID" -H "Authorization: Bearer $env:PAPERCLIP_API_KEY" -H "X-Paperclip-Run-Id: $env:PAPERCLIP_RUN_ID" -H "Content-Type: application/json" --data-binary "@$file"
+```
+
 **Run audit trail:** You MUST include `-H 'X-Paperclip-Run-Id: $PAPERCLIP_RUN_ID'` on ALL API requests that modify issues (checkout, update, comment, create subtask, release). This links your actions to the current heartbeat run for traceability.
 
 ## Conversation tasks

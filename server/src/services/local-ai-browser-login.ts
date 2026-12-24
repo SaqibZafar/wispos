@@ -83,7 +83,10 @@ export function startLocalBrowserLogin(
     return {
       outcome: "failure",
       failureCode: "unsupported_platform",
-      error: "Subscription browser sign-in is not supported on native Windows because it requires a Unix terminal. Run Paperclip in WSL, Docker, or on a Linux or macOS host, then start sign-in again.",
+      // This sign-in needs a Unix terminal. On Windows, agents use the CLI's own sign-in on this PC instead.
+      error: provider === "xai"
+        ? "Grok browser sign-in is not available on Windows. Use an xAI API key instead."
+        : `On Windows, WispOS uses the ${provider === "anthropic" ? "Claude Code" : "Codex"} sign-in on this PC. Choose that sign-in instead of a separate one.`,
       abort: () => {},
     };
   }

@@ -1,11 +1,12 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AdapterExecutionContext } from "@paperclipai/adapter-utils";
+import type { AdapterEnvironmentCheck, AdapterExecutionContext } from "@paperclipai/adapter-utils";
 import type { SandboxManagedRuntimeAssetProvision } from "@paperclipai/adapter-utils/sandbox-managed-runtime";
 import { shellQuote } from "@paperclipai/adapter-utils/ssh";
 import { buildCodexAuthInboundProvision, CODEX_AUTH_MERGE_EXTRACT_SCRIPT_NAME } from "./codex-auth-merge-scripts.js";
 import { resolvePaperclipInstanceRootForAdapter } from "@paperclipai/adapter-utils/server-utils";
+import { windowsSymlinkPermissionError } from "@paperclipai/adapter-utils/windows-process";
 import { isCodexAuthCachePath, readSubscriptionAccountId } from "./codex-auth-cache.js";
 
 const TRUTHY_ENV_RE = /^(1|true|yes|on)$/i;
@@ -247,21 +248,25 @@ async function isExpectedSymlink(target: string, source: string): Promise<boolea
   return path.resolve(path.dirname(target), linkedPath) === path.resolve(source);
 }
 
-async function createExpectedSymlink(target: string, source: string): Promise<void> {
+async function createExpectedSymlink(target: string, source: string, platform: NodeJS.Platform): Promise<void> {
   try {
     await fs.symlink(source, target);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "EEXIST" && await isExpectedSymlink(target, source)) return;
-    throw error;
+    throw windowsSymlinkPermissionError(error, platform) ?? error;
   }
 }
 
-export async function ensureSymlink(target: string, source: string): Promise<void> {
+export async function ensureSymlink(
+  target: string,
+  source: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
   const existing = await fs.lstat(target).catch(() => null);
   if (!existing) {
     await ensureParentDir(target);
-    await createExpectedSymlink(target, source);
+    await createExpectedSymlink(target, source, platform);
     return;
   }
 
@@ -278,14 +283,14 @@ export async function ensureSymlink(target: string, source: string): Promise<voi
     // than silent removal.
     if (existing.isDirectory()) return;
     await fs.unlink(target);
-    await createExpectedSymlink(target, source);
+    await createExpectedSymlink(target, source, platform);
     return;
   }
 
   if (await isExpectedSymlink(target, source)) return;
 
   await fs.unlink(target);
-  await createExpectedSymlink(target, source);
+  await createExpectedSymlink(target, source, platform);
 }
 
 async function ensureCopiedFile(target: string, source: string): Promise<void> {
@@ -980,4 +985,33 @@ export async function evaluateCodexCredentialReadiness(
     (await codexHomeHasUsableAuth(effectiveHome)) ||
     (await codexHomeHasUsableAuth(sharedSourceHome));
   return { managed: true, authMode: "subscription", ready, effectiveHome, sharedSourceHome };
+}
+
+/**
+ * A run on the shared Codex sign-in links auth.json into the managed home, and
+ * Windows refuses that link without Developer Mode. Try one during the
+ * environment test, so setup reports it instead of the first task.
+ */
+export async function codexAuthLinkCheck(
+  readiness: CodexCredentialReadiness,
+  platform: NodeJS.Platform = process.platform,
+): Promise<AdapterEnvironmentCheck | null> {
+  if (platform !== "win32" || !readiness.managed || readiness.authMode !== "subscription") return null;
+  const source = path.join(readiness.sharedSourceHome, "auth.json");
+  if (path.resolve(readiness.sharedSourceHome) === path.resolve(readiness.effectiveHome)) return null;
+  if (!await pathExists(source)) return null;
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "wispos-link-test-"));
+  try {
+    await fs.writeFile(path.join(folder, "file"), "");
+    await createExpectedSymlink(path.join(folder, "link"), path.join(folder, "file"), platform);
+    return null;
+  } catch (error) {
+    return {
+      code: "codex_auth_link_not_allowed",
+      level: "error",
+      message: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true }).catch(() => {});
+  }
 }

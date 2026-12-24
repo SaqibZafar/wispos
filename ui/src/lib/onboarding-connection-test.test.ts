@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ONBOARDING_CONNECTION_TEST_TIMEOUT_MS,
+  blocksAgentCreate,
   resolveOnboardingRunner,
   resolveOnboardingUpdateRunner,
   runOnboardingConnectionTest,
@@ -70,6 +71,21 @@ describe("resolveOnboardingUpdateRunner", () => {
       adapterType: "claude_local",
       environmentDriver: "plugin",
     })).toBeUndefined();
+  });
+});
+
+describe("blocksAgentCreate", () => {
+  const warning = (code: string) => ({ adapterType: "claude_local", status: "warn" as const, testedAt: "2099-01-01",
+    checks: [{ code, level: "warn" as const, message: "Warning" }] });
+
+  it.each(["claude_hello_probe_auth_required", "codex_hello_probe_auth_required", "claude_acp_login_probe_unavailable"])(
+    "does not accept %s for the sign-in on this PC, and leaves other connections as they were", (code) => {
+      expect(blocksAgentCreate(warning(code), true)).toBe(true);
+      expect(blocksAgentCreate(warning(code))).toBe(false);
+    });
+
+  it("accepts an unrelated warning for the sign-in on this PC", () => {
+    expect(blocksAgentCreate(warning("claude_cwd_note"), true)).toBe(false);
   });
 });
 
