@@ -58,7 +58,8 @@ export function Caption({ children, action }: { children: ReactNode; action?: Re
     <div className="cmd-caption" data-who={spoken?.who} data-phase={spoken?.phase}>
       {/* Replies are announced by the conversation log, so they are not read twice. */}
       <div className="cmd-caption__text" aria-live={spoken?.who === "assistant" ? "off" : "polite"}>
-        {spoken ? <p className="cmd-caption__line"><span>{spoken.text || WAITING[spoken.phase]}</span></p>
+        {/* A long reply is cut at three lines; pointing at it shows the rest, and the conversation keeps all of it. */}
+        {spoken ? <p className="cmd-caption__line" title={spoken.text || undefined}><span>{spoken.text || WAITING[spoken.phase]}</span></p>
           : status !== "online" ? <Outage status={status} />
             : children}
       </div>

@@ -12,6 +12,7 @@ import { PERSONAS, type CoreQuality } from "../contract";
 import { updateCommandPreferences, useCommandPreferences, type InterfaceMode } from "../preferences";
 import { INTERFACE_SHORTCUT, setInterfaceMode } from "./interface-switch";
 import { PersonaPicker } from "./PersonaPicker";
+import { TopBar } from "./TopBar";
 import { getVoice, useVoice, useVoiceDemand, useVoiceStatus, type VoiceStatus } from "./voice-store";
 
 function Setting({ title, note, control, children }: { title: string; note?: ReactNode; control?: ReactNode; children?: ReactNode }) {
@@ -251,7 +252,12 @@ export function InterfaceSettings({ standalone = false }: { standalone?: boolean
     </div>
   );
 
-  return standalone
-    ? <main className="h-dvh overflow-y-auto bg-background text-foreground"><div className="mx-auto max-w-4xl px-6 py-10">{page}</div></main>
-    : page;
+  if (!standalone) return page;
+  // Without an organization there is no shell around this page, so the command view brings its own bar.
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      {interfaceMode === "command" ? <TopBar company={null} place="page" /> : null}
+      <main className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-4xl px-6 py-10">{page}</div></main>
+    </div>
+  );
 }

@@ -85,6 +85,10 @@ export interface VoiceAssistant {
   turns: readonly VoiceTurn[];
   /** Who answers: the primary agent's name, or null when none is set up. */
   agentName: string | null;
+  /** Agents still working on requests that nobody waits for any more: after 45 seconds, or after a silencing. */
+  background: readonly { agentId: string; agentName: string }[];
+  /** A Stop is being carried out; the conversation says "Stopping" until it is confirmed. */
+  stopping: boolean;
   /** STT/TTS timings for the settings page. */
   stats: { sttMs: number | null; firstAudioMs: number | null; sttDevice: string | null; ttsDevice: string | null };
   getLevels: () => CoreLevels;
@@ -96,8 +100,16 @@ export interface VoiceAssistant {
   submit: (text: string) => void;
   /** Speaks a sample in the given persona. */
   preview: (persona: PersonaId) => void;
-  /** Stops speech and abandons the pending turn. */
+  /**
+   * Stop, as the button means it: while the agent's words or an answer are read
+   * aloud, only those; otherwise the requests being waited for, or with none,
+   * those working in the background.
+   */
   interrupt: () => void;
+  /** Only stops speaking and listening; what was asked goes on in the background. */
+  silence: () => void;
+  /** Stops every request that is still being worked on, whatever is being said. */
+  stopWork: () => void;
 }
 
 // ------------------------------------------------- desktop bridge (preload API)

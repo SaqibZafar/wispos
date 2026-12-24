@@ -64,14 +64,20 @@ class FakeChat implements ChatGateway {
   comments: IssueComment[] = [];
   sent: string[] = [];
   refuse: unknown = null;
-  send = async (_target: unknown, body: string) => {
+  /** The message is held up on its way for as long as this takes. */
+  delay: Promise<void> | null = null;
+  send: ChatGateway["send"] = async (_target, body, _requestId, onChat) => {
     if (this.refuse) throw this.refuse;
+    onChat("chat-1");
+    await this.delay;
     return { chatId: "chat-1", comment: { id: `ask-${this.sent.push(body)}`, createdAt: new Date() } };
   };
   liveRuns = async () => this.live;
   recentRuns = async () => this.runs;
   commentsAfter = async () => this.comments;
   hasOpenQuestion = async () => false;
+  takeBack = async () => false;
+  cancelRun = async () => null;
 
   begin(id: string, comment = `ask-${this.sent.length}`) {
     const run = { id, agentId: "agent-1", status: "running", createdAt: new Date().toISOString(), contextCommentId: comment };
@@ -438,7 +444,7 @@ describe("the agent's answers", () => {
     await ask();
     chat.begin("run-1");
     await wait(2_500);
-    view().interrupt();
+    view().silence();
     await settle();
     expect(view().phase).toBe("idle");
     expect(view().turns.some((turn) => turn.live)).toBe(false);
@@ -532,6 +538,136 @@ describe("the agent's answers", () => {
     chat.refuse = new ApiError("No", 403, { error: "You may not write here" });
     await ask("And again");
     expect(lastLine()).toBe("I couldn't reach Friday, sir. You may not write here.");
+  });
+
+  it("says so when the agent cannot start until its setup is repaired", async () => {
+    setApp({ agent: { id: "agent-1", name: "Friday", paused: false } });
+    await ask();
+    chat.begin("run-1");
+    chat.live = chat.live.map((run) => ({ ...run, status: "queued" }));
+    await wait(14_000);
+    expect(lastLine()).toBe("Friday has not started yet, sir. Your message is saved, and I'll tell you when there is an answer.");
+    chat.live = chat.live.map((run) => ({ ...run, execution: { cause: "agent_setup_failed" } }) as LiveRunForIssue);
+    await wait(14_000);
+    const line = "Friday cannot start, sir: its setup needs your attention. Your message is saved. Open Friday's page to put it right.";
+    expect(lastLine()).toBe(line);
+    hearEverything();
+    expect(line).toContain(spoken()[spoken().length - 1]);
+  });
+
+  it("asks for a new sign-in when the provider refused it, in either voice", async () => {
+    setApp({ agent: { id: "agent-1", name: "Friday", paused: false } });
+    const refuse = (id: string) => {
+      chat.end(id, null, "failed");
+      chat.runs = chat.runs.map((run) => run.runId === id
+        ? { ...run, adapterType: "claude_local", errorCode: "claude_auth_required", error: "Claude sign-in failed. Sign in again and try again." } : run);
+    };
+    await ask();
+    chat.begin("run-1");
+    await wait(2_500);
+    refuse("run-1");
+    await wait(8_000);
+    expect(lastLine()).toBe("Friday was turned away, sir: the Claude sign-in needs renewing. Sign in again from the chat, and the task can carry on.");
+
+    view().submit("switch to ultron");
+    await wait(100);
+    await ask("Try again");
+    chat.begin("run-2");
+    await wait(2_500);
+    refuse("run-2");
+    await wait(8_000);
+    expect(lastLine()).toBe("Friday was refused. The Claude sign-in has lapsed. Sign in again from the chat, and the work resumes.");
+  });
+
+  it("counts an answer as read once it was seen", async () => {
+    const answerRead = vi.fn();
+    setApp({ isWatched: () => true, answerRead });
+    await ask();
+    chat.begin("run-1");
+    await wait(2_500);
+    expect(answerRead).not.toHaveBeenCalled();
+    chat.end("run-1", "The memo is ready.");
+    await wait(2_500);
+    hearEverything();
+    await wait(2_500);
+    expect(answerRead).toHaveBeenCalledTimes(1);
+    expect(answerRead).toHaveBeenCalledWith(expect.objectContaining({ companyId: "company-1", agentId: "agent-1" }), "chat-1", "reply-run-1");
+  });
+
+  it("counts an answer nobody looks at as read only when it was heard to its end", async () => {
+    const answerRead = vi.fn();
+    setApp({ isWatched: () => false, answerRead });
+    await ask();
+    chat.begin("run-1");
+    await wait(2_500);
+    chat.end("run-1", "The memo is ready. It has two pages.");
+    await wait(2_500);
+    expect(answerRead).not.toHaveBeenCalled();
+    hearEverything();
+    await settle();
+    expect(answerRead).toHaveBeenCalledTimes(1);
+
+    await ask("And the second memo");
+    chat.begin("run-2");
+    await wait(2_500);
+    hearEverything();
+    chat.end("run-2", "The second memo is ready too.");
+    await wait(2_500);
+    startTalking();
+    view().silence();
+    await wait(2_500);
+    expect(answerRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts an answer as read that was heard while it was written", async () => {
+    const answerRead = vi.fn();
+    setApp({ isWatched: () => false, answerRead });
+    await ask();
+    chat.begin("run-1");
+    await wait(2_500);
+    await write("run-1", "The memo is ready. It covers the launch.", { channel: "final", delta: false });
+    hearEverything();
+    await settle();
+    expect(spoken().slice(-2)).toEqual(["The memo is ready.", "It covers the launch."]);
+    chat.end("run-1", "The memo is ready. It covers the launch.");
+    await wait(2_500);
+    expect(answerRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks after the chat it asked in, so that nothing else announces the same news", async () => {
+    expect(assistant.attends("chat-1")).toBe(false);
+    await ask();
+    expect(assistant.attends("chat-1")).toBe(true);
+    expect(assistant.attends("chat-2")).toBe(false);
+    chat.begin("run-1");
+    await wait(2_500);
+    chat.end("run-1", "The memo is ready.");
+    await wait(2_500);
+    // The same news still arrives for a moment.
+    expect(assistant.attends("chat-1")).toBe(true);
+    await wait(12_000);
+    expect(assistant.attends("chat-1")).toBe(false);
+  });
+
+  it("looks after the chat before the first message has arrived there", async () => {
+    let arrive!: () => void;
+    chat.delay = new Promise((resolve) => { arrive = resolve; });
+    await ask();
+    expect(chat.sent).toEqual([]);
+    expect(assistant.attends("chat-1")).toBe(true);
+    arrive();
+    await settle();
+    expect(chat.sent).toEqual(["Draft the launch memo"]);
+  });
+
+  it("leaves the news to the app while the classic interface is open", async () => {
+    await ask();
+    chat.begin("run-1");
+    await wait(2_500);
+    assistant.stop();
+    expect(assistant.attends("chat-1")).toBe(false);
+    assistant.start(null);
+    expect(assistant.attends("chat-1")).toBe(true);
   });
 
   it("stops keeping the operator waiting when it takes long", async () => {

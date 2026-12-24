@@ -30,7 +30,8 @@ describe("matchIntent", () => {
     expectAll(["Show agents", "Show me all the agents", "I want to see the agents", "Open the team"], open("agents"));
     expectAll(["Go to settings.", "Open the settings page"], open("settings"));
     expectAll(["Go home", "Take me home", "Let's go home", "Open the dashboard", "Go back to the main screen", "Return to the command centre"], open("home"));
-    expectAll(["Open the org chart"], open("org"));
+    // The org chart address leads to the agents, so the menu lists it as a name of theirs.
+    expectAll(["Open the org chart"], open("agents"));
     expectAll(["Go back", "Back", "Previous page"], { kind: "back" });
   });
 
@@ -63,7 +64,8 @@ describe("matchIntent", () => {
   });
 
   it("covers its own settings and small talk", () => {
-    expectAll(["Open onboarding", "Create a company", "Set up my organisation"], { kind: "setup" });
+    expectAll(["Open onboarding", "Open the setup", "Create my first agent"], { kind: "setup" });
+    expectAll(["Create a company", "Set up my organisation", "New organization"], { kind: "create", what: "organization" });
     expectAll(["Stop listening", "Turn off hands-free"], { kind: "hands-free", on: false });
     expectAll(["Start listening", "Turn on hands free mode"], { kind: "hands-free", on: true });
     expectAll(["Mute yourself"], { kind: "speak-replies", on: false });

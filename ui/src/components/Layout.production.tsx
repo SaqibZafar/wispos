@@ -41,7 +41,7 @@ import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SidebarShell } from "./SidebarShell.production";
 import { SecondarySidebar } from "./SecondarySidebar.production";
 import { SidebarAccountMenu } from "./SidebarAccountMenu.production";
-import { CommandDockSlot } from "@/features/command/hud/dock-slot";
+import { useCommandTheme } from "@/features/command/hud/command-theme";
 import { useDialogActions } from "../context/DialogContext";
 import { usePanel } from "../context/PanelContext";
 import { useCompany } from "../context/CompanyContext";
@@ -86,6 +86,11 @@ const KeyboardShortcutsCheatsheet = lazy(() =>
 const AppDetailSidebar = lazy(() =>
   import("./AppConnectionSidebar.production").then((module) => ({ default: module.AppDetailSidebar })),
 );
+// The command view replaces the sidebar with its bar and menu; classic never loads them.
+const CommandFrameTop = lazy(() => import("@/features/command/frame/FrameTop"));
+const CommandSideColumn = lazy(() => import("@/features/command/frame/SideColumn"));
+const toggleCommandMenu = () => import("@/features/command/menu/menu-store").then((menu) => menu.toggleCommandMenu());
+const openCommandMenu = () => import("@/features/command/menu/menu-store").then((menu) => menu.openCommandMenu());
 
 function getCompanyRouteSegment(
   pathname: string,
@@ -129,6 +134,9 @@ export function Layout() {
     toggleSidebar,
     isMobile,
   } = useSidebar();
+  const commandView = useCommandTheme() !== null && !designSandbox;
+  // Phones keep their own navigation and get the bar above it; wider windows get the whole frame.
+  const commandFrame = commandView && !isMobile;
   const { openNewIssue, openOnboarding } = useDialogActions();
   const { togglePanelVisible } = usePanel();
   // Optional: Layout also renders in harnesses without a ToastProvider.
@@ -241,6 +249,11 @@ export function Layout() {
     />
   ) : null;
   const hasSecondarySidebar = secondarySidebar != null;
+  const secondarySidebarLabel = isCompanySettingsRoute
+    ? "Settings"
+    : isAppsRoute
+      ? "Apps"
+      : routeSidebarSlot?.displayName ?? "Section";
   const { data: health } = useQuery({
     queryKey: queryKeys.health,
     queryFn: () => healthApi.get(),
@@ -352,11 +365,19 @@ export function Layout() {
   useKeyboardShortcuts({
     onNewIssue: () => openNewIssue(),
     onSearch: openSearch,
-    onToggleSidebar: toggleSidebar,
+    onToggleSidebar: commandView ? toggleCommandMenu : toggleSidebar,
     onTogglePanel: togglePanel,
     onShowShortcuts: () => setShortcutsOpen(true),
     onGoToInbox: () => navigate("/inbox"),
   });
+
+  // The command view has no drawer: whatever would open it (the menu button,
+  // the swipe from the edge) opens the menu instead, before the drawer paints.
+  useLayoutEffect(() => {
+    if (!commandView || !isMobile || !sidebarOpen) return;
+    setSidebarOpen(false);
+    void openCommandMenu();
+  }, [commandView, isMobile, sidebarOpen, setSidebarOpen]);
 
   // Swipe gesture to open/close sidebar on mobile
   useEffect(() => {
@@ -479,6 +500,7 @@ export function Layout() {
       <div
         ref={mobileViewportRef}
         data-mobile={isMobile ? "true" : undefined}
+        data-command-frame={commandView ? "" : undefined}
         className={cn(
           "paperclip-app-shell bg-background text-foreground pt-(--sz-safe-top)",
           // overflow-x-clip on mobile keeps a stray wide descendant from making the
@@ -498,13 +520,18 @@ export function Layout() {
         </a>
         <WorktreeBanner />
         <DevRestartBanner devServer={health?.devServer} />
+        {commandView ? (
+          <div className="cmd-frame-top" data-slot="command-page-top">
+            <Suspense fallback={null}><CommandFrameTop /></Suspense>
+          </div>
+        ) : null}
         <div
           className={cn(
             "app-main-row min-h-0 flex-1",
             isMobile ? "w-full" : "flex overflow-clip",
           )}
         >
-          {isMobile && sidebarOpen && (
+          {isMobile && !commandView && sidebarOpen && (
             <button
               type="button"
               data-slot="mobile-drawer-backdrop"
@@ -514,8 +541,16 @@ export function Layout() {
             />
           )}
 
-          {isMobile ? (
-            <div
+          {commandFrame ? (
+            hasSecondarySidebar ? (
+              <Suspense fallback={<div className="cmd-side" />}>
+                <CommandSideColumn label={secondarySidebarLabel}>
+                  <SecondarySidebar>{secondarySidebar}</SecondarySidebar>
+                </CommandSideColumn>
+              </Suspense>
+            ) : null
+          ) : isMobile ? (
+            commandView ? null : <div
               ref={mobileDrawerRef}
               data-mobile-drawer="true"
               inert={!sidebarOpen}
@@ -541,13 +576,12 @@ export function Layout() {
                 <div className="flex flex-1 min-h-0">
                   <Sidebar />
                 </div>
-                <CommandDockSlot open={sidebarOpen} className="border-r border-border" />
                 <SidebarAccountMenu deploymentMode={health?.deploymentMode} />
               </>}
             </SidebarShell>
           )}
 
-          {!isMobile && hasSecondarySidebar ? (
+          {!isMobile && !commandFrame && hasSecondarySidebar ? (
             <SecondarySidebar>{secondarySidebar}</SecondarySidebar>
           ) : null}
 

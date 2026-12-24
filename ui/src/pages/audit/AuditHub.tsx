@@ -118,7 +118,7 @@ export function AuditHub({ section }: { section: AuditSection }) {
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
-      <div>
+      <div data-repeats-bar-title>
         <h1 className="text-3xl font-semibold tracking-tight text-foreground">Audit</h1>
       </div>
 

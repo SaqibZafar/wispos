@@ -1,0 +1,134 @@
+/* The way back from the classic interface. It lives on classic pages, so it
+   uses their tokens; only its lamp takes the colour of the chosen core, as
+   `.cmd-mark` does in hud.css. */
+
+.cmd-return {
+  --persona-accent: #6fdcff;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.cmd-return[data-persona="ultron"] { --persona-accent: #ff6352; }
+
+.cmd-return__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 140ms;
+}
+.cmd-return__button:hover { background: var(--accent); }
+.cmd-return__button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* A small lit core. */
+.cmd-return__lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--persona-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--persona-accent) 22%, transparent), 0 0 8px color-mix(in srgb, var(--persona-accent) 70%, transparent);
+}
+
+.cmd-return__note {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  /* Above the page, below dialogs and the setup. */
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 6px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: var(--shadow-menu, 0 10px 30px rgb(0 0 0 / 0.25));
+  color: var(--popover-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: cmd-return-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* It may lie over the page's first controls: they stay usable through it. */
+  pointer-events: none;
+}
+.cmd-return__note button { pointer-events: auto; }
+/* Points at the button. */
+.cmd-return__note::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--popover);
+  transform: rotate(45deg);
+}
+.cmd-return__note kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-paper-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.cmd-return__note button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.cmd-return__note button:hover { background: var(--accent); color: var(--foreground); }
+.cmd-return__note button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.cmd-return__note svg { width: 14px; height: 14px; }
+
+/* Where no toolbar can be seen: before there is an organization, and over the
+   setup, which covers the window. The same place as in the toolbar. */
+.cmd-return[data-floating] {
+  position: fixed;
+  top: 14px;
+  right: 24px;
+  z-index: 60;
+}
+
+/* Wide: beside the button, in the bar's own row, so it covers none of the
+   page's controls below it (the title sits at the far left of that row). */
+@media (width >= 768px) {
+  .cmd-return__note {
+    top: 50%;
+    right: calc(100% + 12px);
+    translate: 0 -50%;
+  }
+  .cmd-return__note::before {
+    top: calc(50% - 4px);
+    right: -5px;
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+/* Narrow: the lamp alone, still named for screen readers. */
+@media (width < 768px) {
+  .cmd-return__button { width: 36px; height: 36px; justify-content: center; padding: 0; }
+  .cmd-return__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+@keyframes cmd-return-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cmd-return__note { animation: none; }
+  .cmd-return__button { transition: none; }
+}

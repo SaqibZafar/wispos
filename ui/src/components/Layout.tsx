@@ -33,7 +33,7 @@ import { OverlayVisibilityProvider } from "./ui/overlay-visibility";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
 import { SidebarConnectApps } from "./SidebarConnectApps";
-import { CommandDockSlot } from "@/features/command/hud/dock-slot";
+import { useCommandTheme } from "@/features/command/hud/command-theme";
 import { useDialogActions } from "../context/DialogContext";
 import { usePanel } from "../context/PanelContext";
 import { useCompany } from "../context/CompanyContext";
@@ -101,6 +101,11 @@ const AgentContextualMobileNav = lazy(() =>
 const SkillsContextualSidebar = lazy(() =>
   import("./SkillsContextualSidebar").then((module) => ({ default: module.SkillsContextualSidebar })),
 );
+// The command view replaces the sidebar with its bar and menu; classic never loads them.
+const CommandFrameTop = lazy(() => import("@/features/command/frame/FrameTop"));
+const CommandSideColumn = lazy(() => import("@/features/command/frame/SideColumn"));
+const toggleCommandMenu = () => import("@/features/command/menu/menu-store").then((menu) => menu.toggleCommandMenu());
+const openCommandMenu = () => import("@/features/command/menu/menu-store").then((menu) => menu.openCommandMenu());
 
 function getCompanyRouteSegment(pathname: string, companyPrefix: string | undefined): string | null {
   return getCompanyPathSegments(pathname, companyPrefix)[0]?.toLowerCase() ?? null;
@@ -159,6 +164,9 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
     toggleSidebar,
     isMobile,
   } = useSidebar();
+  const commandView = useCommandTheme() !== null && !designSandbox;
+  // Phones keep their own navigation and get the bar above it; wider windows get the whole frame.
+  const commandFrame = commandView && !isMobile;
   const { openNewIssue, openOnboarding } = useDialogActions();
   const { panelContent, panelVisible, panelShowsArtifact, togglePanelVisible, setPanelVisible } = usePanel();
   // Optional: Layout also renders in harnesses without a ToastProvider.
@@ -497,11 +505,19 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
   useKeyboardShortcuts({
     onNewIssue: () => openNewIssue(),
     onSearch: openSearch,
-    onToggleSidebar: toggleSidebar,
+    onToggleSidebar: commandView ? toggleCommandMenu : toggleSidebar,
     onTogglePanel: togglePanel,
     onShowShortcuts: () => setShortcutsOpen(true),
     onGoToInbox: () => navigate("/inbox"),
   });
+
+  // The command view has no drawer: whatever would open it (the menu button,
+  // the swipe from the edge) opens the menu instead, before the drawer paints.
+  useLayoutEffect(() => {
+    if (!commandView || !isMobile || !sidebarOpen) return;
+    setSidebarOpen(false);
+    void openCommandMenu();
+  }, [commandView, isMobile, sidebarOpen, setSidebarOpen]);
 
   // Swipe gesture to open/close sidebar on mobile
   useEffect(() => {
@@ -635,6 +651,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
       <div
       ref={mobileViewportRef}
       data-mobile={isMobile ? "true" : undefined}
+      data-command-frame={commandView ? "" : undefined}
       className={cn(
         "paperclip-app-shell bg-background text-foreground pt-(--sz-safe-top)",
         coordinatorWorkspaceEnabled && "coordinator-workspace",
@@ -653,8 +670,20 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
       </a>
       <WorktreeBanner />
       <DevRestartBanner devServer={health?.devServer} />
+      {commandView ? (
+        <div className="cmd-frame-top" data-slot="command-page-top">
+          <Suspense fallback={null}><CommandFrameTop /></Suspense>
+        </div>
+      ) : null}
       <div className={cn("app-main-row min-h-0 flex-1", isMobile ? "w-full" : "flex overflow-clip")}>
-        {!isMobile ? (
+        {commandFrame && hasSecondarySidebar && !isAgentChatRoute ? (
+          <Suspense fallback={<div className="cmd-side" />}>
+            <CommandSideColumn label={mobileDrawerContextualLabel}>
+              <SecondarySidebar>{secondarySidebar}</SecondarySidebar>
+            </CommandSideColumn>
+          </Suspense>
+        ) : null}
+        {!isMobile && !commandFrame ? (
           <SidebarShell
             open={sidebarOpen}
             resizable
@@ -673,7 +702,6 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
               {sidebarOpen ? (
                 <AnnouncementWell health={health} placement="sidebar" />
               ) : null}
-              <CommandDockSlot open={sidebarOpen} />
               <SidebarConnectApps paused={!sidebarOpen} />
               <SidebarAccountMenu
                 deploymentMode={health?.deploymentMode}
@@ -682,7 +710,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
           </SidebarShell>
         ) : null}
 
-        {!isMobile && !isAgentChatRoute && ((showsAdjacentSecondarySidebar && !keepsPrimarySidebar) || (designSandbox && replacesPrimarySidebar)) ? (
+        {!isMobile && !commandFrame && !isAgentChatRoute && ((showsAdjacentSecondarySidebar && !keepsPrimarySidebar) || (designSandbox && replacesPrimarySidebar)) ? (
           <SecondarySidebar className="w-60 shrink-0">
             {secondarySidebar}
           </SecondarySidebar>
@@ -705,7 +733,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
             isMobile ? "block" : "flex flex-1 min-h-0",
             !isMobile && useStreamlinedTaskDetailShell && "streamlined-task-detail-surface",
           )}>
-            {!isMobile && keepsPrimarySidebar && !isAgentChatRoute ? (
+            {!isMobile && !commandFrame && keepsPrimarySidebar && !isAgentChatRoute ? (
               <SecondarySidebar className="w-60 shrink-0 bg-background">
                 {secondarySidebar}
               </SecondarySidebar>
@@ -784,7 +812,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
         </div>
       </div>
       {isMobile && <MobileBottomNav visible={mobileNavVisible && !sidebarOpen} />}
-      {isMobile && sidebarOpen && (
+      {isMobile && !commandView && sidebarOpen && (
         <button
           type="button"
           data-slot="mobile-drawer-backdrop"
@@ -793,7 +821,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
           aria-label="Close sidebar"
         />
       )}
-      {isMobile ? (
+      {isMobile && !commandView ? (
         <div
           ref={mobileDrawerRef}
           data-mobile-drawer="true"
@@ -870,7 +898,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
         </Suspense>
       ) : null}
       <ToastViewport />
-      {isMobile ? <AnnouncementWell health={health} placement="floating" /> : null}
+      {isMobile || commandFrame ? <AnnouncementWell health={health} placement="floating" /> : null}
       <PluginAppShellOverlays localTrusted={health?.deploymentMode === "local_trusted"} />
       </div>
     </ChatSetupSidebarProvider>

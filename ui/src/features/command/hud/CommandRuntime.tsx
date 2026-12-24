@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useCompany } from "@/context/CompanyContext";
-import { useDialogState } from "@/context/DialogContext";
+import { useDialogActions, useDialogState } from "@/context/DialogContext";
 import { isOnboardingPath } from "@/lib/onboarding-route";
 import { useLocation, useNavigate } from "@/lib/router";
 import { useCommandPreferences } from "../preferences";
@@ -10,8 +10,8 @@ import { useInterfaceShortcut, useTalkKeys } from "./talk";
 import { setVoiceFailed, useVoiceWanted } from "./voice-store";
 
 const VoiceHost = lazy(() => import("./VoiceHost"));
-const CommandDock = lazy(() => import("./CommandDock"));
 const ClassicReturn = lazy(() => import("./ClassicReturn"));
+const CommandMenu = lazy(() => import("../menu/CommandMenu"));
 
 /** Sign-in, invitations and similar pages belong to nobody's company yet. */
 const OUTSIDE_ROOTS = new Set([
@@ -62,6 +62,7 @@ export function CommandRuntime() {
   const { pathname } = useLocation();
   const { companies, loading } = useCompany();
   const { onboardingOpen, onboardingRouteDismissed } = useDialogState();
+  const { closeOnboarding, setOnboardingRouteDismissed } = useDialogActions();
   const settingsNeedVoice = useVoiceWanted();
   const command = interfaceMode === "command";
 
@@ -74,14 +75,18 @@ export function CommandRuntime() {
   const noCompany = !loading && companies.length === 0;
   const onCommandScreen = page.toLowerCase() === "command" || root.toLowerCase() === "command" || (root === "" && (noCompany || loading));
   const wizardOpen = onboardingOpen || (isOnboardingPath(pathname) && !onboardingRouteDismissed);
+  const leaveSetup = () => {
+    closeOnboarding();
+    setOnboardingRouteDismissed(true);
+  };
 
   return (
     <>
       {command || settingsNeedVoice ? <Part failed={<VoiceFailed />}><VoiceHost /></Part> : null}
       {command && !wizardOpen ? <TalkKeys onCommandScreen={onCommandScreen} /> : null}
-      {command && !onCommandScreen && !wizardOpen ? <Part><CommandDock /></Part> : null}
-      {/* Without a company the classic interface has no sidebar, so the way back floats. */}
-      {!command && noCompany ? <Part><ClassicReturn /></Part> : null}
+      {command && !wizardOpen ? <Part><CommandMenu /></Part> : null}
+      {/* The setup covers the classic toolbar, and without a company there is none: there the way back floats. */}
+      {!command && (noCompany || wizardOpen) ? <Part><ClassicReturn floating onReturn={leaveSetup} /></Part> : null}
     </>
   );
 }

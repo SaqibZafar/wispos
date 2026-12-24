@@ -1,0 +1,289 @@
+/* The full menu of the command view: one panel of cut glass over the page,
+   lit from the top where it opens. Colours and sizes come from command-theme.css
+   and hud.css. */
+
+:root {
+  --cmd-menu-row: 28px;
+  --cmd-menu-gap: 24px;
+  --cmd-menu-inset: 10px;
+}
+
+.cmd-menu-layer {
+  --cmd-light: var(--command-accent);
+  --cmd-lit: color-mix(in srgb, var(--cmd-light) 72%, transparent);
+  --cmd-line: color-mix(in srgb, var(--command-accent) 15%, transparent);
+
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  color: var(--command-ink);
+  font-size: var(--cmd-text);
+  line-height: 1.45;
+}
+
+.cmd-menu-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--command-void) 72%, transparent);
+  animation: cmd-appear var(--cmd-quick) linear;
+}
+
+.cmd-menu-panel {
+  position: absolute;
+  top: var(--cmd-menu-inset);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(1400px, calc(100vw - 2 * var(--cmd-menu-inset)));
+  max-height: calc(100dvh - 2 * var(--cmd-menu-inset));
+  border-radius: var(--cmd-radius);
+  background:
+    radial-gradient(ellipse 620px 260px at 50% 0, color-mix(in srgb, var(--cmd-light) 10%, transparent), transparent 74%),
+    linear-gradient(var(--command-raised), var(--command-page));
+  box-shadow: var(--shadow-dialog);
+  transform: translateX(-50%);
+  animation: cmd-menu-open var(--cmd-quick) var(--cmd-ease);
+}
+/* The lit edge, brightest where the light comes in. */
+.cmd-menu-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 700px 300px at 50% 0, var(--cmd-lit), var(--cmd-line) 62%, color-mix(in srgb, var(--cmd-line) 60%, transparent));
+  mask: linear-gradient(#000 0 0) exclude, linear-gradient(#000 0 0) content-box;
+  pointer-events: none;
+}
+.cmd-menu-panel__lamp {
+  position: absolute;
+  top: -3px;
+  left: calc(50% - 3px);
+  width: 7px;
+  height: 7px;
+  background: var(--cmd-light);
+  opacity: 0.8;
+  transform: rotate(45deg);
+}
+
+.cmd-menu-panel :is(a, button, input) { outline: none; }
+.cmd-menu-panel :is(a, button):focus-visible { outline: 2px solid var(--command-accent); outline-offset: -2px; }
+
+/* ------------------------------------------------------------------ head */
+
+.cmd-menu-head {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  box-shadow: inset 0 -1px 0 var(--cmd-line);
+}
+
+.cmd-menu-filter {
+  display: flex;
+  flex: 0 1 320px;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--cmd-radius);
+  background: color-mix(in srgb, var(--command-void) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--input);
+  transition: box-shadow var(--cmd-quick);
+}
+.cmd-menu-filter:focus-within { box-shadow: inset 0 0 0 1px var(--command-accent), 0 0 0 3px color-mix(in srgb, var(--command-accent) 20%, transparent); }
+.cmd-menu-filter > svg { flex-shrink: 0; width: 15px; height: 15px; color: var(--command-ink-muted); }
+.cmd-menu-filter input { flex: 1; min-width: 0; height: 100%; background: none; color: var(--command-ink); font-size: var(--cmd-text); }
+.cmd-menu-filter input::placeholder { color: var(--command-ink-muted); opacity: 1; }
+
+.cmd-menu-actions { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.cmd-menu-actions .cmd-menu-item { flex-shrink: 0; min-height: 0; }
+.cmd-menu-actions .cmd-menu-row {
+  height: 32px;
+  padding: 0 11px;
+  background: color-mix(in srgb, var(--command-accent) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--command-line-strong);
+  font-size: 13px;
+  font-weight: 550;
+}
+.cmd-menu-actions .cmd-menu-row:hover { background: color-mix(in srgb, var(--command-accent) 16%, transparent); }
+.cmd-menu-actions .cmd-menu-row__label { flex: none; }
+.cmd-menu-close { margin-left: auto; }
+.cmd-menu-close:hover { background: color-mix(in srgb, var(--command-accent) 10%, transparent); color: var(--command-ink); }
+
+/* ------------------------------------------------------------------ body */
+
+.cmd-menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cmd-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px var(--cmd-menu-gap);
+}
+.cmd-menu-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.cmd-menu-section { display: grid; gap: 2px; min-width: 0; }
+.cmd-menu-section__title {
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--command-ink-muted);
+  font-size: var(--cmd-text-small);
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-menu-list { display: grid; align-content: start; }
+.cmd-menu-list[data-compact] { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 4px 0; }
+
+.cmd-menu-item { position: relative; display: flex; align-items: center; min-width: 0; min-height: var(--cmd-menu-row); }
+
+.cmd-menu-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: var(--cmd-menu-row);
+  padding: 0 8px;
+  border-radius: 2px;
+  color: var(--command-ink);
+  font-size: 13.5px;
+  text-align: left;
+  transition: background-color var(--cmd-quick);
+}
+.cmd-menu-row:hover { background: color-mix(in srgb, var(--command-accent) 9%, transparent); }
+.cmd-menu-row__icon { flex-shrink: 0; width: 15px; height: 15px; color: var(--command-ink-muted); }
+.cmd-menu-row [data-slot="agent-avatar"], .cmd-menu-row [data-slot="status-icon"] { flex-shrink: 0; }
+.cmd-menu-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-menu-row__out { flex-shrink: 0; width: 12px; height: 12px; color: var(--command-ink-muted); }
+
+/* Where you are: the one lit edge of the menu. */
+.cmd-menu-row[aria-current="page"] {
+  background: color-mix(in srgb, var(--command-accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--command-accent);
+}
+.cmd-menu-row[aria-current="page"] .cmd-menu-row__icon { color: var(--command-accent); }
+/* What Enter opens. */
+.cmd-menu-row[data-best] { background: color-mix(in srgb, var(--command-accent) 15%, transparent); box-shadow: inset 0 0 0 1px var(--command-line-strong); }
+.cmd-menu-row[data-selected] .cmd-menu-row__icon { color: var(--command-accent); }
+/* Focus the menu gave itself, as when the gear opens it at the settings, shows without a keyboard. */
+.cmd-menu-row:focus:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--command-accent); }
+
+.cmd-menu-row__state { flex-shrink: 0; color: var(--command-ink-muted); font-size: var(--cmd-text-small); }
+.cmd-menu-row__state[data-tone="running"] { color: var(--command-running-label); }
+.cmd-menu-row__state[data-tone="paused"] { color: var(--warning); }
+.cmd-menu-row__state[data-tone="error"] { color: var(--command-blocked-label); }
+.cmd-menu-row__state[data-tone="waiting"] { color: var(--command-operator); }
+
+.cmd-menu-row__count { flex-shrink: 0; font-size: 12px; }
+.cmd-menu-row__count[data-tone="running"] { color: var(--command-running-label); }
+.cmd-menu-row__count:is([data-tone="waiting"], [data-tone="danger"]) {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--command-operator);
+  color: var(--command-on-operator);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.cmd-menu-row__count[data-tone="danger"] { background: var(--command-blocked); color: var(--command-void); }
+
+/* A row's second way in and its pin: shown on hover and focus, always on touch. */
+.cmd-menu-side {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--cmd-menu-row);
+  height: var(--cmd-menu-row);
+  border-radius: 2px;
+  color: var(--command-ink-muted);
+  opacity: 0;
+  transition: opacity var(--cmd-quick), color var(--cmd-quick), background-color var(--cmd-quick);
+}
+.cmd-menu-side svg { width: 14px; height: 14px; }
+.cmd-menu-side:hover { background: color-mix(in srgb, var(--command-accent) 10%, transparent); color: var(--command-ink); }
+.cmd-menu-item:is(:hover, :focus-within) .cmd-menu-side { opacity: 1; }
+
+.cmd-menu-list[data-compact] .cmd-menu-item { min-height: 0; }
+.cmd-menu-list[data-compact] .cmd-menu-row {
+  height: 24px;
+  padding: 0 8px;
+  box-shadow: inset 0 0 0 1px var(--cmd-line);
+  color: var(--command-ink-muted);
+  font-size: var(--cmd-text-small);
+}
+.cmd-menu-list[data-compact] .cmd-menu-row:hover { color: var(--command-ink); }
+
+.cmd-menu-skeleton { display: flex; align-items: center; height: var(--cmd-menu-row); padding: 0 8px; }
+.cmd-menu-skeleton > i {
+  width: 62%;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--command-ink) 13%, transparent), color-mix(in srgb, var(--command-ink) 5%, transparent));
+  animation: cmd-breathe 1.8s ease-in-out infinite alternate;
+}
+.cmd-menu-skeleton:nth-child(even) > i { width: 44%; }
+
+.cmd-menu-plugins { display: grid; gap: 2px; padding: 0 8px; font-size: 13.5px; }
+.cmd-menu-plugin { min-width: 0; }
+
+.cmd-menu-none { display: grid; justify-items: start; gap: 12px; padding: 18px 8px; color: var(--command-ink-muted); }
+.cmd-menu-none > p { color: var(--command-ink); font-size: var(--cmd-text-large); }
+.cmd-menu-foot { padding: 12px 8px 0; color: var(--command-ink-muted); font-size: var(--cmd-text-small); }
+.cmd-menu-foot b { color: var(--command-ink); font-weight: 550; }
+.cmd-menu-error { padding: 0 22px 12px; color: var(--command-problem); font-size: var(--cmd-text-small); }
+
+@keyframes cmd-menu-open { from { opacity: 0; transform: translateX(-50%) translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-menu-panel, .cmd-menu-scrim { animation: none; }
+  .cmd-menu-skeleton > i { animation: none; }
+  .cmd-menu-side, .cmd-menu-row, .cmd-menu-filter { transition: none; }
+}
+
+/* ----------------------------------------------------------------- sizes */
+
+@media (width < 1180px) {
+  .cmd-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The field and the way out on one line, the actions on the next. */
+  .cmd-menu-head { flex-wrap: wrap; }
+  .cmd-menu-filter { flex: 1 1 240px; }
+  .cmd-menu-close { order: 1; }
+  .cmd-menu-actions { order: 2; flex: 1 0 100%; }
+}
+
+/* Narrow and touch screens: a sheet the height of the window that scrolls, with rows a finger can hit. */
+@media (width < 720px), (pointer: coarse) {
+  :root { --cmd-menu-row: var(--cmd-touch); --cmd-menu-inset: 0px; }
+  .cmd-menu-panel { height: 100dvh; max-height: none; border-radius: 0; }
+  .cmd-menu-panel__lamp { display: none; }
+  .cmd-menu-head { flex-wrap: wrap; padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
+  .cmd-menu-filter { flex: 1 1 200px; height: var(--cmd-touch); }
+  .cmd-menu-filter input { font-size: 16px; }
+  .cmd-menu-close { order: 1; width: var(--cmd-touch); height: var(--cmd-touch); margin-left: 0; }
+  .cmd-menu-actions { order: 2; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cmd-menu-actions .cmd-menu-row { height: var(--cmd-touch); white-space: nowrap; }
+  .cmd-menu-row { font-size: var(--cmd-text); }
+  .cmd-menu-side { opacity: 1; }
+  .cmd-menu-list[data-compact] .cmd-menu-row { height: var(--cmd-touch); }
+  .cmd-menu-body { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+
+@media (width < 720px) {
+  .cmd-menu-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.cmd-menu-none__actions { display: flex; gap: 8px; }

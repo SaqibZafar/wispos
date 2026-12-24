@@ -2,7 +2,10 @@ import { describeError } from "@/api/errors";
 import type { VoiceAvailability } from "../../contract";
 import { getCommandPreferences, updateCommandPreferences } from "../../preferences";
 import { ENGINE_COPY, PERSONA_COPY, vary, type StatusFigures } from "../copy";
+import type { Destination } from "../../menu/destinations";
+import { DOCS_URL, FEEDBACK_URL } from "../../menu/menu-entries";
 import { PAGES, type LocalIntent, type Page } from "../logic/intents";
+import { plainText } from "../logic/words";
 
 /** What the assistant sees of the app and can do in it. */
 export interface AssistantApp {
@@ -26,6 +29,22 @@ export interface AssistantApp {
   back: () => void;
   openSetup: () => void;
   messageSent: (target: { companyId: string; agentId: string }, chatId: string) => void;
+  /** Somebody has this window in front of them. */
+  isWatched?: () => boolean;
+  /** An answer was seen or heard, so its chat has nothing new to show for it. */
+  answerRead?: (target: { companyId: string; agentId: string }, chatId: string, commentId: string) => void;
+  /** False for a page the menu would not offer: switched off, hidden by the operator, or not on a hosted instance. */
+  canOpen?: (destination: Destination) => Promise<boolean>;
+  /** The full menu of the command interface. */
+  openMenu?: (part: "all" | "settings") => void;
+  openDialog?: (what: Extract<LocalIntent, { kind: "create" }>["what"]) => void;
+  openPalette?: () => void;
+  /** A page outside the app, in a new window. */
+  openLink?: (url: string) => void;
+  /** An agent or project by its name, from what is loaded, and only otherwise from the server. */
+  findNamed?: (type: "agent" | "project" | "any", name: string) => Promise<{ name: string; path: string } | null>;
+  organizations?: readonly { id: string; name: string }[];
+  switchOrganization?: (id: string) => void;
 }
 
 /** The parts of the assistant that a command can change. */
@@ -33,6 +52,8 @@ export interface VoiceControl {
   availability: VoiceAvailability;
   /** Resolves false when there is no microphone to listen with; the reason has been given by then. */
   setHandsFree: (on: boolean) => Promise<boolean>;
+  /** Changes the organization without cutting short the line that says so. */
+  switchOrganization?: (id: string) => void;
 }
 
 export interface LocalAnswer {
@@ -43,7 +64,12 @@ export interface LocalAnswer {
   closes?: boolean;
   /** Done once the answer is on its way, because it takes the assistant away. */
   afterwards?: () => void;
+  /** Nothing here goes by that name: the words are a request for the agent after all. */
+  forward?: boolean;
 }
+
+/** The words go to the agent after all. */
+const FORWARD: LocalAnswer = { text: "", forward: true };
 
 const VOLUME_STEP = 0.15;
 const PACE_STEP = 0.1;
@@ -100,6 +126,7 @@ export async function answerLocally(intent: LocalIntent, app: AssistantApp, voic
       const page: Page = PAGES[intent.page];
       const path = app.company ? page.path : page.withoutCompany;
       if (!path) return missingSetup(app);
+      if (page.destination && app.canOpen && !await app.canOpen(page.destination)) return { text: copy.notOffered(page.label) };
       app.open(path);
       return { text: copy.opening(page.label) };
     }
@@ -158,5 +185,59 @@ export async function answerLocally(intent: LocalIntent, app: AssistantApp, voic
       return { text: copy.greeting(partOfDay(new Date())) };
     case "thanks":
       return { text: vary(copy.thanks), closes: true };
+    case "menu":
+      if (!app.openMenu) return FORWARD;
+      app.openMenu(intent.part);
+      return { text: copy.opening(intent.part === "settings" ? "all the settings" : "the menu") };
+    case "link":
+      if (!app.openLink) return FORWARD;
+      app.openLink(intent.link === "docs" ? DOCS_URL : FEEDBACK_URL);
+      return { text: copy.opening(intent.link === "docs" ? "the documentation" : "the feedback page") };
+    case "palette":
+      if (!app.openPalette) return FORWARD;
+      app.openPalette();
+      return { text: copy.opening("the command palette") };
+    case "create":
+      if (!app.company && intent.what !== "organization") return missingSetup(app);
+      if (!app.openDialog) return FORWARD;
+      app.openDialog(intent.what);
+      return { text: copy.opening(`a new ${intent.what === "organization" ? "organisation" : intent.what}`) };
+    case "search":
+      if (!app.company) return missingSetup(app);
+      app.open(`/search?q=${encodeURIComponent(intent.words)}`);
+      return { text: copy.searching(intent.words) };
+    case "task":
+      if (!app.company) return missingSetup(app);
+      app.open(`/issues/${intent.identifier}`);
+      return { text: copy.opening(`task ${intent.identifier}`) };
+    case "invite":
+      if (!app.company) return missingSetup(app);
+      app.open("/company/settings/members?tab=invites");
+      return { text: copy.opening("the invitations") };
+    case "named":
+      return openNamed(intent, app, voice);
   }
+}
+
+/** Opens an agent or project, or changes the organization; forwards the words when nothing goes by that name. */
+async function openNamed(intent: Extract<LocalIntent, { kind: "named" }>, app: AssistantApp, voice: VoiceControl): Promise<LocalAnswer> {
+  const copy = currentCopy();
+  const unknown = (): LocalAnswer => intent.explicit ? { text: copy.unknownName(intent.name) } : FORWARD;
+  if (intent.type === "organization") {
+    const organization = app.organizations?.find((item) => plainText(item.name) === intent.name);
+    const switchTo = voice.switchOrganization ?? app.switchOrganization;
+    if (!organization || !switchTo) return unknown();
+    if (organization.id !== app.company?.id) switchTo(organization.id);
+    return { text: copy.switchedTo(organization.name) };
+  }
+  if (!app.company || !app.findNamed) return unknown();
+  let found: { name: string; path: string } | null;
+  try {
+    found = await app.findNamed(intent.type, intent.name);
+  } catch (error) {
+    return intent.explicit ? { text: copy.unread(describeError(error).body) } : FORWARD;
+  }
+  if (!found) return unknown();
+  app.open(found.path);
+  return { text: copy.opening(found.name) };
 }

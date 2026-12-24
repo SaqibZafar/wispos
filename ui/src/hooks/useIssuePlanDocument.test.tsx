@@ -755,3 +755,23 @@ it("fetches /documents/plan when stale agent-chat metadata is newer than a stale
     expect(host.textContent).toBe("Saved plan");
   });
 });
+
+it("does not update its component while another component writes the cache during render", async () => {
+  vi.mocked(issuesApi.get).mockReturnValue(new Promise<Issue>(() => {}));
+  // Still loading when the test ends, which cancels it.
+  client.fetchQuery({ queryKey: queryKeys.issues.detail(issue.id), queryFn: () => issuesApi.get(issue.id) }).catch(() => {});
+  // Stands for a sibling whose first render adds to the cache (a new useQuery does).
+  function Writer() {
+    client.setQueryData(queryKeys.issues.detail(issue.id), { ...issue, documentSummaries: [{ key: "plan" }] });
+    return null;
+  }
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await mount();
+    expect(host.firstElementChild?.getAttribute("data-loading")).toBe("true");
+    await act(async () => root.render(<QueryClientProvider client={client}><View /><Writer /></QueryClientProvider>));
+    expect(errors.mock.calls.map((call) => String(call[0])).filter((message) => message.includes("while rendering a different component"))).toEqual([]);
+  } finally {
+    errors.mockRestore();
+  }
+});

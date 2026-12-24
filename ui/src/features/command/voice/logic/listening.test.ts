@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideUtterance, isStopPhrase, levelsOverEcho, readPartial, type HeardUtterance } from "./listening";
+import { decideUtterance, isStopPhrase, stopOrder, levelsOverEcho, readPartial, type HeardUtterance } from "./listening";
 
 const hear = (text: string, over: Partial<HeardUtterance> = {}) => decideUtterance({
   text, persona: "jarvis", held: false, inConversation: false, overSpeech: false, expectsAnswer: false, busy: false, loud: false, spokenMeanwhile: "", ...over,
@@ -124,7 +124,18 @@ describe("isStopPhrase", () => {
     for (const text of ["Stop!", "please stop", "Never mind.", "That's enough, thank you", "be quiet now"]) expect(isStopPhrase(text)).toBe(true);
     // What the engine's recogniser often makes of a short "stop".
     expect(isStopPhrase("Stub.")).toBe(true);
-    for (const text of ["stop the deployment", "cancel the run", "enough about that", "quiet hours"]) expect(isStopPhrase(text)).toBe(false);
+    for (const text of ["stop the deployment", "cancel the meeting", "enough about that", "quiet hours"]) expect(isStopPhrase(text)).toBe(false);
+  });
+});
+
+describe("stopOrder", () => {
+  it("tells what is to stop: the voice, the awaited work, whatever the situation says, or all the work", () => {
+    const orders = (texts: readonly string[]) => texts.map((text) => stopOrder(text));
+    expect(orders(["Stop talking.", "Be quiet", "Silence!", "Enough."])).toEqual(["voice", "voice", "voice", "voice"]);
+    expect(orders(["Cancel", "Cancel that.", "Never mind", "Abort", "Forget it", "Stand down"])).toEqual(Array(6).fill("awaited"));
+    expect(orders(["Stop.", "Stop it", "Stop that, please"])).toEqual(["situational", "situational", "situational"]);
+    expect(orders(["Stop the agent", "Stop working", "Cancel the run.", "Stop everything"])).toEqual(Array(4).fill("work"));
+    expect(orders(["Stop the deployment", "Cancel the meeting with Ana"])).toEqual([null, null]);
   });
 });
 

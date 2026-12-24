@@ -13,15 +13,14 @@ import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
 import { useDialogActions } from "@/context/DialogContext";
 import { useCloudInstance } from "@/hooks/useCloudInstance";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
-import { dashboardOnboardingOptions } from "@/lib/onboarding-auto-open";
-import { ONBOARDING_AGENT_STEP } from "@/lib/onboarding-route";
-import { onboardingDraftStorage } from "@/lib/onboarding-state";
 import { queryKeys } from "@/lib/queryKeys";
 import { Navigate, useNavigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { NotFoundPage } from "@/pages/NotFound";
 import { CommandCore } from "../core/CommandCore";
+import { toggleCommandMenu } from "../menu/menu-store";
 import { useCommandPreferences } from "../preferences";
 import { Briefing, Caption, Notice } from "./Caption";
 import { CommandBar } from "./CommandBar";
@@ -33,6 +32,7 @@ import { ConversationPanel } from "./panels/ConversationPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
 import { TasksPanel } from "./panels/TasksPanel";
 import { blockingIds, useCrew, useRequests } from "./queries";
+import { agentSetupOptions } from "./setup-options";
 import { interfaceSettingsPath, TopBar } from "./TopBar";
 import { useCorePulse } from "./use-core-pulse";
 import { useRouteCompany } from "./use-route-company";
@@ -55,11 +55,16 @@ function Overlays() {
   );
 }
 
+/** The quick search opens on its own shortcut; "/" asks for it the same way Layout does. */
+const openSearch = () => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true, cancelable: true }));
+};
+
 export default function CommandScreen() {
   const route = useRouteCompany();
   const { persona, quality } = useCommandPreferences();
   const { retryCompanies } = useCompany();
-  const { openOnboarding } = useDialogActions();
+  const { openOnboarding, openNewIssue } = useDialogActions();
   const { setBreadcrumbs } = useBreadcrumbs();
   const cloud = useCloudInstance();
   const navigate = useNavigate();
@@ -80,10 +85,18 @@ export default function CommandScreen() {
     return () => setBreadcrumbs([]);
   }, [setBreadcrumbs]);
 
+  // The same keys as on every other page of the view, where Layout wires them.
+  useKeyboardShortcuts({
+    onNewIssue: openNewIssue,
+    onSearch: openSearch,
+    onToggleSidebar: toggleCommandMenu,
+    onGoToInbox: useCallback(() => navigate("/inbox"), [navigate]),
+  });
+
   const openAgent = useCallback((agentId: string) => navigate(`/agents/${agentId}`), [navigate]);
   const createFirstAgent = () => {
     if (!companyId) return;
-    openOnboarding(dashboardOnboardingOptions(companyId, roster.data, onboardingDraftStorage.read()) ?? { initialStep: ONBOARDING_AGENT_STEP, companyId });
+    openOnboarding(agentSetupOptions(companyId, roster.data));
   };
 
   if (route.kind === "unknown") {

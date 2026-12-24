@@ -1,0 +1,157 @@
+/* Every page of the command view: the bar above, the page's own column at the
+   left, the page on the dark field of the command screen. Loaded with
+   command-theme.css so that the frame is in place before the first paint; it
+   only matches under <html data-command> and the shell's [data-command-frame].
+
+   It changes colours, edges and light, and no sizes but those a page works out
+   from the window, so a page keeps its layout. No blur, no filters and no
+   animated shadows: they would cost on long, scrolling pages. */
+
+:root[data-command] [data-command-frame] {
+  --cmd-light: var(--command-accent);
+  --cmd-lit: color-mix(in srgb, var(--cmd-light) 72%, transparent);
+  --cmd-line: color-mix(in srgb, var(--command-accent) 15%, transparent);
+  --cmd-grid: color-mix(in srgb, var(--command-accent) 4.5%, transparent);
+  --cmd-frame-gutter: var(--cmd-gutter, 20px);
+
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--cmd-light) 4%, transparent), transparent),
+    linear-gradient(var(--cmd-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--cmd-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--command-void);
+
+  /* Page heights that are worked out from the window lose the bar's height.
+     Dialogs are outside the frame and keep the window's. */
+  --sz-calc-17: calc(100vh - 4rem - var(--cmd-top, 56px));
+  --sz-calc-30: calc(100vh - 12rem - var(--cmd-top, 56px));
+  --sz-calc-31: calc(100vh - 16rem - var(--cmd-top, 56px));
+  --sz-calc-33: calc(100dvh - 6rem - var(--cmd-top, 56px));
+  --sz-calc-38: calc(100dvh - 9rem - var(--cmd-top, 56px));
+  --tc-thread-max-h: calc(100dvh - 8rem - var(--cmd-top, 56px));
+}
+/* The agent page's sticky runs list sets its height inline, which only an important rule can correct. */
+:root[data-command] [data-command-frame] .sticky[style*="100vh - 2rem"] { max-height: calc(100vh - 2rem - var(--cmd-top, 56px)) !important; }
+
+/* ------------------------------------------------------------------ the bar */
+
+/* Its height is kept before the bar's code arrives, so nothing below moves. */
+.cmd-frame-top {
+  position: relative;
+  z-index: 25;
+  flex: none;
+  height: var(--cmd-top, 56px);
+  padding: 0 var(--cmd-frame-gutter);
+  background: color-mix(in srgb, var(--command-void) 88%, transparent);
+}
+.cmd-frame-top > .cmd-top { height: 100%; }
+
+/* On phones the bar's Menu button is the way in; the page header's own menu button would be a second one. */
+:root[data-command] [data-command-frame] button[aria-label="Open sidebar"] { display: none; }
+
+/* The connection notice floats below the bar, not over it. */
+:root[data-command] { --connection-banner-top: calc(var(--cmd-top, 56px) + 0.5rem + env(safe-area-inset-top, 0px)); }
+
+/* --------------------------------------------------------- the side column */
+
+.cmd-side {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 15rem;
+  min-height: 0;
+  background: linear-gradient(color-mix(in srgb, var(--command-raised) 70%, transparent), color-mix(in srgb, var(--command-void) 80%, transparent));
+}
+/* The lit edge between the column and the page. */
+.cmd-side::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(var(--cmd-lit), var(--cmd-line) 38%, color-mix(in srgb, var(--cmd-line) 50%, transparent));
+  pointer-events: none;
+}
+.cmd-side__body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.cmd-side[data-folded] { width: 2.75rem; }
+.cmd-side[data-folded] .cmd-side__body { display: none; }
+
+.cmd-side__fold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-top: 1px solid var(--command-line);
+  color: var(--command-ink-muted);
+  font-size: var(--cmd-text-small, 12.5px);
+  transition: color var(--cmd-quick, 140ms), background-color var(--cmd-quick, 140ms);
+}
+.cmd-side__fold svg { width: 16px; height: 16px; flex: none; }
+.cmd-side__fold:hover { color: var(--command-ink); background: color-mix(in srgb, var(--command-accent) 8%, transparent); }
+.cmd-side__fold:focus-visible { outline: 2px solid var(--command-accent); outline-offset: -2px; }
+.cmd-side[data-folded] .cmd-side__fold { justify-content: center; height: 44px; padding: 0; border-top: 0; border-bottom: 1px solid var(--command-line); }
+.cmd-side[data-folded] .cmd-side__fold > span { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-side__fold { transition: none; }
+}
+
+/* ---------------------------------------------------------------- the look */
+
+/* The page's header row: lit from the left, where the page's name is. */
+:root[data-command] [data-command-frame] .app-breadcrumb { position: relative; }
+:root[data-command] [data-command-frame] .app-breadcrumb::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--cmd-lit), var(--cmd-line) 34%, transparent);
+  pointer-events: none;
+}
+
+/* Cards are cut glass: a lit top edge and light falling into the panel. */
+:root[data-command] [data-slot="card"] {
+  border-color: var(--command-line);
+  background-image: linear-gradient(color-mix(in srgb, var(--command-accent) 5%, transparent), transparent 46%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--command-accent) 34%, transparent);
+}
+
+/* The current entry carries the lamp: in a side column, in tabs. */
+:root[data-command] .cmd-side a[aria-current="page"] {
+  box-shadow: inset 2px 0 0 var(--command-accent), inset 26px 0 26px -24px var(--command-accent);
+}
+/* One mark for every kind of tab, so the line variant's own underline steps aside. */
+:root[data-command] [data-slot="tabs-trigger"]::after { display: none; }
+:root[data-command] [data-slot="tabs-trigger"][data-state="active"] { box-shadow: inset 0 -2px 0 var(--command-accent); }
+
+/* Machine values in the mono face, figures that line up. */
+:root[data-command] :is(table, [data-slot="task-row-identifier"], [data-slot="task-row-timestamp"], [data-slot="task-preview-id"]) {
+  font-variant-numeric: tabular-nums;
+}
+:root[data-command] th { color: var(--command-ink-muted); font-weight: 500; letter-spacing: 0.02em; }
+
+/* A page heading that only repeats the title the bar already shows: hidden
+   from sight, kept for screen readers (the bar has no heading on sub-pages). */
+:root[data-command] [data-command-frame] [data-repeats-bar-title] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The agent's header beside the page's own column: the actions move under
+   the name before the name is cut to a letter. */
+:root[data-command] [data-command-frame] .agent-character-header {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+:root[data-command] [data-command-frame] .agent-character-header > .flex-1 {
+  min-width: min(12rem, 100%);
+}

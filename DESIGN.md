@@ -1363,6 +1363,35 @@ and opens cards directly in Studio. Search, source filtering, scanning, import,
 folder creation and skill creation use the existing collection controllers.
 Studio editor routes and the legacy recency landing keep their own layouts.
 
+## Command interface (Jarvis and Ultron)
+
+The command interface is a second look for the same app: a dark screen around a
+GPU-drawn core, with two personas and local speech. It lives in
+`ui/src/features/command/`. The classic interface is unchanged, and the user can
+change between the two at any time.
+
+- **One switch.** `<html data-command="jarvis|ultron">` turns the look on, and the
+  boot script in `ui/index.html` sets it before the first paint. Style against that
+  attribute. Pages do not ask which persona is on.
+- **Tokens, not copies.** `hud/command-theme.css` gives the existing tokens a value
+  for each persona, so a page that follows the token rule needs no work of its own.
+  Give a new color token a value there too. `--command-accent` marks the machine
+  and what is live, `--command-operator` marks the user and what waits for them.
+  Problems keep a color of their own, because Ultron's accent is red.
+- **One bar above every page.** It replaces the classic sidebar and holds the menu,
+  the question field and the way to classic. The page keeps its own toolbar below
+  it. A page with a sidebar of its own, such as settings, shows it in a column that
+  folds away.
+- **Everything is in the menu.** `menu/destinations.ts` lists the pages, and the
+  menu and the assistant both read it. When you add a page or an action to a
+  classic menu, add it to this menu as well: `menu-parity.test.tsx` compares the
+  two and fails until you do.
+- **A way back from everywhere.** `ClassicReturn` stands at the top right of every
+  classic page and floats above setup. A new flow that fills the window needs it too.
+- **The core stays out of the way.** It draws in a worker, reads sound levels
+  without a React render, slows down while nothing happens and nearly stops when
+  the system asks for reduced motion.
+
 ## Offline recovery
 
 The service worker recovery page uses a centered character, a dark surface, and

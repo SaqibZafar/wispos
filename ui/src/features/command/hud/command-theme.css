@@ -1,6 +1,8 @@
 /* The command interface as a theme: <html data-command="jarvis|ultron"> re-points
    the existing design tokens. Nothing here applies in the classic interface. */
 
+@import "./frame.css";
+
 /* Persona palettes. `accent` marks the machine and what is live, `operator`
    marks you and what waits for you. */
 :root[data-command="jarvis"] {
@@ -110,8 +112,9 @@
   --shadow-decision: none;
   --composer-surface: var(--command-raised);
   --scrim: color-mix(in srgb, var(--command-void) 78%, transparent);
-  --shadow-menu: 0 18px 48px #000000b3;
-  --shadow-dialog: 0 28px 90px #000000cc;
+  /* Menus and dialogs are lit along their top edge, like the command screen's panels. */
+  --shadow-menu: inset 0 1px 0 color-mix(in srgb, var(--command-accent) 36%, transparent), 0 18px 48px #000000b3;
+  --shadow-dialog: inset 0 1px 0 color-mix(in srgb, var(--command-accent) 42%, transparent), 0 28px 90px #000000cc;
 
   --flyout-surface: var(--command-raised);
   --flyout-border: var(--command-line);
@@ -202,19 +205,3 @@
 :root[data-command] .artifact-backing { filter: var(--command-smoke) var(--artifact-shadow-sheet); }
 :root[data-command] .empty-state-graphic .artifact-print > img { filter: invert(1); mix-blend-mode: screen; }
 
-/* The assistant's cell at the end of the phone navigation. */
-:root[data-command] .mobile-bottom-nav > [data-dock-slot] {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  place-items: center;
-  width: 4.25rem;
-  height: 4rem;
-}
-:root[data-command] .mobile-bottom-nav:has(> [data-dock-slot]) > .grid { margin-right: 4.25rem; }
-
-/* The one lit edge on ordinary pages: where you are. */
-:root[data-command] .sidebar-shell-panel a[aria-current="page"] {
-  box-shadow: inset 2px 0 0 var(--command-accent), inset 26px 0 26px -24px var(--command-accent);
-}

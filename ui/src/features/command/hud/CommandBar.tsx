@@ -6,6 +6,22 @@ import { useCommandPreferences } from "../preferences";
 import { MicButton } from "./MicButton";
 import { getVoice, useVoice, useVoiceStatus } from "./voice-store";
 
+const NOBODY: readonly { agentId: string; agentName: string }[] = [];
+
+/** Who still works on a request that nobody waits for any more, and the way to stop it. */
+function Working() {
+  const background = useVoice((voice) => voice?.background ?? NOBODY);
+  const [only] = background;
+  if (!only) return null;
+  const who = background.length === 1 ? only.agentName : `${background.length} agents`;
+  return (
+    <span role="status">
+      <b>{who}</b> {background.length === 1 ? "is" : "are"} still working{" "}
+      <button type="button" onClick={() => getVoice()?.stopWork()}>{background.length === 1 ? `Stop ${only.agentName}` : "Stop all"}</button>
+    </span>
+  );
+}
+
 /** One line under the bar: how to talk, or what keeps speech from working. */
 function Hint({ settings, hasAgents }: { settings: string; hasAgents: boolean }) {
   const status = useVoiceStatus();
@@ -13,6 +29,7 @@ function Hint({ settings, hasAgents }: { settings: string; hasAgents: boolean })
   const progress = useVoice((voice) => voice?.installProgress ?? null);
   const agentName = useVoice((voice) => voice?.agentName ?? null);
   const started = useVoice((voice) => voice !== null);
+  const working = useVoice((voice) => (voice?.background.length ?? 0) > 0);
   const { name } = PERSONAS[useCommandPreferences().persona];
   const problem = status === "failed" || status === "error" || (status === "ready" && detail !== null);
 
@@ -32,7 +49,7 @@ function Hint({ settings, hasAgents }: { settings: string; hasAgents: boolean })
   return (
     <div className="cmd-hint">
       <span className="cmd-hint__speech" data-problem={problem || undefined}>{speech}</span>
-      {problem ? null : agentName ? <span>{name} passes requests to <b>{agentName}</b></span>
+      {working ? <Working /> : problem ? null : agentName ? <span>{name} passes requests to <b>{agentName}</b></span>
         : hasAgents && started ? <Link to="/agents/all">Choose a primary agent to answer requests</Link>
           : null}
     </div>
@@ -44,6 +61,7 @@ export function CommandBar({ settings, hasAgents }: { settings: string; hasAgent
   const started = useVoice((voice) => voice !== null);
   const failed = useVoiceStatus() === "failed";
   const busy = useVoice((voice) => voice?.phase === "thinking" || voice?.phase === "speaking");
+  const stopping = useVoice((voice) => voice?.stopping ?? false);
   const [text, setText] = useState("");
   const request = text.trim();
 
@@ -65,8 +83,8 @@ export function CommandBar({ settings, hasAgents }: { settings: string; hasAgent
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            // While the assistant is busy, Esc is for that.
-            if (event.key === "Escape" && text && (getVoice()?.phase ?? "idle") === "idle") {
+            // Esc clears the text first, unless something is being said: then it is Stop at once.
+            if (event.key === "Escape" && text && getVoice()?.phase !== "speaking") {
               event.preventDefault();
               setText("");
             }
@@ -76,7 +94,9 @@ export function CommandBar({ settings, hasAgents }: { settings: string; hasAgent
           autoComplete="off"
           enterKeyHint="send"
         />
-        {busy && !request ? (
+        {stopping && !request ? (
+          <button type="button" className="cmd-ask__go" disabled><Square aria-hidden="true" /> <span>Stopping…</span></button>
+        ) : busy && !request ? (
           <button type="button" className="cmd-ask__go" onClick={() => getVoice()?.interrupt()}><Square aria-hidden="true" /> <span>Stop</span></button>
         ) : (
           <button type="submit" className="cmd-ask__go" disabled={!started || !request}><CornerDownLeft aria-hidden="true" /> <span>Send</span></button>

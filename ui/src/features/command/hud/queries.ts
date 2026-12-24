@@ -4,6 +4,7 @@ import type { AttentionItem } from "@paperclipai/shared";
 import { activityApi } from "@/api/activity";
 import { dashboardApi } from "@/api/dashboard";
 import { issuesApi } from "@/api/issues";
+import { useAgentChatNavigation } from "@/hooks/useAgentChatNavigation";
 import { useAttentionViewFeed } from "@/hooks/useAttentionViews";
 import { useCompanyLiveRunsQuery } from "@/hooks/useCompanyLiveRunsQuery";
 import { isWaitingToStart } from "@/lib/agent-queue-wait";
@@ -21,8 +22,8 @@ import { toCoreAgents } from "./core-state";
  * them. Nothing here is fetched that those pages could not show.
  */
 const LIVE_STALE_MS = 30_000;
-/** The dashboard's own page size, and so its cache entry. */
-const ACTIVITY_LIMIT = 10;
+/** More than the panel shows, because it leaves out what only the audit log needs. */
+const ACTIVITY_LIMIT = 60;
 
 export const useSummary = (companyId: string) => useQuery({
   queryKey: queryKeys.dashboard(companyId),
@@ -42,6 +43,12 @@ export const useActivity = (companyId: string) => useQuery({
   staleTime: LIVE_STALE_MS,
   refetchOnWindowFocus: false,
 });
+
+/** The operator's chats by id. The task index does not have them. */
+export function useChats() {
+  const { chats } = useAgentChatNavigation();
+  return useMemo(() => new Map(chats.data?.map((chat) => [chat.id, chat])), [chats.data]);
+}
 
 export function useUserProfiles(companyId: string) {
   const { data } = useQuery(companyUserDirectoryQueryOptions(companyId));

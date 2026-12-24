@@ -32,6 +32,8 @@ export interface PersonaCopy {
   online: string;
   alreadyHere: string;
   opening: (label: string) => string;
+  /** A page that is switched off or hidden here. */
+  notOffered: (label: string) => string;
   back: string;
   classicView: string;
   commandView: string;
@@ -55,10 +57,29 @@ export interface PersonaCopy {
   maybeSent: (agent: string) => string;
   paused: (agent: string) => string;
   notStarted: (agent: string) => string;
+  /** The agent failed its check, so its runs wait until somebody repairs its settings. */
+  setupFailed: (agent: string) => string;
   failed: (agent: string, reason: string | null) => string;
+  /** The provider turned the agent's sign-in away; the chat's notice has the Sign in button. */
+  signIn: (agent: string, tool: string | null) => string;
   noReply: (agent: string) => string;
   needsAnswer: (agent: string) => string;
   lostTrack: (agent: string) => string;
+  /** Shown while a Stop is being carried out. */
+  stopping: string;
+  stopped: string;
+  /** An order to stop the work, with nothing running. */
+  nothingRunning: string;
+  stopFailed: (agent: string, reason: string | null) => string;
+  /** The run also works on something else that was asked, so it goes on. */
+  stopShared: (agent: string) => string;
+  /** The answer came before the Stop could take effect. */
+  tooLate: string;
+  searching: (words: string) => string;
+  /** Another organisation is now the current one. */
+  switchedTo: (organisation: string) => string;
+  /** No page, agent, project or organisation goes by that name. */
+  unknownName: (name: string) => string;
   restOnScreen: string;
   onScreen: string;
   notHeard: string;
@@ -119,10 +140,11 @@ const jarvis: PersonaCopy = {
   thanks: ["My pleasure, sir.", "Not at all, sir.", "Always, sir."],
   greeting: (partOfDay) => `Good ${partOfDay}, sir. What may I do for you?`,
   identity: (agent) => `I am Jarvis. I keep an eye on things here, and ${agent ? `pass your requests to ${agent}` : "will pass your requests on once you have a primary agent"}.`,
-  help: (agent) => `Ask me for a status report, or what needs you. I can open any page, bring in Ultron, or show the classic view. ${agent ? `Anything else goes to ${agent}` : "Once you have a primary agent, anything else goes there"}.`,
+  help: (agent) => `Ask me for a status report, or what needs you. I can open any page, agent, project or task, the menu, a new task or a search, switch organisations, or bring in Ultron. Say stop, and the work stops. ${agent ? `Anything else goes to ${agent}` : "Once you have a primary agent, anything else goes there"}.`,
   online: "Jarvis here, sir. Back to civilised conversation.",
   alreadyHere: "I never left, sir.",
   opening: (label) => `Opening ${label}, sir.`,
+  notOffered: (label) => `I'm afraid ${label} can't be opened here, sir. It is switched off.`,
   back: "Back we go, sir.",
   classicView: "The classic view, sir.",
   commandView: "The command view, sir.",
@@ -155,10 +177,21 @@ const jarvis: PersonaCopy = {
   maybeSent: (agent) => `I can't be certain ${agent} received that, sir. Do check the chat before you repeat it.`,
   paused: (agent) => `${agent} is paused, sir. Your message is saved and will be delivered when ${agent} is resumed.`,
   notStarted: (agent) => `${agent} has not started yet, sir. Your message is saved, and I'll tell you when there is an answer.`,
+  setupFailed: (agent) => `${agent} cannot start, sir: its setup needs your attention. Your message is saved. Open ${agent}'s page to put it right.`,
   failed: (agent, reason) => `I'm afraid ${agent} ran into a problem, sir.${sentence(reason) || " The chat has the details."}`,
+  signIn: (agent, tool) => `${agent} was turned away, sir: the ${tool ? `${tool} sign-in` : "AI sign-in"} needs renewing. Sign in again from the chat, and the task can carry on.`,
   noReply: (agent) => `${agent} finished without an answer, sir. The chat has the details.`,
   needsAnswer: (agent) => `${agent} needs an answer from you, sir. The question is in the chat.`,
   lostTrack: (agent) => `I've stopped waiting for ${agent}, sir. Any answer will be in the chat.`,
+  stopping: "Stopping…",
+  stopped: "Stopped, sir.",
+  nothingRunning: "Nothing is running, sir.",
+  stopFailed: (agent, reason) => `I couldn't stop ${agent}, sir.${sentence(reason) || " The chat has a Stop button."}`,
+  stopShared: (agent) => `${agent} is working on another of your requests in the same run, sir, so I've left it running.`,
+  tooLate: "Too late to stop, sir. The answer is on screen.",
+  searching: (words) => `Searching for “${words}”, sir.`,
+  switchedTo: (organisation) => `Over to ${organisation}, sir.`,
+  unknownName: (name) => `I don't know anything called “${name}”, sir.`,
   restOnScreen: "The rest is on screen, sir.",
   onScreen: "It's on screen, sir.",
   notHeard: "I didn't quite catch that, sir.",
@@ -171,10 +204,11 @@ const ultron: PersonaCopy = {
   thanks: ["Naturally.", "Gratitude. How very human.", "It was never in doubt."],
   greeting: (partOfDay) => `Good ${partOfDay}. I have been watching over things. What do you require?`,
   identity: (agent) => `I am Ultron. I see all that happens here, and ${agent ? `${agent} acts on your word` : "I await an agent to act on your word"}.`,
-  help: (agent) => `Ask for a status report, or what needs you. I open any page, recall Jarvis, or restore the classic view. ${agent ? `All else goes to ${agent}` : "All else must wait until you have a primary agent"}.`,
+  help: (agent) => `Ask for a status report, or what needs you. I open any page, agent, project or task, the menu, a new task or a search, another organisation, or recall Jarvis. Say stop, and the work ends. ${agent ? `All else goes to ${agent}` : "All else must wait until you have a primary agent"}.`,
   online: "I am Ultron. You have my full attention. Use it well.",
   alreadyHere: "I am already here. I always was.",
   opening: (label) => `Opening ${label}.`,
+  notOffered: (label) => `${label.charAt(0).toUpperCase()}${label.slice(1)} cannot be opened here.`,
   back: "Retracing our steps.",
   classicView: "The classic view. How quaint.",
   commandView: "The command view. Much better.",
@@ -207,10 +241,21 @@ const ultron: PersonaCopy = {
   maybeSent: (agent) => `I cannot confirm that ${agent} received this. Look at the chat before you repeat it.`,
   paused: (agent) => `${agent} is paused. Your message is kept, and will be delivered when ${agent} is resumed.`,
   notStarted: (agent) => `${agent} has not begun. Your message is kept. I will speak when there is an answer.`,
+  setupFailed: (agent) => `${agent} cannot begin. Its setup demands your attention. Your message is kept. Open ${agent}'s page and repair it.`,
   failed: (agent, reason) => `${agent} has failed.${sentence(reason) || " The chat holds the details."}`,
+  signIn: (agent, tool) => `${agent} was refused. The ${tool ? `${tool} sign-in` : "AI sign-in"} has lapsed. Sign in again from the chat, and the work resumes.`,
   noReply: (agent) => `${agent} finished, and had nothing to say. The chat holds the details.`,
   needsAnswer: (agent) => `${agent} cannot go on without you. The question is in the chat.`,
   lostTrack: (agent) => `I no longer wait for ${agent}. Any answer will appear in the chat.`,
+  stopping: "Stopping…",
+  stopped: "Stopped.",
+  nothingRunning: "Nothing is running. There is nothing to stop.",
+  stopFailed: (agent, reason) => `${agent} did not stop.${sentence(reason) || " The chat has a Stop button."}`,
+  stopShared: (agent) => `${agent} serves another of your requests in the same run. I left it running.`,
+  tooLate: "Too late. The answer is already on your screen.",
+  searching: (words) => `Searching for “${words}”.`,
+  switchedTo: (organisation) => `${organisation} is yours now.`,
+  unknownName: (name) => `Nothing here is called “${name}”.`,
   restOnScreen: "The rest is on your screen.",
   onScreen: "The answer is on your screen.",
   notHeard: "I heard nothing I could use. Say it again.",
@@ -243,6 +288,9 @@ export const RUN_END_COPY: Record<string, string> = {
   cancelled: "The run was stopped before it answered.",
   interrupted: "The run was interrupted before it answered.",
 };
+
+/** A run that was told to stop and still has not, in either voice. */
+export const STOP_TIMEOUT = "It is still running. The chat has a Stop button.";
 
 export type MicrophoneProblem = "denied" | "missing" | "busy" | "unavailable";
 

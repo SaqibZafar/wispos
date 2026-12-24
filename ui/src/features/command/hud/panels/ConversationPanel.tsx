@@ -10,7 +10,7 @@ const MarkdownBody = lazy(() => import("@/components/MarkdownBody").then((module
 const NO_TURNS: readonly VoiceTurn[] = [];
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 /** Each one is a command the assistant answers by itself, so it works at once. */
-const EXAMPLES = ["Give me a status report", "What needs me?", "Open the tasks page"];
+const EXAMPLES = ["Give me a status report", "What needs me?", "Open the tasks page", "Open the menu"];
 
 function Turn({ turn, assistant }: { turn: VoiceTurn; assistant: string }) {
   const plain = turn.role === "assistant" ? markdownToPlainText(turn.text) : turn.text;

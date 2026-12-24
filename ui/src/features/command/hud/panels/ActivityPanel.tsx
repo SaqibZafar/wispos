@@ -5,7 +5,10 @@ import { useHasCompanyLiveConnection } from "@/context/LiveUpdatesProvider";
 import { formatActivityVerb } from "@/lib/activity-format";
 import { Link } from "@/lib/router";
 import { Empty, Panel } from "../Panel";
-import { useActivity, useCrew, useTaskIndex, useUserProfiles } from "../queries";
+import { useActivity, useChats, useCrew, useTaskIndex, useUserProfiles } from "../queries";
+import { feedOf, feedSubject } from "./feed";
+
+const ROWS = 10;
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
@@ -41,6 +44,8 @@ export function ActivityPanel({ companyId }: { companyId: string }) {
   const users = useUserProfiles(companyId);
   const agentMap = useMemo(() => new Map(agents.data?.map((agent) => [agent.id, agent])), [agents.data]);
   const taskMap = useMemo(() => new Map(tasks?.map((task) => [task.id, task])), [tasks]);
+  const chats = useChats();
+  const feed = useMemo(() => query.data && feedOf(query.data).slice(0, ROWS), [query.data]);
 
   return (
     <Panel
@@ -52,23 +57,23 @@ export function ActivityPanel({ companyId }: { companyId: string }) {
       linkLabel="Open the full activity log"
       view={view}
       action="load recent activity"
-      news={query.data?.[0]?.id ?? null}
+      news={feed?.[0]?.id ?? null}
       rows={5}
-      empty={query.data?.length === 0
+      empty={feed?.length === 0
         ? <Empty title="Nothing has happened yet">{live ? "This feed is live: new events appear by themselves." : "Events appear here as your agents work."}</Empty>
         : undefined}
     >
       <ol className="cmd-feed">
-        {query.data?.map((event) => {
+        {feed?.map((event) => {
           const task = event.entityType === "issue" ? taskMap.get(event.entityId) : undefined;
+          const chat = event.entityType === "issue" ? chats.get(event.entityId) : undefined;
           const runAgent = event.entityType === "heartbeat_run" ? agentMap.get(text(event.details?.agentId) ?? "") : undefined;
           const name = task?.identifier ?? agentMap.get(event.entityId)?.name ?? null;
-          const answered = event.action === "approval.approved" || event.action === "approval.rejected";
-          const subject = task?.title ?? text(event.details?.issueTitle) ?? runAgent?.name ?? name ?? (answered ? "a request" : null);
+          const subject = feedSubject(event, { title: task?.title ?? chat?.title ?? runAgent?.name ?? agentMap.get(event.entityId)?.name ?? null });
           const actor = event.actorType === "agent" ? agentMap.get(event.actorId)?.name ?? "An agent"
             : event.actorType === "user" ? users.get(event.actorId)?.label ?? "Someone"
               : "WispOS";
-          const to = destination(event, name);
+          const to = chat?.conversationAgentId ? `/chats/${chat.conversationAgentId}` : destination(event, name);
           const line = (
             <>
               <time className="cmd-figure" dateTime={new Date(event.createdAt).toISOString()}>{shortTime(event.createdAt)}</time>

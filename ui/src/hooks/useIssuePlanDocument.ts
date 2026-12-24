@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { notifyManager, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { isUuidLike, type Issue, type IssueDocument, type IssueDocumentSummary } from "@paperclipai/shared";
 import { ApiError } from "@/api/client";
 import { issuesApi } from "@/api/issues";
@@ -324,7 +324,8 @@ export function useIssuePlanDocument(issueId: string | null | undefined) {
   const subscribe = useCallback(
     (onStoreChange: () => void) => {
       if (!shouldDeferWhileMetadataFetching) return () => {};
-      return queryClient.getQueryCache().subscribe(onStoreChange);
+      // Batched like React Query's own hooks: a query created while another component renders must not update this one mid-render.
+      return queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onStoreChange));
     },
     [queryClient, shouldDeferWhileMetadataFetching],
   );

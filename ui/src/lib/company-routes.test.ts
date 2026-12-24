@@ -53,6 +53,13 @@ describe("company routes", () => {
     expect(toCompanyRelativePath("/PAP/responsibilities/resp-1")).toBe("/responsibilities/resp-1");
   });
 
+  it("treats the command screen as a board route that needs a company prefix", () => {
+    expect(isBoardPathWithoutPrefix("/command")).toBe(true);
+    expect(extractCompanyPrefixFromPath("/PAP/command")).toBe("PAP");
+    expect(applyCompanyPrefix("/command", "pap")).toBe("/PAP/command");
+    expect(toCompanyRelativePath("/PAP/command")).toBe("/command");
+  });
+
   it("treats /search as a board route that needs a company prefix", () => {
     expect(isBoardPathWithoutPrefix("/search")).toBe(true);
     expect(extractCompanyPrefixFromPath("/search")).toBeNull();

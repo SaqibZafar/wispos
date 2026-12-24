@@ -15,7 +15,8 @@ export interface HearingHost {
   /** `listening`, `micOn` or `partial` may have changed. */
   onChange: () => void;
   onCommand: (text: string) => void;
-  onStop: () => void;
+  /** `heard`: the words as recognised, which say what is to stop. */
+  onStop: (heard: string) => void;
   /** Only the persona's name was said. */
   onAttention: () => void;
   /** Push to talk was held, but nothing was understood. */
@@ -247,7 +248,7 @@ export class Hearing {
     const decision = decideUtterance({
       text, persona: this.host.persona(), held: true, inConversation: true, overSpeech: false, loud: true, expectsAnswer: true, busy: true, spokenMeanwhile: "",
     });
-    if (decision.kind !== "ignore") this.act(decision);
+    if (decision.kind !== "ignore") this.act(decision, text);
     else if (this.meantToSpeak) this.host.onNotHeard();
     this.host.onChange();
   }
@@ -283,14 +284,14 @@ export class Hearing {
       busy: this.host.busy(), spokenMeanwhile: this.host.speech.heardSince(startedAt),
     });
     this.endUtterance();
-    if (decision.kind !== "ignore") this.act(decision);
+    if (decision.kind !== "ignore") this.act(decision, text);
     this.host.onChange();
   }
 
-  private act(decision: Exclude<ReturnType<typeof decideUtterance>, { kind: "ignore" }>) {
+  private act(decision: Exclude<ReturnType<typeof decideUtterance>, { kind: "ignore" }>, heard: string) {
     this.closeConversation();
     if (decision.kind === "command") this.host.onCommand(decision.text);
-    else if (decision.kind === "stop") this.host.onStop();
+    else if (decision.kind === "stop") this.host.onStop(heard);
     else this.host.onAttention();
   }
 

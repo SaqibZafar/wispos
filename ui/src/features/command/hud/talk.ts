@@ -39,8 +39,9 @@ function scrollPageDown() {
 }
 
 /**
- * Hold Space (when not typing) or Ctrl+Space to talk, Esc to interrupt. On the
- * command screen Space talks at once; elsewhere a tap still scrolls the page.
+ * Hold Space (when not typing) or Ctrl+Space to talk. On the command screen
+ * Space talks at once and Esc is Stop; elsewhere a tap still scrolls the page,
+ * and Esc only silences. An open menu or dialog has Esc first.
  */
 export function useTalkKeys(onCommandScreen: boolean) {
   useEffect(() => {
@@ -65,9 +66,13 @@ export function useTalkKeys(onCommandScreen: boolean) {
       const voice = getVoice();
       if (!voice) return;
       if (event.key === "Escape") {
-        if (voice.phase === "idle" || event.defaultPrevented || hasBlockingShortcutDialog() || hasOpenShortcutPopoverOrMenu()) return;
+        // The full menu and any other dialog, modal or not, close first.
+        if (event.defaultPrevented || document.querySelector("[role='dialog']") || hasBlockingShortcutDialog() || hasOpenShortcutPopoverOrMenu()) return;
+        const working = voice.phase !== "idle" || (onCommandScreen && voice.background.length > 0);
+        if (!working) return;
         event.preventDefault();
-        voice.interrupt();
+        if (onCommandScreen) voice.interrupt();
+        else voice.silence();
         return;
       }
       if (event.code !== "Space") return;

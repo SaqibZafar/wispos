@@ -7,18 +7,44 @@ import { plainText, plainWords, readingsOf, tidySentence } from "./words";
 /** How long after a reply the name may be left out. */
 export const FOLLOW_UP_MS = 8_000;
 
-const STOP = new Set([
-  "stop", "stop it", "stop that", "stop talking", "stop speaking", "be quiet", "quiet", "silence", "hush", "shush", "shut up",
-  "cancel", "cancel that", "cancel it", "never mind", "nevermind", "enough", "thats enough", "that is enough", "that will do", "thatll do",
-  "abort", "forget it", "stand down",
-  // What the engine's recogniser often writes for a short "stop".
-  "stub",
-]);
+/**
+ * What a Stop applies to:
+ * - "voice": only what is being said.
+ * - "awaited": what is said, and the requests being waited for (or, with none, those in the background).
+ * - "situational": like the Stop button. While the agent's words or an answer are read aloud only
+ *   those; otherwise the awaited requests, or with none, those in the background.
+ * - "work": all the work, even while something is read.
+ */
+export type StopOrder = "voice" | "awaited" | "situational" | "work";
 
-/** The whole sentence is an order to stop: "cancel the meeting" is a request, not one of these. */
-export function isStopPhrase(text: string): boolean {
-  return readingsOf(text.replace(/^\s*no\b/i, "")).some((sentence) => STOP.has(sentence));
+const STOP_ORDERS: ReadonlyArray<readonly [StopOrder, readonly string[]]> = [
+  ["voice", [
+    "stop talking", "stop speaking", "be quiet", "quiet", "silence", "hush", "shush", "shut up",
+    "enough", "thats enough", "that is enough", "that will do", "thatll do",
+  ]],
+  ["awaited", ["cancel", "cancel that", "cancel it", "never mind", "nevermind", "abort", "forget it", "stand down"]],
+  // "Stub" is what the engine's recogniser often writes for a short "stop".
+  ["situational", ["stop", "stop it", "stop that", "stub"]],
+  ["work", [
+    "stop the agent", "stop the agents", "stop all agents", "stop all the agents", "stop your agent",
+    "stop working", "stop work", "stop the work", "stop all work",
+    "stop the run", "stop the runs", "cancel the run", "cancel the runs", "abort the run", "kill the run",
+    "cancel the request", "cancel my request", "cancel the requests",
+    "stop everything", "cancel everything", "stop it all", "stop all of it",
+  ]],
+];
+const STOP = new Map(STOP_ORDERS.flatMap(([order, sentences]) => sentences.map((sentence) => [sentence, order] as const)));
+
+/** What the whole sentence orders to stop, or null: "cancel the meeting" is a request, not one of these. */
+export function stopOrder(text: string): StopOrder | null {
+  for (const sentence of readingsOf(text.replace(/^\s*no\b/i, ""))) {
+    const order = STOP.get(sentence);
+    if (order) return order;
+  }
+  return null;
 }
+
+export const isStopPhrase = (text: string): boolean => stopOrder(text) !== null;
 
 /** What recognisers make of breaths, coughs and keyboards. */
 const NOISE = new Set(["", "um", "uh", "er", "erm", "hmm", "hm", "mm", "mhm", "mm hmm", "oh", "ah", "huh", "you", "bye", "so", "the", "thanks for watching"]);

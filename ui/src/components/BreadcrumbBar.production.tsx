@@ -17,6 +17,7 @@ import { breadcrumbWorkContentClass } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
 import { PluginSlotOutlet, usePluginSlots } from "@/plugins/slots";
 import { PluginLauncherOutlet, usePluginLaunchers } from "@/plugins/launchers";
+import ClassicReturn from "@/features/command/hud/ClassicReturn";
 
 type GlobalToolbarContext = { companyId: string | null; companyPrefix: string | null };
 
@@ -37,6 +38,7 @@ function GlobalToolbar({ context }: { context: GlobalToolbarContext }) {
       {launchers.length > 0 ? (
         <PluginLauncherOutlet placementZones={["globalToolbarButton"]} context={context} className="flex items-center gap-1" />
       ) : null}
+      <ClassicReturn />
     </div>
   );
 }
@@ -60,6 +62,7 @@ export function BreadcrumbBar() {
     return (
       <div className="border-b border-border px-2 h-12 shrink-0 flex items-center">
         {mobileToolbar}
+        <ClassicReturn />
       </div>
     );
   }

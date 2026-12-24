@@ -15,7 +15,8 @@ class Server implements ChatGateway {
   live: LiveRunForIssue[] = [];
   runs: RunForIssue[] = [];
   comments: IssueComment[] = [];
-  question = false;
+  /** When the open question was asked. */
+  questionAt: number | null = null;
   sent: string[] = [];
   failSend: unknown[] = [];
 
@@ -28,7 +29,9 @@ class Server implements ChatGateway {
   liveRuns = vi.fn(async () => this.live);
   recentRuns = vi.fn(async () => this.runs);
   commentsAfter = vi.fn(async () => this.comments);
-  hasOpenQuestion = vi.fn(async () => this.question);
+  hasOpenQuestion = vi.fn(async (_chatId: string, since: number) => this.questionAt !== null && this.questionAt >= since);
+  takeBack = vi.fn(async () => false);
+  cancelRun = vi.fn(async () => null);
 
   startRun(id: string, commentIds: string[], over: Partial<LiveRunForIssue> = {}) {
     this.live = [...this.live, { id, agentId: AGENT, status: "running", createdAt: new Date().toISOString(), contextCommentId: commentIds[0], ...over } as LiveRunForIssue];
@@ -55,10 +58,12 @@ describe("AgentChat", () => {
     log = [];
     outcomes = {};
     chat = new AgentChat(server, {
+      onChat: () => undefined,
       onSent: (id) => { log.push(`sent ${id}`); },
       onRun: (ids, run) => { if (!log.includes(`run ${run.id} for ${ids.join("+")}`)) log.push(`run ${run.id} for ${ids.join("+")}`); },
       onReply: (ids, reply) => { log.push(`reply ${reply.id} for ${ids.join("+")}`); },
       onNotStarted: (id) => { log.push(`not started ${id}`); },
+      onSetupFailed: (id) => { log.push(`setup failed ${id}`); },
       onSettled: (id, outcome) => { log.push(`settled ${id} ${outcome.kind}`); outcomes[id] = outcome; },
     }, () => false);
   });
@@ -147,17 +152,46 @@ describe("AgentChat", () => {
 
     await ask("B");
     server.startRun("run-2", ["ask-2"]);
-    server.question = true;
+    server.questionAt = Date.now();
     server.endRun("run-2");
-    await pass(3);
+    await pass(5);
     expect(outcomes.B).toEqual({ kind: "needs-answer" });
 
+    // That question is still open, but it is not what came of the next request.
     await ask("C");
     server.startRun("run-3", ["ask-3"]);
-    server.question = false;
     server.endRun("run-3");
-    await pass(3);
+    await pass(5);
     expect(outcomes.C).toEqual({ kind: "no-reply" });
+  });
+
+  it("waits for an answer that is saved just after its run has ended", async () => {
+    server.questionAt = START - 60_000;
+    await ask("A");
+    server.startRun("run-1", ["ask-1"]);
+    await pass(1);
+    server.endRun("run-1");
+    chat.receiveLiveEvent({ type: "heartbeat.run.status", payload: { agentId: AGENT } } as unknown as LiveEvent);
+    await pass(0.2);
+    expect(log).toEqual(["sent A", "run run-1 for A"]);
+    server.reply("reply-1", "Done.", "run-1");
+    await pass(3);
+    expect(log).toEqual(["sent A", "run run-1 for A", "reply reply-1 for A", "settled A answered"]);
+  });
+
+  it("names a refused sign-in instead of passing on the raw error", async () => {
+    await ask("A");
+    server.startRun("run-1", ["ask-1"]);
+    server.endRun("run-1", { status: "failed", adapterType: "claude_local", errorCode: "claude_auth_required", error: "Claude sign-in failed. Sign in again and try again." });
+    await pass(3);
+    expect(outcomes.A).toEqual({ kind: "sign-in", tool: "Claude" });
+
+    await ask("B");
+    server.startRun("run-2", ["ask-2"]);
+    server.endRun("run-2", { status: "failed", adapterType: "codex_local", errorCode: "adapter_failed", error: "401 token expired",
+      resultJson: { providerFailure: { schema: "paperclip.provider-failure.v1", provider: "openai", category: "authentication", phase: "startup", message: "401 token expired", retryability: "requires_action" } } });
+    await pass(3);
+    expect(outcomes.B).toEqual({ kind: "sign-in", tool: "Codex" });
   });
 
   it("waits for a scheduled retry instead of reporting its failure", async () => {
@@ -178,6 +212,42 @@ describe("AgentChat", () => {
     server.endRun("run-1");
     await pass(3);
     expect(log.slice(2)).toEqual(["run run-1 for A", "reply reply-1 for A", "settled A answered"]);
+  });
+
+  it("says that a queued run has not started, that its agent needs repair, and still finds the answer", async () => {
+    await ask("A");
+    server.startRun("run-1", ["ask-1"], { status: "queued" });
+    await pass(5);
+    expect(log).toEqual(["sent A", "run run-1 for A"]);
+    await pass(10);
+    expect(log.slice(2)).toEqual(["not started A"]);
+    server.live = server.live.map((run) => ({ ...run, execution: { cause: "agent_setup_failed" } }) as LiveRunForIssue);
+    await pass(30);
+    expect(log.slice(3)).toEqual(["setup failed A"]);
+
+    server.live = server.live.map((run) => ({ ...run, status: "running", execution: null }));
+    await pass(10);
+    server.reply("reply-1", "Done.", "run-1");
+    server.endRun("run-1");
+    await pass(6);
+    expect(log.slice(4)).toEqual(["reply reply-1 for A", "settled A answered"]);
+  });
+
+  it("does not wait for ever for a queued run", async () => {
+    await ask("A");
+    server.startRun("run-1", ["ask-1"], { status: "queued" });
+    await pass(3 * 60 * 60 + 60);
+    expect(outcomes.A).toEqual({ kind: "lost" });
+  });
+
+  it("leaves a message alone whose run waits behind the run of an earlier one", async () => {
+    await ask("A");
+    server.startRun("run-1", ["ask-1"]);
+    await pass(1);
+    await ask("B");
+    server.startRun("run-2", ["ask-2"], { status: "queued" });
+    await pass(30);
+    expect(log.some((line) => line.startsWith("not started"))).toBe(false);
   });
 
   it("sends an uncertain message once more under the same request id, then admits it does not know", async () => {

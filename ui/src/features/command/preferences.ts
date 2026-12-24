@@ -16,6 +16,8 @@ export interface CommandPreferences {
   speechRate: number;
   microphoneId: string | null;
   quality: CoreQuality;
+  /** The note at the way back has been shown in the classic interface. */
+  classicNoteSeen: boolean;
 }
 
 export const DEFAULT_COMMAND_PREFERENCES: CommandPreferences = {
@@ -27,6 +29,7 @@ export const DEFAULT_COMMAND_PREFERENCES: CommandPreferences = {
   speechRate: 1,
   microphoneId: null,
   quality: "auto",
+  classicNoteSeen: false,
 };
 
 const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
@@ -52,6 +55,7 @@ export function parseCommandPreferences(raw: string | null): CommandPreferences 
     speechRate: inRange(value.speechRate, 0.7, 1.4, d.speechRate),
     microphoneId: typeof value.microphoneId === "string" ? value.microphoneId : d.microphoneId,
     quality: oneOf(value.quality, ["auto", "high", "balanced", "low"], d.quality),
+    classicNoteSeen: typeof value.classicNoteSeen === "boolean" ? value.classicNoteSeen : d.classicNoteSeen,
   };
 }
 
