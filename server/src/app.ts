@@ -212,7 +212,10 @@ import { inboxDismissalRoutes } from "./routes/inbox-dismissals.js";
 import { instanceSettingsRoutes } from "./routes/instance-settings.js";
 import { ephemeralEnrollmentRoutes } from "./routes/ephemeral-enrollment.js";
 import { instanceSettingsService } from "./services/instance-settings.js";
-import { openApiRoutes } from "./routes/openapi.js";
+import { buildOpenApiDocument, openApiRoutes } from "./routes/openapi.js";
+import { commanderRoutes, logCommanderFileChange } from "./routes/commander.js";
+import { commanderMcpRoutes, createCommander, COMMANDER_MCP_PATH } from "./modules/commander/index.js";
+import { resolvePaperclipInstanceRoot } from "./home-paths.js";
 import {
   instanceDatabaseBackupRoutes,
   type InstanceDatabaseBackupService,
@@ -705,6 +708,9 @@ export async function createApp(
   const liveAuthPublicBaseUrl = () => runtimeCanonicalOrigin() ?? opts.authPublicBaseUrl;
   app.use(museTransportRoutes(db, liveAuthPublicBaseUrl));
   app.use(publicMcpIngress);
+  // The commander's engine calls its tools with a secret of its own; filled once the API router exists.
+  const commanderIngress = Router();
+  app.use(commanderIngress);
   // Outside clouds fetch these anonymously to verify connection identity tokens.
   setWorkloadIdentityConfiguredPublicOrigin(opts.authPublicBaseUrl);
   app.use(workloadIdentityPublicRoutes(db));
@@ -866,6 +872,20 @@ export async function createApp(
   api.use(apiDefaultSecurityHeadersMiddleware());
   api.use(boardMutationGuard());
   const apiDispatch = createPrefixDispatchRouter({ deepSplitPrefixes: ["companies", "issues"] });
+  // Wisp and Ultron act as the person at this computer, so they exist only where that person is the operator.
+  const commander = opts.deploymentMode === "local_trusted"
+    ? createCommander({
+      instanceRoot: resolvePaperclipInstanceRoot(),
+      api,
+      parentLocals: app.locals,
+      openApi: buildOpenApiDocument,
+      toolsUrl: `http://${opts.bindHost === "::1" ? "[::1]" : "127.0.0.1"}:${opts.serverPort}${COMMANDER_MCP_PATH}`,
+      logFileChange: (file) => logCommanderFileChange(db, file),
+      warn: (details, message) => logger.warn(details, message),
+    })
+    : null;
+  if (commander) commanderIngress.use(commanderMcpRoutes(commander));
+  app.locals.commanderShutdown = () => commander?.close();
   app.locals.apiDispatch = apiDispatch;
   apiDispatch.use("/health", health);
   apiDispatch.use(openApiRoutes({ deploymentMode: opts.deploymentMode }));
@@ -1032,6 +1052,7 @@ export async function createApp(
   apiDispatch.use(onboardingSeedRoutes(db));
   apiDispatch.use(onboardingChatRoutes(db));
   apiDispatch.use(boardChatRoutes(db, { deploymentMode: opts.deploymentMode }));
+  apiDispatch.use(commanderRoutes(db, commander, { deploymentMode: opts.deploymentMode }));
   apiDispatch.use(voiceSessionRoutes(db, chatChannels.voice));
   apiDispatch.use(approvalRoutes(db, { pluginWorkerManager: workerManager }));
   apiDispatch.use(secretRoutes(db));
@@ -1707,6 +1728,7 @@ export async function createApp(
         await setupTokenLoginService?.shutdown();
         // End any running PC sign-in and its whole process tree.
         await hostAiLogin?.stop();
+        await commander?.close();
         setActiveHostAiLogin(null);
         if (serverMetrics) stopServerMetrics(serverMetrics);
         stopRuntimePerfTelemetry(runtimePerfTelemetry);

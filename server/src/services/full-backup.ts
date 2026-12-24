@@ -5,8 +5,8 @@ import type { FullBackupSettings } from "@paperclipai/shared";
 import { badRequest } from "../errors.js";
 
 // A full backup is a dated folder holding the latest database dump plus the
-// instance files the database does not contain: uploaded files, secret keys
-// and instance config. It runs at most once a day, after a database backup.
+// instance files the database does not contain: uploaded files, secret keys,
+// the commander's files and instance config. It runs at most once a day, after a database backup.
 
 export const FULL_BACKUP_PREFIX = "paperclip-full-";
 const PARTIAL_SUFFIX = ".partial";
@@ -14,6 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type FullBackupSources = {
   instanceRoot: string;
+  commanderDir: string;
   storageDir: string | null; // null when uploads are not on local disk
   secretsDir: string;
   configPath: string;
@@ -46,7 +47,7 @@ function isInside(child: string, parent: string): boolean {
 // Copying a folder into itself never finishes; refuse destinations inside
 // the folders a full backup copies.
 export function assertFullBackupDirAllowed(dir: string, sources: FullBackupSources): void {
-  for (const source of [sources.storageDir, sources.secretsDir]) {
+  for (const source of [sources.storageDir, sources.secretsDir, sources.commanderDir]) {
     if (source && isInside(dir, source)) {
       throw badRequest(`The backup folder cannot be inside ${source}`);
     }
@@ -131,6 +132,12 @@ export async function runFullBackup(options: {
       await cp(sources.secretsDir, path.join(workPath, "secrets"), { recursive: true });
       contents.push("secrets");
     }
+    if (existsSync(sources.commanderDir)) {
+      // Without the engine's working folder, which holds nothing worth keeping.
+      const work = path.join(sources.commanderDir, "work");
+      await cp(sources.commanderDir, path.join(workPath, "commander"), { recursive: true, filter: (source) => source !== work });
+      contents.push("commander");
+    }
     for (const file of [sources.configPath, sources.envPath]) {
       if (existsSync(file)) {
         await copyFile(file, path.join(workPath, path.basename(file)));
@@ -146,7 +153,7 @@ export async function runFullBackup(options: {
         instanceRoot: sources.instanceRoot,
         databaseBackup: path.basename(options.databaseBackupFile),
         contents,
-        restore: "Stop the server, restore the database dump, then copy storage/, secrets/, config.json and .env back into the instance folder.",
+        restore: "Stop the server, restore the database dump, then copy storage/, secrets/, commander/, config.json and .env back into the instance folder.",
       }, null, 2)}\n`,
     );
     await rename(workPath, finalPath);

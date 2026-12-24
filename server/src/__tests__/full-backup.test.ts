@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import {
   runFullBackup,
   type FullBackupSources,
 } from "../services/full-backup.js";
+import { createFileStore } from "../modules/commander/adapters/file-store.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -32,6 +34,7 @@ beforeEach(() => {
   const instanceRoot = path.join(tmp, "instance");
   sources = {
     instanceRoot,
+    commanderDir: path.join(instanceRoot, "commander"),
     storageDir: path.join(instanceRoot, "data", "storage"),
     secretsDir: path.join(instanceRoot, "secrets"),
     configPath: path.join(instanceRoot, "config.json"),
@@ -66,6 +69,27 @@ describe("runFullBackup", () => {
     expect(JSON.parse(readFileSync(path.join(result.backupPath, "manifest.json"), "utf8")).kind).toBe("paperclip-full-backup");
     expect(result.sizeBytes).toBeGreaterThan(0);
     expect(readdirSync(target).some(name => name.endsWith(".partial"))).toBe(false);
+  });
+
+  it("keeps the commander's files and their history, but not its working folder, and a restore brings them back", async () => {
+    const files = createFileStore({ root: sources.commanderDir, now: () => new Date(2026, 11, 12, 9, 0, 0) });
+    const memory = await files.read("memory");
+    await files.write("memory", "# Memory\n- Acme ships on Fridays.\n", memory.hash, "editor");
+    writeFileSync(path.join(sources.commanderDir, "work", "scratch.txt"), "engine scratch");
+    const target = path.join(tmp, "external");
+
+    const result = await runFullBackup({ settings: { enabled: true, dir: target, retentionDays: 14 }, sources, databaseBackupFile: dumpFile });
+
+    expect(result.contents).toEqual(["database", "storage", "secrets", "commander", "config.json"]);
+    expect(existsSync(path.join(result.backupPath, "commander", "MEMORY.md"))).toBe(true);
+    expect(existsSync(path.join(result.backupPath, "commander", "work"))).toBe(false);
+
+    const restoredDir = path.join(tmp, "restored", "commander");
+    await cp(path.join(result.backupPath, "commander"), restoredDir, { recursive: true });
+    const restored = createFileStore({ root: restoredDir, now: () => new Date() });
+    expect(await restored.readAll().then(({ files }) => files.map(({ id, content, hash }) => ({ id, content, hash }))))
+      .toEqual(await files.readAll().then(({ files }) => files.map(({ id, content, hash }) => ({ id, content, hash }))));
+    expect(await restored.versions("memory")).toEqual(await files.versions("memory"));
   });
 
   it("uses data/full-backups in the instance folder when no folder is set", () => {

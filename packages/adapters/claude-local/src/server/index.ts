@@ -14,6 +14,8 @@ export {
 export {
   parseClaudeStreamJson,
   describeClaudeFailure,
+  detectClaudeLoginRequired,
+  extractClaudeRetryNotBefore,
   isClaudeMaxTurnsResult,
   isClaudeProviderQuotaError,
   isClaudeRefusalResult,
@@ -37,6 +39,7 @@ export {
   parseClaudeLoginError,
   parseClaudeLoginUrl,
   resolveHostClaudeCommand,
+  resolveHostClaudeExecutable,
   type HostCliCommand,
 } from "./host-cli.js";
 // The Claude `setup-token` login parser. It reads the interactive login output

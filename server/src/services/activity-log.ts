@@ -1,4 +1,5 @@
 import { isDashboardActivity } from "./responsibility-privacy.js";
+import { actingThrough } from "./acting-through.js";
 import { notifyActiveRunSilence } from "./live-run-recovery-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "./delivery-work-notifications.js";
 import { beginRunPhase } from "./execution-preparation-timing.js";
@@ -191,13 +192,15 @@ export function publishActivity(publication: ActivityPublication) {
 }
 
 function buildRawActivityDetails(input: LogActivityInput): Record<string, unknown> | null {
+  const through = input.actorType === "user" ? actingThrough() : null;
+  const details = through ? { ...input.details, actingThrough: through } : input.details;
   return input.authorization
     ? {
-        ...input.details,
+        ...details,
         permissionDecision: input.authorization,
         ...(input.agentApiKeyId ? { agentApiKeyId: input.agentApiKeyId } : {}),
       }
-    : (input.details ?? null);
+    : (details ?? null);
 }
 
 async function prepareActivityRows(

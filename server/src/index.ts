@@ -88,6 +88,7 @@ import { markIdleStartupComplete, registerIdleLocalWorkProbe } from "./services/
 import { idleBackupWakeMarker } from "./services/idle-database-backup.js";
 import { createDatabaseBackupOwner } from "./services/database-backup-owner.js";
 import { createFullBackupOwner } from "./services/full-backup.js";
+import { commanderFolder } from "./modules/commander/index.js";
 import { resolvePaperclipConfigPath, resolvePaperclipEnvPath } from "./paths.js";
 import { resolvePaperclipInstanceRoot } from "./home-paths.js";
 import { cloudWarmStandbyServerOptions } from "./middleware/cloud-warm-standby.js";
@@ -1022,6 +1023,7 @@ async function startServerWithDatabaseTeardown(
     getSettings: async () => (await backupSettingsSvc.getGeneral()).fullBackup,
     sources: {
       instanceRoot: resolvePaperclipInstanceRoot(),
+      commanderDir: commanderFolder(resolvePaperclipInstanceRoot()),
       storageDir: config.storageProvider === "local_disk" ? config.storageLocalDiskBaseDir : null,
       secretsDir: dirname(config.secretsMasterKeyFilePath),
       configPath: resolvePaperclipConfigPath(),
@@ -2409,6 +2411,9 @@ async function startServerWithDatabaseTeardown(
     setStartupRecoveryPhase("draining");
     for (const client of liveEventsWebSocketServer.clients) client.close(1012, "Server restarting");
     liveEventsWebSocketServer.close();
+    // An answer that is being followed would hold the request drain open until it ends.
+    await Promise.resolve((app.locals as { commanderShutdown?: () => Promise<void> }).commanderShutdown?.())
+      .catch((err) => logger.warn({ err }, "The commander did not stop cleanly"));
     // Finish admitted HTTP requests while their services, workers and database
     // are still available. Railway must switch routing before signaling A.
     // An older server still serving (rollback, failed deploy) starts runs again at once:

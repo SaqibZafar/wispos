@@ -1,6 +1,6 @@
 ---
-description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, and the instance-admin runtime perf diagnostics snapshot; these grant no authority, and a new exception must be added to this list.
-globs: "packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/routes/runtime-perf-diagnostics.ts,server/src/services/runtime-perf-telemetry.ts,server/src/services/runtime-perf-pg-queries.ts"
+description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, the instance-admin runtime perf diagnostics snapshot, and the commander's files, settings and conversation (Wisp and Ultron), which act only with the local operator's own authority; these grant no authority, and a new exception must be added to this list.
+globs: "server/src/modules/commander/**,server/src/routes/commander.ts,packages/shared/src/commander.ts,packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/routes/runtime-perf-diagnostics.ts,server/src/services/runtime-perf-telemetry.ts,server/src/services/runtime-perf-pg-queries.ts"
 alwaysApply: false
 ---
 
@@ -46,6 +46,16 @@ company scope here.
   an instance admin can read it; it never reads or returns query text, PII, or
   secrets (UUIDs in `application_name` are scrubbed to `<uuid>`). It persists
   nothing and changes nothing.
+- **The commander** (Wisp and Ultron, `/api/commander` and `/mcp/commander`)
+  stands above all companies of one installation, so its souls, instructions,
+  memory, settings and conversation live as files in `<instance root>/commander/`,
+  not in company-scoped tables. Company scope does not fit, because one person
+  directs every company from it. It exists only in `local_trusted` mode and only
+  for the local board operator (`local_implicit`); every other actor gets 403.
+  Everything it does goes through the regular routes as that operator, with
+  their checks, approval gates, budgets and activity entries, so it grants no
+  authority the operator does not already have. A change to its files or
+  settings is logged to every company's activity, without the text.
 
 ## Requirements
 

@@ -20,6 +20,16 @@ import {
 } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
 import { HOST_AI_LOGIN_ADAPTER_TYPES, submitHostAiLoginCodeSchema } from "@paperclipai/shared";
+import {
+  COMMANDER_FILE_IDS,
+  askCommanderSchema,
+  commanderConversationQuerySchema,
+  decideCommanderConfirmationsSchema,
+  prepareCommanderSchema,
+  restoreCommanderFileSchema,
+  updateCommanderFileSchema,
+  updateCommanderSettingsSchema,
+} from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
@@ -8124,6 +8134,34 @@ registry.registerPath({
     403: r.forbidden,
   },
 });
+
+// ─── Commander (Wisp and Ultron, above every company) ─────────────────────────
+
+const COMMANDER_ACCESS = "Only for the person at this computer on a local installation; agents and the commander's own tools get 403.";
+const commanderFileParams = z.object({ fileId: z.enum(COMMANDER_FILE_IDS) });
+const commanderExchangeParams = z.object({ id: z.string().uuid() });
+
+for (const [method, path, summary, extra] of [
+  ["get", "/api/commander", "Read the commander's state: settings, engines, open exchanges and actions that wait for the operator. Anyone else gets unavailable: not_local.", {}],
+  ["post", "/api/commander/prepare", "Start the commander's engine before the first question", { request: { body: jsonBody(prepareCommanderSchema) } }],
+  ["get", "/api/commander/files", "Read the commander's souls, instructions and memory", {}],
+  ["put", "/api/commander/files/{fileId}", "Change one of the commander's files; 409 with the current file when baseHash is stale", { request: { params: commanderFileParams, body: jsonBody(updateCommanderFileSchema) } }],
+  ["get", "/api/commander/files/{fileId}/versions", "List the saved versions of a commander file, newest first", { request: { params: commanderFileParams } }],
+  ["get", "/api/commander/files/{fileId}/versions/{version}", "Read one saved version of a commander file, or the original", { request: { params: commanderFileParams.extend({ version: z.string() }) } }],
+  ["post", "/api/commander/files/{fileId}/restore", "Restore a saved version or the original of a commander file", { request: { params: commanderFileParams, body: jsonBody(restoreCommanderFileSchema) } }],
+  ["patch", "/api/commander/settings", "Choose the commander's engine and how long it may think", { request: { body: jsonBody(updateCommanderSettingsSchema) } }],
+  ["post", "/api/commander/exchanges", "Ask the commander; answers at once with the exchange, which is then followed", { request: { body: jsonBody(askCommanderSchema) } }],
+  ["get", "/api/commander/exchanges/{id}/events", "Follow an exchange as NDJSON: all of it, each event, then all of it as it ended", { request: { params: commanderExchangeParams } }],
+  ["post", "/api/commander/exchanges/{id}/stop", "Stop an exchange and get it as it ended", { request: { params: commanderExchangeParams } }],
+  ["post", "/api/commander/confirmations/decide", "Agree to or refuse actions that wait for the operator", { request: { body: jsonBody(decideCommanderConfirmationsSchema) } }],
+  ["get", "/api/commander/conversation", "Read what was said with the commander, newest first", { request: { query: commanderConversationQuerySchema } }],
+  ["post", "/api/commander/conversation/fresh", "Start the commander afresh; what was said stays in the history", {}],
+] as const) {
+  registry.registerPath({
+    method, path, tags: ["commander"], summary, description: COMMANDER_ACCESS, ...extra,
+    responses: { 200: r.ok(), 400: r.badRequest, 403: r.forbidden, 404: r.notFound, 409: r.conflict, 422: r.unprocessable, 429: r.tooManyRequests },
+  });
+}
 
 // ─── Access / invites / members ───────────────────────────────────────────────
 

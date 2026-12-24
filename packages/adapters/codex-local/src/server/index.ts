@@ -51,7 +51,7 @@ export {
   isCodexAuthCachePath,
   readSubscriptionAccountId,
 } from "./codex-auth-cache.js";
-export { parseCodexJsonl, isCodexHarnessCrash, isCodexProviderQuotaError, isCodexTransientUpstreamError, isCodexUnknownSessionError } from "./parse.js";
+export { parseCodexJsonl, isCodexHarnessCrash, isCodexProviderQuotaError, isCodexTransientUpstreamError, isCodexUnknownSessionError, extractCodexRetryNotBefore, classifyCodexAuthRefreshFailure } from "./parse.js";
 export {
   getQuotaWindows,
   readCodexAuthInfo,

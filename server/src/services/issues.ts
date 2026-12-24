@@ -30,6 +30,7 @@ import { assertOnboardingFirstTaskCreationAllowed, assertOnboardingFirstTaskDepe
 import { readPersistedConfirmationDecision } from "./confirmation-decision.js";
 import { resolveConnectionIntentContinuationSource, resolveItemVerdictContinuationWake } from "./chat-interaction-continuation.js";
 import { insertIssueComment } from "./issue-comment-writes.js";
+import { actingThrough } from "./acting-through.js";
 import { retryDeadlockVictim, retryTransientLockContention } from "./transient-lock-contention.js";
 import { measureRunTransaction } from "./execution-transaction-timing.js";
 import { readNativeMonitorSource } from "./native-runtime/native-monitor-delivery.js";
@@ -12942,6 +12943,8 @@ export function issueService(db: Db, options?: IssueServiceOptions) {
           issueNumber,
           identifier,
         } as typeof issues.$inferInsert;
+        const through = values.createdByUserId && !values.createdByProfile ? actingThrough() : null;
+        if (through) values.createdByProfile = through;
         if (values.status === "in_progress" && !values.startedAt) {
           values.startedAt = new Date();
         }

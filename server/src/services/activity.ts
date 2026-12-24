@@ -72,11 +72,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const normalizeAgentActorUuid = (actorId: string) => (UUID_PATTERN.test(actorId) ? actorId.toLowerCase() : null);
 
 function resolveActivityActorName(
-  row: { actorType: string; actorId: string },
+  row: { actorType: string; actorId: string; details?: unknown },
   agentName: string | null | undefined,
   userName: string | null | undefined,
 ): string {
   if (row.actorType === "agent") return agentName ?? activityActorFallbackName(row.actorType, row.actorId);
+  // Done with the person's authority by the commander, which is named instead: "Ultron".
+  const through = row.actorType === "user" ? (row.details as { actingThrough?: unknown } | null)?.actingThrough : null;
+  if (typeof through === "string" && through) return through;
   if (row.actorType === "user" && row.actorId !== "local-board" && userName?.trim()) return userName.trim();
   return activityActorFallbackName(row.actorType, row.actorId);
 }

@@ -1,6 +1,6 @@
 import { IncomingMessage } from "node:http";
-import express, { type Router } from "express";
-import { inject } from "light-my-request";
+import express, { type Request, type Router } from "express";
+import { inject, type InjectOptions } from "light-my-request";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { type Db, mcpMutationReceipts } from "@paperclipai/db";
@@ -27,27 +27,9 @@ import { expandedMcpCapabilities } from "./expanded-capabilities.js";
  * through it so a call that outlives the database pool is recognized.
  */
 export function createMcpApiDispatch(api: Router, parentLocals?: Record<string, unknown>): ApiDispatch {
+  const send = createApiInjector(api, parentLocals);
   return async (principal, method, path, body) => {
-    const app = express();
-    if (parentLocals) {
-      Object.defineProperty(app.locals, "paperclipDatabaseClosing", {
-        get: () => parentLocals.paperclipDatabaseClosing === true,
-      });
-    }
-    // light-my-request adapts the parent prototypes of app.request/response.
-    // Clone Express's shared parents so injection cannot alter real HTTP traffic.
-    for (const target of [app.request, app.response]) {
-      const parent = Object.getPrototypeOf(target);
-      Object.setPrototypeOf(target, Object.create(Object.getPrototypeOf(parent), Object.getOwnPropertyDescriptors(parent)));
-    }
-    app.use(express.json({ limit: DEFAULT_JSON_BODY_LIMIT }));
-    app.use((req, _res, next) => { req.actor = principal.actor; next(); });
-    app.use("/api", api);
-    app.use(errorHandler);
-    const response = await inject(app, {
-      method, url: "/api" + path, Request: IncomingMessage,
-      ...(body === undefined ? {} : { payload: JSON.stringify(body), headers: { "content-type": "application/json" } }),
-    });
+    const response = await send(principal.actor, method, path, body);
     if (response.statusCode >= 400) {
       // Keep upstream error details out of the public tool boundary.
       let payload: Record<string, unknown> = {};
@@ -61,6 +43,32 @@ export function createMcpApiDispatch(api: Router, parentLocals?: Record<string, 
       throw new McpApiError(response.statusCode, safe);
     }
     return response.statusCode === 204 || !response.payload ? null : response.json<unknown>();
+  };
+}
+
+/** Sends one request through the API router in this process, as `actor`. Also used by the commander's operator API. */
+export function createApiInjector(api: Router, parentLocals?: Record<string, unknown>) {
+  return (actor: Request["actor"], method: string, path: string, body?: unknown) => {
+    const app = express();
+    if (parentLocals) {
+      Object.defineProperty(app.locals, "paperclipDatabaseClosing", {
+        get: () => parentLocals.paperclipDatabaseClosing === true,
+      });
+    }
+    // light-my-request adapts the parent prototypes of app.request/response.
+    // Clone Express's shared parents so injection cannot alter real HTTP traffic.
+    for (const target of [app.request, app.response]) {
+      const parent = Object.getPrototypeOf(target);
+      Object.setPrototypeOf(target, Object.create(Object.getPrototypeOf(parent), Object.getOwnPropertyDescriptors(parent)));
+    }
+    app.use(express.json({ limit: DEFAULT_JSON_BODY_LIMIT }));
+    app.use((req, _res, next) => { req.actor = actor; next(); });
+    app.use("/api", api);
+    app.use(errorHandler);
+    return inject(app, {
+      method: method as InjectOptions["method"], url: "/api" + path, Request: IncomingMessage,
+      ...(body === undefined ? {} : { payload: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+    });
   };
 }
 

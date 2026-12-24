@@ -36,6 +36,8 @@ import { textAsUuid } from "../database-id-filter.ts";
 import { activityService } from "../services/activity.ts";
 import { issueReadSqlCondition } from "../services/authorization.ts";
 import { issueService } from "../services/issues.ts";
+import { logActivity } from "../services/activity-log.ts";
+import { runActingThrough } from "../services/acting-through.ts";
 import { documentService } from "../services/documents.ts";
 import { redactUnauthorizedRecordActivityRows } from "../services/records/activity-redaction.ts";
 import { withSkillActor } from "../services/skill-access.ts";
@@ -160,6 +162,33 @@ describeEmbeddedPostgres("activity service", () => {
     expect(Object.fromEntries(inlineCapture.result.map(row => [row.actorId, row.actorName]))).toEqual(expectedActorNames);
     expect(inlineCapture.queries).toHaveLength(1);
     await db.delete(authUsers).where(eq(authUsers.id, userId));
+  });
+
+  it("names the commander that acted with the operator's authority, and only while it acts", async () => {
+    const companyId = randomUUID();
+    await db.insert(companies).values({ id: companyId, name: "Acme", issuePrefix: `A${companyId.slice(0, 6)}` });
+    const service = issueService(db);
+    const operator = { userId: "local-board" };
+    const { task, comment } = await runActingThrough("Ultron", async () => {
+      const task = await service.create(companyId, { title: "Fix the login page", status: "backlog", createdByUserId: "local-board" });
+      const comment = await service.addComment(task.id, "Look at the button first.", operator);
+      await logActivity(db, { companyId, actorType: "user", actorId: "local-board", action: "issue.created", entityType: "issue", entityId: task.id });
+      await logActivity(db, { companyId, actorType: "system", actorId: "system", action: "issue.updated", entityType: "issue", entityId: task.id });
+      return { task, comment };
+    });
+    expect(task.createdByProfile).toBe("Ultron");
+    expect(comment.actorProfile).toBe("Ultron");
+    expect(comment.authorUserId).toBe("local-board");
+
+    const own = await service.addComment(task.id, "I will look myself.", operator);
+    await logActivity(db, { companyId, actorType: "user", actorId: "local-board", action: "issue.comment_added", entityType: "issue", entityId: task.id });
+    expect(own.actorProfile).toBeNull();
+    const named = await activityService(db).listWithActorNames({ companyId, limit: 10 });
+    expect(Object.fromEntries(named.map(row => [row.action, [row.actorType, row.actorId, row.actorName, row.details?.actingThrough ?? null]]))).toEqual({
+      "issue.created": ["user", "local-board", "Ultron", "Ultron"],
+      "issue.updated": ["system", "system", "Paperclip", null],
+      "issue.comment_added": ["user", "local-board", "Board", null],
+    });
   });
 
   // Recorded in chat-eval cohort 13 (runs-adapters.inspect-failed-run): the
