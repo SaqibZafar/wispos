@@ -274,6 +274,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
       enableMuse: parsed.data.enableMuse ?? false,
       enableGrokBot: parsed.data.enableGrokBot ?? false,
       enableChatConnectors: parsed.data.enableChatConnectors ?? false,
+      enableMicrosoftTeamsBot: parsed.data.enableMicrosoftTeamsBot ?? false,
       // GitHub review bots graduated from Experimental; ignore historical off values.
       enableGitHubReviewBots: true,
       // Memory connectors graduated from Experimental; ignore historical off values.
@@ -323,6 +324,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
       // Interactive decision views graduated from Experimental; ignore historical off values.
       enableInteractiveDecisionViews: true,
       enableCodeMode: parsed.data.enableCodeMode ?? false,
+      enableTeams: parsed.data.enableTeams ?? false,
       worktreeRunExecutionActivatedAt: parsed.data.worktreeRunExecutionActivatedAt ?? null,
       worktreeRunExecutionActivationInstanceId:
         parsed.data.worktreeRunExecutionActivationInstanceId ?? null,
@@ -349,6 +351,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
     enableMuse: false,
     enableGrokBot: false,
     enableChatConnectors: false,
+    enableMicrosoftTeamsBot: false,
     enableGitHubReviewBots: true,
     enableMemoryConnectors: true,
     enablePaperclipNotebook: false,
@@ -389,6 +392,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
     enableMcpTasks: false,
     enableInteractiveDecisionViews: true,
     enableCodeMode: false,
+    enableTeams: false,
     enableAntigravitySwarm: false,
     enableRunnerPreviewIngress: false,
     enableWorktreeRunExecution: false,

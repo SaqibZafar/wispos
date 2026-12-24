@@ -16,6 +16,7 @@ import {
   Upload,
   UserRoundPen,
   Users,
+  UsersRound,
 } from "lucide-react";
 import type { PluginRecord } from "@paperclipai/shared";
 import { Link, NavLink } from "@/lib/router";
@@ -25,6 +26,7 @@ import { useCompany } from "@/context/CompanyContext";
 import { useSidebar } from "@/context/SidebarContext";
 import { useCloudInstance } from "@/hooks/useCloudInstance";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
+import { useTeamsEnabled } from "@/hooks/useTeamsEnabled";
 import { usePluginSlots } from "@/plugins/slots";
 import {
   companySettingsJoinsBadgeQueryOptions,
@@ -48,6 +50,7 @@ export function CompanySettingsSidebar() {
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { isMobile, setSidebarOpen } = useSidebar();
   const { hidden: hiddenSettings } = useHiddenSettings();
+  const { enabled: teamsEnabled } = useTeamsEnabled();
   const showPage = (pageKey: string) => !hiddenSettings.has(pageKey);
   const showPlugins = showPage("instance.plugins");
   // Import is floored server-side on cloud-managed instances (403 cloud_managed), so the
@@ -96,6 +99,13 @@ export function CompanySettingsSidebar() {
               icon={Users}
               badge={badges?.joinRequests ?? 0}
               end
+            />
+          )}
+          {teamsEnabled && (
+            <SidebarNavItem
+              to="/company/settings/teams"
+              label="Teams"
+              icon={UsersRound}
             />
           )}
           {companySettingsPluginSlots

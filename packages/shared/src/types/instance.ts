@@ -87,6 +87,8 @@ export interface InstanceExperimentalSettings {
   enableApps: boolean;
   /** Exposes chat connector setup and Board surfaces; existing delivery continues when hidden. */
   enableChatConnectors: boolean;
+  /** Exposes Microsoft Teams Bot setup and Board surfaces independently of other chat connectors; existing delivery continues when hidden. */
+  enableMicrosoftTeamsBot: boolean;
   /** @deprecated Compatibility key only. GitHub review bots are always enabled. */
   enableGitHubReviewBots: boolean;
   /** @deprecated Compatibility key only. Assistant connections (MCP) are always enabled. */
@@ -208,6 +210,12 @@ export interface InstanceExperimentalSettings {
    * calls, filter payloads, and reduce results in a single JavaScript step.
    */
   enableCodeMode: boolean;
+  /**
+   * Show the experimental Teams management UI (/company/settings/teams) and
+   * unified Person, Agent, or Team sharing controls across private resources.
+   * Core Teams APIs and security boundary enforcement remain active when hidden.
+   */
+  enableTeams: boolean;
   /**
    * Server-managed cutoff recorded when worktree run execution is enabled in
    * this instance. Client PATCH payloads must not control this value.

@@ -160,6 +160,14 @@ export const INSTANCE_FEATURE_CATALOG: Record<InstanceFeatureKey, FeatureCatalog
     cloudDefault: true,
     selfHostedDefault: false,
   },
+  enableMicrosoftTeamsBot: {
+    title: "Microsoft Teams Bot",
+    description:
+      "Show Microsoft Teams Bot setup and task conversation controls. Existing connections keep running when hidden; aggregator Microsoft Teams tool connections are unaffected.",
+    tier: "managed",
+    cloudDefault: false,
+    selfHostedDefault: false,
+  },
   enableMemoryConnectors: {
     title: "Memory connectors (compatibility)",
     description: "Deprecated compatibility key. Memory connectors are always enabled; stored and managed values are ignored.",
@@ -489,6 +497,14 @@ export const INSTANCE_FEATURE_CATALOG: Record<InstanceFeatureKey, FeatureCatalog
     title: "Code Mode",
     description:
       "Expose the sandboxed run_paperclip_script tool to Paperclip Runner agents so they can compose multiple Paperclip and connector tool calls, filter payloads, and reduce results in a single JavaScript step.",
+    tier: "managed",
+    cloudDefault: false,
+    selfHostedDefault: false,
+  },
+  enableTeams: {
+    title: "Teams",
+    description:
+      "Show the Teams settings page and allow selecting teams alongside people and agents when sharing private record databases, projects, and tasks.",
     tier: "managed",
     cloudDefault: false,
     selfHostedDefault: false,

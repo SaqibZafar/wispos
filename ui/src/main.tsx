@@ -2,7 +2,7 @@ import "./csp-bootstrap";
 import { VoiceCallProvider } from "./components/voice/VoiceCallProvider";
 import { useAccountIdentity } from "./api/companies-query";
 import * as React from "react";
-import { lazy, StrictMode, Suspense, useEffect } from "react";
+import { StrictMode, useEffect } from "react";
 import * as ReactDOM from "react-dom";
 import { BrowserRouter } from "@/lib/router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -49,12 +49,6 @@ import {
 import "@mdxeditor/editor/style.css";
 import "./index.css";
 import "./features/command/hud/command-theme.css";
-
-const ReplayWorkContentVisibility = lazy(() =>
-  import("./lib/analytics/replay-work-content").then((module) => ({
-    default: module.ReplayWorkContentVisibility,
-  })),
-);
 
 captureLocalOperatorToken();
 installLocalOperatorFetch();
@@ -163,9 +157,6 @@ getOrCreatePaperclipReactRoot(window, rootElement).render(
         <ThemeProvider>
           <BrowserRouter>
             <CompanyProvider>
-              <Suspense fallback={null}>
-                <ReplayWorkContentVisibility />
-              </Suspense>
               <EditorAutocompleteProvider>
                 <ToastProvider>
                   <MutationErrorToastBridge />

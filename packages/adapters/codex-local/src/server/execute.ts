@@ -35,6 +35,7 @@ import {
   adapterExecutionTargetSetupEnv,
   ensureAdapterExecutionTargetCommandResolvable,
   ensureAdapterExecutionTargetRuntimeCommandInstalled,
+  filterRuntimeMcpServersForExecutionTarget,
   prepareAdapterExecutionTargetRuntime,
   adapterExecutionTargetDuplexObservabilityRecorder,
   adapterExecutionTargetEnablesSandboxDuplexBridge,
@@ -834,7 +835,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       await onLog("stdout", `[paperclip] ${note}\n`);
     }
     const paperclipBaseEnv = buildPaperclipEnv(agent, ctx.agentIdentity);
-    const runtimeMcpGateways = (ctx.runtimeMcp?.getServers() ?? []).map((server) => ({
+    const runtimeMcpGateways = filterRuntimeMcpServersForExecutionTarget(
+      ctx.runtimeMcp?.getServers() ?? [],
+      executionTarget,
+      ctx.authToken,
+    ).map((server) => ({
       name: server.name,
       endpointPath: server.url,
       bearerToken: server.token,

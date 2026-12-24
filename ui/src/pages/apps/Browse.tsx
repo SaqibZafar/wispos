@@ -12,6 +12,7 @@ import {
   getConnectableAppDefinition,
   isGoogleWorkspaceConnectionConfig,
   isRetiredComposioConnection,
+  normalizeCatalogAppSlug,
   RETIRED_COMPOSIO_MESSAGE,
   type HostAiLoginAdapterType,
 } from "@paperclipai/shared";
@@ -550,7 +551,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
   const assistantConnections = useAssistantConnections();
   const tailscaleConnections = useTailscaleConnections(selectedCompanyId);
   const { userId: viewingUserId, settled: identitySettled } = useAccountIdentity();
-  const { enabled: chatConnectorsEnabled } = useChatConnectorsEnabled();
+  const { enabled: chatConnectorsEnabled, microsoftTeamsBotEnabled } = useChatConnectorsEnabled();
   const connectorAvailability = useConnectorAvailability();
   const googleWorkspaceConnectorEnabled = connectorAvailability.enabled(getConnectableAppDefinition("google-workspace"));
   const cloudInstance = useCloudInstance();
@@ -624,7 +625,8 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
   const applicationsView = useQueryView(applicationsQuery);
   const connectionsView = useQueryView(connectionsQuery);
   const chatEndpointsView = useQueryView(chatEndpointsQuery);
-  const openRowSlug = pluginKey?.match(/^(?:gallery|native-chat):(.+)$/)?.[1] ?? pluginKey;
+  const rawGalleryOpenSlug = pluginKey?.match(/^(?:gallery|native-chat):(.+)$/)?.[1];
+  const openRowSlug = rawGalleryOpenSlug ? normalizeCatalogAppSlug(rawGalleryOpenSlug) : pluginKey;
   const openEntryName = useMemo(() => {
     if (!openRowSlug) return undefined;
     const galleryEntry = (galleryQuery.data?.apps ?? []).find((entry) => appDefinitionSlug(entry) === openRowSlug);
@@ -768,11 +770,11 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     if (!connectorEnabled(entry)) return false;
     const definition = getAppStoreDefinition(appDefinitionSlug(entry));
     return (
-      chatProviderVisible(appDefinitionSlug(entry), chatConnectorsEnabled) ||
+      chatProviderVisible(appDefinitionSlug(entry), chatConnectorsEnabled, microsoftTeamsBotEnabled) ||
       !definition?.methods.some((method) => method.purpose === "channel") ||
       appSupportsToolCatalogSetup(definition)
     );
-  }), [galleryQuery.data, connectorEnabled, chatConnectorsEnabled]);
+  }), [galleryQuery.data, connectorEnabled, chatConnectorsEnabled, microsoftTeamsBotEnabled]);
   const userProfileById = useMemo(
     () => buildCompanyUserProfileMap(userDirectoryQuery.data?.users),
     [userDirectoryQuery.data],
@@ -824,7 +826,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
         slug,
         name: appDefinitionName(entry),
         description:
-          !chatProviderVisible(slug, chatConnectorsEnabled) && chatProviderForSlug(slug)
+          !chatProviderVisible(slug, chatConnectorsEnabled, microsoftTeamsBotEnabled) && chatProviderForSlug(slug)
             ? appCopyFor(slug).tagline
             : appDefinitionDescription(entry),
         brandKey: slug,
@@ -838,14 +840,18 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     }
     for (const definition of chatPluginDefinitions) {
       const { slug } = definition;
-      if (chatProviderVisible(slug, chatConnectorsEnabled) && !rowsBySlug.has(slug)) {
+      if (
+        connectorEnabled(definition) &&
+        chatProviderVisible(slug, chatConnectorsEnabled, microsoftTeamsBotEnabled) &&
+        !rowsBySlug.has(slug)
+      ) {
         rowsBySlug.set(slug, createChatPluginRow(slug, definition));
       }
     }
 
     const customRows: ConnectorRowModel[] = [];
     for (const application of activeApplications) {
-      const applicationSlug = appApplicationSourceSlug(application);
+      const applicationSlug = normalizeCatalogAppSlug(appApplicationSourceSlug(application));
       const savedAppConnections =
         connectionsByApplicationId.get(application.id) ?? [];
       if (applicationSlug === "gateway" && savedAppConnections.length === 0) continue;
@@ -918,7 +924,10 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     }
 
     for (const endpoint of chatEndpointsQuery.data ?? []) {
-      if (endpoint.status === "archived" || !chatProviderVisible(endpoint.provider, chatConnectorsEnabled)) continue;
+      if (
+        endpoint.status === "archived" ||
+        !chatProviderVisible(endpoint.provider, chatConnectorsEnabled, microsoftTeamsBotEnabled)
+      ) continue;
       const definition = chatPluginDefinition(endpoint.provider);
       const slug = definition?.slug ?? endpoint.provider;
       let row = rowsBySlug.get(slug);
@@ -960,6 +969,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
             },
             {
               enableChatConnectors: chatConnectorsEnabled,
+              enableMicrosoftTeamsBot: microsoftTeamsBotEnabled,
             },
             {
               overrides: nativeConnectorYieldOverrides,
@@ -1029,6 +1039,8 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     applicationsQuery.data,
     chatEndpointsQuery.data,
     chatConnectorsEnabled,
+    microsoftTeamsBotEnabled,
+    connectorEnabled,
     connectionsQuery.data,
     tailscaleConnections.data,
     tailscaleConnections.canManage,
@@ -1151,6 +1163,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
       onRequestRemove={target => void requestConnectionRemoval(target)}
       preselectedAgentId={preselectedChatAgentId}
       chatConnectorsEnabled={chatConnectorsEnabled}
+      microsoftTeamsBotEnabled={microsoftTeamsBotEnabled}
       setupEnabled={setupEnabledFor(row)}
       onConnectAggregator={connectAggregator}
       onManageAggregator={(app, connectionId) => setAggregatorToManage({ app, connectionId })}
@@ -1166,7 +1179,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
   );
   const connectActionFor = (row: ConnectorRowModel) => {
     if (row.networkConnections || !setupEnabledFor(row)) return null;
-    const action = connectorAction(row, chatProviderVisible(row.slug, chatConnectorsEnabled), preselectedChatAgentId);
+    const action = connectorAction(row, chatProviderVisible(row.slug, chatConnectorsEnabled, microsoftTeamsBotEnabled), preselectedChatAgentId);
     const waitingForAggregatorGateways = Boolean(row.aggregatorApp) && !connectionsReady;
     return {
       label: action.label,
@@ -1450,6 +1463,7 @@ export function ConnectorCard({
   onRequestRemove,
   preselectedAgentId,
   chatConnectorsEnabled,
+  microsoftTeamsBotEnabled = false,
   setupEnabled = true,
   onConnectAggregator,
   onManageAggregator,
@@ -1474,6 +1488,7 @@ export function ConnectorCard({
   onRequestRemove: (target: ConnectionRemovalTarget) => void;
   preselectedAgentId?: string | null;
   chatConnectorsEnabled: boolean;
+  microsoftTeamsBotEnabled?: boolean;
   setupEnabled?: boolean;
   onConnectAggregator?: (app: AggregatorAppCatalogEntry) => void;
   onManageAggregator?: (app: AggregatorAppCatalogEntry, connectionId?: string) => void;
@@ -1497,7 +1512,7 @@ export function ConnectorCard({
   }, [defaultExpanded, searchQuery]);
   const action = connectorAction(
     row,
-    chatProviderVisible(row.slug, chatConnectorsEnabled),
+    chatProviderVisible(row.slug, chatConnectorsEnabled, microsoftTeamsBotEnabled),
     preselectedAgentId,
   );
   const upstreamAccounts = (row.upstreamApps ?? []).flatMap(snapshot => {
