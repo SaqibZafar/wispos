@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ArrowUpRight, ChevronDown, RefreshCcw } from "lucide-react";
 import { describeError } from "@/api/errors";
 import type { QueryViewState } from "@/components/QueryView";
 import { useConnectivity } from "@/lib/connectivity";
 import { Link } from "@/lib/router";
 import { togglePanel, usePanelCollapsed, type PanelId } from "./panel-state";
-import { announceNews } from "./Wires";
+
+const GLOW_MS = 1_200;
 
 interface PanelProps {
   id: PanelId;
@@ -75,13 +76,16 @@ function Refresh({ view }: { view: NonNullable<PanelProps["view"]> }) {
   );
 }
 
-function useNews(id: PanelId, news: PanelProps["news"]) {
+/** News lights the panel's own edge for a moment: where something changed, without reading everything. */
+function useNews(panel: RefObject<HTMLElement | null>, news: PanelProps["news"]) {
   const previous = useRef<PanelProps["news"]>(undefined);
   useEffect(() => {
     // The first answer is the state of things, not news.
-    if (previous.current != null && news != null && previous.current !== news) announceNews(id);
+    if (previous.current != null && news != null && previous.current !== news) {
+      panel.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: GLOW_MS, easing: "ease-out", pseudoElement: "::after" });
+    }
     if (news != null) previous.current = news;
-  }, [id, news]);
+  }, [panel, news]);
 }
 
 export function Panel({
@@ -89,7 +93,8 @@ export function Panel({
 }: PanelProps) {
   const collapsed = usePanelCollapsed(id);
   const bodyId = useId();
-  useNews(id, news);
+  const section = useRef<HTMLElement>(null);
+  useNews(section, news);
 
   const content = !view || view.data !== undefined ? empty ?? children
     : view.kind === "error" ? <Failed view={view} action={action} />
@@ -99,15 +104,14 @@ export function Panel({
 
   return (
     <section
+      ref={section}
       className="cmd-panel"
       data-panel={id}
-      data-wire={id}
       data-side={side}
       data-collapsed={collapsed || undefined}
       style={{ "--cmd-order": order } as CSSProperties}
       aria-label={title}
     >
-      <i className="cmd-panel__node" aria-hidden="true" />
       <header className="cmd-panel__head">
         <h2>
           <button type="button" aria-expanded={!collapsed} aria-controls={bodyId} onClick={() => togglePanel(id)}>

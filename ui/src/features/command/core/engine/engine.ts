@@ -343,7 +343,6 @@ export class CoreEngine implements CoreRenderer {
     u.uSpin.value = wrap(u.uSpin.value + look.spin * seconds, 20 * TAU);
     u.uInflow.value = wrap(u.uInflow.value + look.inflow * seconds, 8);
     u.uPulse.value = wrap(u.uPulse.value + look.pulse * seconds, 1000);
-    u.uTravel.value = wrap(u.uTravel.value + (0.55 + 0.5 * look.links) * seconds, 1000);
     this.beatPhase = wrap(this.beatPhase + look.beatRate * seconds, 1);
   }
 
@@ -395,7 +394,7 @@ export class CoreEngine implements CoreRenderer {
     // Small cores have no room for flying plates.
     u.uShell.value = look.shell * (this.look.mini ? 0.4 : 1);
     u.uHeat.value = look.shellHeat;
-    u.uLinks.value = look.links;
+    u.uCrewAccent.value = look.crewAccent;
     u.uMic.value = info.mic * (1 - 0.6 * calm);
     u.uVoice.value = info.voice * (1 - 0.6 * calm);
     this.palette.update(blender.morph, blender.ease, look);

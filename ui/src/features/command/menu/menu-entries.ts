@@ -1,11 +1,10 @@
 import {
-  Aperture, BookOpen, Building2, Check, Flag, FolderOpen, LogOut, MessageCircle, Monitor, Moon, PanelsTopLeft, Plus, Puzzle, Rocket,
+  BookOpen, Building2, Check, Flag, FolderOpen, LogOut, MessageCircle, Monitor, Moon, PanelsTopLeft, Plus, Puzzle, Rocket,
   Search, SquarePen, Sun, Unplug, UserPlus, UserRound, Bot, type LucideIcon,
 } from "lucide-react";
 import type { Agent, IssueStatus } from "@paperclipai/shared";
 import { agentChatPinKey, projectPinKey, taskPinKey } from "@/lib/navigation-pin-keys";
 import { agentRouteRef, projectRouteRef } from "@/lib/utils";
-import { PERSONA_IDS, PERSONAS, type PersonaId } from "../contract";
 import { DESTINATIONS, isDestinationAvailable, type DestinationFlag } from "./destinations";
 
 /**
@@ -21,10 +20,10 @@ export type ClassicTheme = "light" | "dark" | "system";
 
 export type MenuActionId =
   | "new-task" | "search" | "new-agent" | "new-project" | "new-organization" | "setup" | "sign-out" | "classic"
-  | `persona:${PersonaId}` | `organization:${string}` | `theme:${ClassicTheme}`;
+  | `organization:${string}` | `theme:${ClassicTheme}`;
 
 export type SectionId =
-  | "actions" | "main" | "work" | "audit" | "organization" | "switch" | "account" | "view" | "appearance"
+  | "commander" | "actions" | "main" | "work" | "audit" | "organization" | "switch" | "account" | "view" | "appearance"
   | "settings" | "plugin-settings" | "system-plugins" | "agents" | "pinned" | "projects" | "recent";
 
 export type ColumnId = "pages" | "organization" | "settings" | "work";
@@ -45,11 +44,11 @@ export interface MenuEntry {
   action?: MenuActionId;
   /** A number beside the label: unread chats, decisions, live runs. */
   count?: { value: number; label: string; tone?: Tone };
-  /** A word for the state of an agent. */
+  /** A word for its state: an agent's, or that something behind it is not saved yet. */
   state?: { label: string; tone: Tone };
   agent?: Agent;
   taskStatus?: IssueStatus;
-  /** Shown as checked: the persona in use, the organization you are in. */
+  /** Shown as checked: the organization you are in, the appearance in use. */
   selected?: boolean;
   /** Its key in the pinned navigation, when it can be pinned. */
   pinKey?: string;
@@ -96,6 +95,8 @@ export interface MenuTask {
 }
 
 export interface MenuFacts {
+  /** The name the commander goes by now, and whether one of its files has text that is not saved yet; null where there is none. */
+  commander: { name: string; unsaved: boolean } | null;
   company: { id: string; name: string; issuePrefix: string } | null;
   companies: readonly { id: string; name: string; issuePrefix: string }[];
   flags: Partial<Record<DestinationFlag, boolean>>;
@@ -104,7 +105,6 @@ export interface MenuFacts {
   hiddenLoaded: boolean;
   hosted: boolean;
   signedIn: boolean;
-  persona: PersonaId;
   /** The light or dark choice of the classic view (this view is always dark). */
   theme?: ClassicTheme;
   counts: {
@@ -259,6 +259,14 @@ export function buildMenu(facts: MenuFacts): MenuSection[] {
   const { company } = facts;
   const pages = pageEntries(facts);
   const group = (name: string) => pages.filter((page) => page.group === name);
+  // Under its name, as in the classic sidebars and the palette.
+  const present = facts.commander;
+  const commander = present === null ? [] : group("commander").map<MenuEntry>((page) => ({
+    ...page,
+    label: present.name,
+    names: [...page.names, page.label.toLowerCase()],
+    state: present.unsaved ? { label: "Unsaved changes", tone: "waiting" } : undefined,
+  }));
   const invite = facts.hiddenLoaded && !facts.hidden.has("company.members") && !facts.hidden.has("company.invites");
 
   const actions: MenuEntry[] = [
@@ -290,14 +298,6 @@ export function buildMenu(facts: MenuFacts): MenuSection[] {
   ];
 
   const view: MenuEntry[] = [
-    ...PERSONA_IDS.map((id) => ({
-      key: `persona:${id}`,
-      label: `${PERSONAS[id].name} view`,
-      names: [PERSONAS[id].name.toLowerCase(), "persona", "assistant", "voice"],
-      icon: Aperture,
-      action: `persona:${id}` as const,
-      selected: facts.persona === id,
-    })),
     { key: "action:classic", label: "Classic view", names: ["classic", "original interface", "old interface", "native view"], icon: PanelsTopLeft, action: "classic" },
     ...(company ? [{ key: "action:setup", label: "Setup", names: ["onboarding", "setup wizard", "get started"], icon: Rocket, action: "setup" as const }] : []),
   ];
@@ -323,6 +323,7 @@ export function buildMenu(facts: MenuFacts): MenuSection[] {
   const recent = facts.recentTasks;
 
   const sections: MenuSection[] = [
+    { id: "commander", title: "Above all organizations", column: "pages", entries: commander },
     { id: "actions", title: "Actions", column: "pages", entries: actions },
     { id: "main", title: "Go to", column: "pages", entries: group("main") },
     { id: "work", title: "Work", column: "pages", entries: group("work") },
@@ -370,8 +371,8 @@ export function buildMenu(facts: MenuFacts): MenuSection[] {
       more: { key: "more:projects", label: "All projects", names: [], to: "/projects" },
     },
   ];
-  // The pages a company owns mean nothing before there is one.
-  if (!company) return sections.filter((section) => ["account", "view", "appearance", "switch"].includes(section.id));
+  // The pages a company owns mean nothing before there is one; the commander belongs to none.
+  if (!company) return sections.filter((section) => ["commander", "account", "view", "appearance", "switch"].includes(section.id));
   return sections;
 }
 

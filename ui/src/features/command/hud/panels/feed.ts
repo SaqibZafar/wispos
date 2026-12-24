@@ -45,6 +45,8 @@ interface Known {
 export function feedSubject(event: Pick<ActivityEvent, "action" | "entityType" | "details">, known: Known = {}): string | null {
   const { details } = event;
   if (event.action === "approval.approved" || event.action === "approval.rejected") return known.title ?? "a request";
+  // Their words name the organization already: "updated organization".
+  if (event.action === "company.created" || event.action === "company.updated") return text(details?.name);
   return known.title
     ?? text(details?.issueTitle) ?? text(details?.title) ?? text(details?.name) ?? text(details?.routineTitle)
     ?? UNNAMED[event.entityType] ?? null;

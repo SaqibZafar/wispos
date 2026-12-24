@@ -19,16 +19,19 @@ import { queryKeys } from "@/lib/queryKeys";
 import { Navigate, useNavigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { NotFoundPage } from "@/pages/NotFound";
+import { commanderPath } from "../commander/path";
 import { CommandCore } from "../core/CommandCore";
+import { PERSONAS } from "../contract";
 import { toggleCommandMenu } from "../menu/menu-store";
 import { useCommandPreferences } from "../preferences";
 import { Briefing, Caption, Notice } from "./Caption";
 import { CommandBar } from "./CommandBar";
 import { Contained } from "./Contained";
+import { isLong, Suggestions } from "./Exchange";
+import { useMakeRoom } from "./make-room";
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { AgentsPanel } from "./panels/AgentsPanel";
 import { AttentionPanel } from "./panels/AttentionPanel";
-import { ConversationPanel } from "./panels/ConversationPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
 import { TasksPanel } from "./panels/TasksPanel";
 import { blockingIds, useCrew, useRequests } from "./queries";
@@ -36,9 +39,9 @@ import { agentSetupOptions } from "./setup-options";
 import { interfaceSettingsPath, TopBar } from "./TopBar";
 import { useCorePulse } from "./use-core-pulse";
 import { useRouteCompany } from "./use-route-company";
+import { useExchange } from "./use-spoken";
 import { getVoiceLevels } from "./voice-store";
 import { AssistantPanel, greeting, SetupPanel } from "./Welcome";
-import { Wires } from "./Wires";
 
 /** The dialogs and notices that Layout mounts for every other page. */
 function Overlays() {
@@ -69,7 +72,6 @@ export default function CommandScreen() {
   const cloud = useCloudInstance();
   const navigate = useNavigate();
   const screen = useRef<HTMLDivElement>(null);
-  const core = useRef<HTMLDivElement>(null);
 
   const company = route.kind === "ready" ? route.company : null;
   const companyId = company?.id ?? null;
@@ -77,6 +79,10 @@ export default function CommandScreen() {
   const blocking = useMemo(() => requests && blockingIds(requests), [requests]);
   const { state, agents } = useCorePulse(companyId, blocking);
   const { query: roster, crew } = useCrew(companyId);
+  const exchange = useExchange();
+  // A long answer, or a question for the operator, needs the room below the core.
+  const crowded = Boolean((exchange?.words && exchange.answer && isLong(exchange.answer.text)) || exchange?.confirmations.length);
+  useMakeRoom(screen, crowded);
 
   useSuppressConnectionBanner();
   useEffect(() => {
@@ -106,30 +112,38 @@ export default function CommandScreen() {
   if (route.kind === "none" && cloud) return <Navigate to="/onboarding" replace />;
 
   const settings = interfaceSettingsPath(company !== null);
+  const { name } = PERSONAS[persona];
   const noAgents = company !== null && crew?.length === 0;
   let caption: ReactNode = null;
   let action: ReactNode = null;
   if (route.kind === "none") {
-    caption = <Notice title={greeting()}>Name your organization and create its first agent. <span>This screen then shows everything your agents do.</span></Notice>;
+    caption = <Notice title={greeting()}>Name your organization and create its first agent. <span>{name} answers already: ask anything below.</span></Notice>;
     action = <button type="button" className="cmd-button" data-primary data-large onClick={() => openOnboarding()}>Start setup</button>;
   } else if (route.kind === "unavailable") {
     caption = <Notice title="Your organizations could not be loaded">WispOS answered, but not with the list.</Notice>;
     action = <button type="button" className="cmd-button" onClick={() => void retryCompanies()}>Try again</button>;
   } else if (noAgents) {
-    caption = <Notice title={`${company.name} has no agents yet`}>Create the first one. It can start on a task right away.</Notice>;
+    caption = <Notice title={`${company.name} has no agents yet`}>Create the first one. It can start on a task right away. <span>{name} answers already: ask anything below.</span></Notice>;
     action = <button type="button" className="cmd-button" data-primary data-large onClick={createFirstAgent}>Create your first agent</button>;
   } else if (company) {
-    caption = <Briefing companyId={company.id} />;
+    caption = <><Briefing company={company} /><Suggestions stopped={company.status === "paused" ? company.name : null} /></>;
   }
 
   return (
     <>
-    <div ref={screen} className={cn("cmd-screen", ANALYTICS_MASK_CLASS)} data-state={state} data-lead={action ? "" : undefined} data-crowded={agents.length > 10 || undefined}>
+    <div
+      ref={screen}
+      className={cn("cmd-screen", ANALYTICS_MASK_CLASS)}
+      data-state={state}
+      data-lead={action ? "" : undefined}
+      data-crowded={agents.length > 10 || undefined}
+      data-make-room={crowded || undefined}
+    >
       <a href="#command-message" className="cmd-skip">Skip to the message field</a>
       <TopBar company={company} />
       <main className="cmd-main" id="main-content" tabIndex={-1}>
         <h1 className="sr-only">{company ? `${company.name}, command` : "Command"}</h1>
-        <div ref={core} className="cmd-core">
+        <div className="cmd-core">
           <Contained>
             <CommandCore persona={persona} state={state} agents={agents} getLevels={getVoiceLevels} quality={quality} onAgentSelect={openAgent} className="cmd-core__view" />
           </Contained>
@@ -138,7 +152,6 @@ export default function CommandScreen() {
           <>
             <div className="cmd-column" data-side="right" key={`right-${company.id}`}>
               <AttentionPanel companyId={company.id} />
-              <ConversationPanel />
               <ActivityPanel companyId={company.id} />
             </div>
             <div className="cmd-column" data-side="left" key={`left-${company.id}`}>
@@ -155,10 +168,9 @@ export default function CommandScreen() {
         ) : null}
       </main>
       <div className="cmd-foot">
-        <Caption action={action}>{caption}</Caption>
-        <CommandBar settings={settings} hasAgents={Boolean(crew?.length)} />
+        <Caption exchange={exchange} conversation={commanderPath(company !== null)} action={action}>{caption}</Caption>
+        <CommandBar settings={settings} />
       </div>
-      <Wires key={companyId ?? route.kind} screen={screen} core={core} />
     </div>
     <Overlays />
     </>

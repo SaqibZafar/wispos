@@ -90,6 +90,25 @@ describe("compact organization layout", () => {
       expect(nodes[0].width).toBe(nodes[0].leader ? geometry.leaderWidth : geometry.memberWidth);
     }
   });
+  it("puts a crown above every root on a small card, and keeps the tiers of the organization below it", () => {
+    const crowned = (roots: OrgNode[]) => [node("commander", roots)];
+    for (const roots of [[node("ceo", [node("cto", [node("engineer")]), node("staff")])], [node("ceo", [node("cto")]), node("independent"), node("lead", [node("report")])], []]) {
+      const result = layoutOrganization(crowned(roots), { width: 1500, height: 900 }, geometry, "commander");
+      const nodes = flatten(result.roots);
+      const crown = result.roots[0];
+      expect(result.roots).toHaveLength(1);
+      expect(crown).toMatchObject({ id: "commander", leader: false, width: geometry.memberWidth, height: geometry.memberHeight });
+      expect(crown.children.map(child => child.id).sort()).toEqual(roots.map(root => root.id).sort());
+      for (const other of nodes.slice(1)) expect(other.y).toBeGreaterThanOrEqual(crown.y + crown.height + geometry.levelGap);
+      expect(routeReportingEdges(result.roots, geometry.gap)).toHaveLength(nodes.length - 1);
+      const plain = new Map(flatten(layoutOrganization(roots, { width: 1500, height: 900 }, geometry).roots).map(n => [n.id, n]));
+      for (const other of nodes.slice(1)) expect({ tier: other.tier, leader: other.leader }).toEqual({ tier: plain.get(other.id)!.tier, leader: plain.get(other.id)!.leader });
+    }
+  });
+  it("does not count the crown as an agent when it decides how roomy a small organization is", () => {
+    const result = layoutOrganization([node("commander", [node("a"), node("b"), node("c"), node("d")])], { width: 2400, height: 1600 }, geometry, "commander");
+    expect(result.maxFitZoom).toBe(geometry.sparseFitZoomMax);
+  });
   it("handles a large roster without revisiting source subtrees quadratically", () => {
     let reads = 0;
     const root = node("root", Array.from({ length: 500 }, (_, i) => node(`agent-${i}`)));

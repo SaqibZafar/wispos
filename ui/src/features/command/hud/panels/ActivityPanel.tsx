@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { deriveProjectUrlKey, type ActivityEvent } from "@paperclipai/shared";
 import { useQueryView } from "@/components/QueryView";
 import { useHasCompanyLiveConnection } from "@/context/LiveUpdatesProvider";
-import { formatActivityVerb } from "@/lib/activity-format";
+import { activityActingThrough, formatActivityVerb } from "@/lib/activity-format";
 import { Link } from "@/lib/router";
 import { Empty, Panel } from "../Panel";
 import { useActivity, useChats, useCrew, useTaskIndex, useUserProfiles } from "../queries";
@@ -27,6 +27,7 @@ function destination(event: ActivityEvent, name: string | null): string | null {
     case "project": return `/projects/${deriveProjectUrlKey(name, event.entityId)}`;
     case "goal": return `/goals/${event.entityId}`;
     case "approval": return `/approvals/${event.entityId}`;
+    case "commander": return "/commander";
     case "heartbeat_run": {
       const agentId = text(event.details?.agentId);
       return agentId && `/agents/${agentId}/runs/${event.entityId}`;
@@ -52,7 +53,7 @@ export function ActivityPanel({ companyId }: { companyId: string }) {
       id="activity"
       title="Activity"
       side="right"
-      order={2}
+      order={1}
       to="/activity"
       linkLabel="Open the full activity log"
       view={view}
@@ -71,7 +72,7 @@ export function ActivityPanel({ companyId }: { companyId: string }) {
           const name = task?.identifier ?? agentMap.get(event.entityId)?.name ?? null;
           const subject = feedSubject(event, { title: task?.title ?? chat?.title ?? runAgent?.name ?? agentMap.get(event.entityId)?.name ?? null });
           const actor = event.actorType === "agent" ? agentMap.get(event.actorId)?.name ?? "An agent"
-            : event.actorType === "user" ? users.get(event.actorId)?.label ?? "Someone"
+            : event.actorType === "user" ? activityActingThrough(event) ?? users.get(event.actorId)?.label ?? "Someone"
               : "WispOS";
           const to = chat?.conversationAgentId ? `/chats/${chat.conversationAgentId}` : destination(event, name);
           const line = (

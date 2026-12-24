@@ -2,7 +2,7 @@ import { Mesh, PlaneGeometry } from "three";
 import type { Layer } from "./engine";
 import { createMaterial, LINES, type CoreUniforms } from "./shared";
 
-/** The light at the very centre: an instrument iris for Jarvis, a molten fissure for Ultron. */
+/** The light at the very centre: an instrument iris for Wisp, a molten fissure for Ultron. */
 
 const HALF = 0.42;
 

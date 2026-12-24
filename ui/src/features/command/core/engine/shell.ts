@@ -5,7 +5,7 @@ import { BODY, createMaterial, LINES, random, type CoreUniforms } from "./shared
 /**
  * Ultron's armour: a cracked crystal shell of solid plates around the light.
  * It is torn open towards the viewer, and the plates near the tear are smaller,
- * hotter and looser. In Jarvis the plates are folded away inside the core.
+ * hotter and looser. In Wisp the plates are folded away inside the core.
  */
 
 const WOUND = new Vector3(0.34, 0.12, 0.93).normalize();

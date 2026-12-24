@@ -8,8 +8,6 @@ import { useTheme } from "@/context/ThemeContext";
 import { useSignOut } from "@/hooks/useSignOut";
 import { extractCompanyPrefixFromPath } from "@/lib/company-routes";
 import { useLocation, useNavigate } from "@/lib/router";
-import type { PersonaId } from "../contract";
-import { updateCommandPreferences } from "../preferences";
 import { setInterfaceMode } from "../hud/interface-switch";
 import { agentSetupOptions } from "../hud/setup-options";
 import { buildMenu, SECTION_LIMITS, type ClassicTheme, type ColumnId, type MenuEntry, type MenuFacts, type MenuSection } from "./menu-entries";
@@ -66,11 +64,6 @@ function useActions(close: () => void, agents: MenuFacts["agents"]) {
   return (entry: MenuEntry) => {
     const action = entry.action;
     if (!action) return;
-    if (action.startsWith("persona:")) {
-      // Choosing a look is not leaving: the menu stays and shows it.
-      updateCommandPreferences({ persona: action.slice("persona:".length) as PersonaId });
-      return;
-    }
     if (action.startsWith("theme:")) {
       setTheme(action.slice("theme:".length) as ClassicTheme);
       return;
@@ -279,7 +272,6 @@ export default function MenuPanel({ part, initialQuery, onClose }: { part: MenuP
         onKeyDown={onKeyDown}
         onFocus={(event) => { const nav = (event.target as HTMLElement).dataset.nav; if (nav) setActive(nav); }}
       >
-        <i className="cmd-menu-panel__lamp" aria-hidden="true" />
         <div className="cmd-menu-head">
           <label className="cmd-menu-filter">
             <Search aria-hidden="true" />

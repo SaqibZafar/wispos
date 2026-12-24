@@ -16,6 +16,8 @@ const FAILED = new Set(["failed", "timed_out"]);
 export function useCorePulse(companyId: string | null, blocking: readonly string[] | null = null): { state: CoreState; agents: CoreAgent[] } {
   const connected = useConnectivity().status === "online";
   const voicePhase = useVoice((voice) => voice?.phase ?? null);
+  const stepRunning = useVoice((voice) => voice?.activity != null);
+  const confirming = useVoice((voice) => voice?.confirmations.some((confirmation) => confirmation.decision === null) ?? false);
   const agents = useCrew(companyId).crew ?? NO_AGENTS;
 
   const [alertAt, setAlertAt] = useState<number | null>(null);
@@ -41,5 +43,5 @@ export function useCorePulse(companyId: string | null, blocking: readonly string
   }, [alertAt]);
 
   const running = agents.filter((agent) => agent.status === "running").length;
-  return { state: coreState({ connected, voicePhase, running, alertAt, now: Date.now() }), agents };
+  return { state: coreState({ connected, voicePhase, stepRunning, confirming, running, alertAt, now: Date.now() }), agents };
 }

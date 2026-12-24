@@ -1363,23 +1363,61 @@ and opens cards directly in Studio. Search, source filtering, scanning, import,
 folder creation and skill creation use the existing collection controllers.
 Studio editor routes and the legacy recency landing keep their own layouts.
 
-## Command interface (Jarvis and Ultron)
+## Command interface (Wisp and Ultron)
 
 The command interface is a second look for the same app: a dark screen around a
 GPU-drawn core, with two personas and local speech. It lives in
 `ui/src/features/command/`. The classic interface is unchanged, and the user can
-change between the two at any time.
+change between the two at any time. The desktop app always starts in the command
+view; classic lasts as long as its window is open.
 
-- **One switch.** `<html data-command="jarvis|ultron">` turns the look on, and the
+- **One switch.** `<html data-command="wisp|ultron">` turns the look on, and the
   boot script in `ui/index.html` sets it before the first paint. Style against that
   attribute. Pages do not ask which persona is on.
+- **The core is the commander.** Wisp or Ultron answers for every organization,
+  and also where there is none yet or it has no agents. Its words appear under the
+  core without a bubble, card or line around them: the operator's words small in
+  `--command-operator`, the answer below, large when it is short and at reading
+  size with its Markdown when it is long. A long answer scrolls inside at most
+  about 38 % of the window. For a long answer or a question for the operator the
+  core moves up and shrinks with a transform to make room, and comes back after.
+  Where even a small core would not fit it fades out; it never passes under the bar.
+  The answer stays at least 12 s after it was spoken, longer for long ones and
+  while it is pointed at or focused; Esc or its close button removes it.
+  Above other pages the bar shows the same parts on a surface of their own.
+- **The operator's word.** Actions that need agreement appear with the answer as
+  a question, its detail and two buttons, "No" and "Yes, do it"; a dangerous one
+  colours its "Yes" with `--command-problem` and says that it cannot be undone. The
+  buttons answer all that are shown; a spoken or typed yes or no answers only what
+  was asked last. They never take the focus by themselves, so a held space bar talks
+  instead of pressing them. All of what the operator agrees to is shown, however
+  long: the questions scroll in a list of their own, long words and paths break, and
+  the two buttons stay in view at every window size, under the core and above other
+  pages.
+- **Persona in the settings only.** Wisp or Ultron is chosen in Interface & voice,
+  nowhere on the screens themselves. The souls and the shared instructions are on
+  the commander's own page, as plain Markdown text: a typed word changes nothing
+  else in the file, not its bullets, escapes or line endings.
+- **No connecting lines.** Nothing leads from the core to the panels or to the
+  agents around it, no ring marks the way the agents take, and no line in the persona's
+  colour runs across the screen: where
+  panels scroll under the caption on a narrow screen, a colourless hairline marks the
+  edge, and the entry you are on (bar, menu, side column, tabs) has a quiet ground
+  instead of a coloured edge. An agent that works glows and sends out soft rings. Each panel has an even
+  edge; when its data changes, that edge glows briefly in the light of the core.
+  Amounts are numbers with small blocks, one for each agent or tenth of the budget,
+  never a bar across the panel.
+  Motion explains and stays short: words rise from the core, the core makes room.
+  Only transform and opacity change, and under reduced motion nothing moves.
 - **Tokens, not copies.** `hud/command-theme.css` gives the existing tokens a value
   for each persona, so a page that follows the token rule needs no work of its own.
   Give a new color token a value there too. `--command-accent` marks the machine
   and what is live, `--command-operator` marks the user and what waits for them.
   Problems keep a color of their own, because Ultron's accent is red.
 - **One bar above every page.** It replaces the classic sidebar and holds the menu,
-  the question field and the way to classic. The page keeps its own toolbar below
+  the question field, full screen (also F11) and the way to classic, an icon like
+  the settings gear. On the command screen it has no line below it; above a page a
+  quiet, colourless hairline separates the two. The page keeps its own toolbar below
   it. A page with a sidebar of its own, such as settings, shows it in a column that
   folds away.
 - **Everything is in the menu.** `menu/destinations.ts` lists the pages, and the

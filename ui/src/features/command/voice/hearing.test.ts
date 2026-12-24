@@ -13,14 +13,17 @@ describe("Hearing", () => {
   let isOpen: boolean;
   let micLevel: number;
   let speech: HearingHost["speech"];
+  let asked: boolean;
   let hearing: Hearing;
   const problems = vi.fn();
+  const changed = vi.fn();
   const wait = (milliseconds: number) => vi.advanceTimersByTimeAsync(milliseconds);
   const final = (text: string): Heard => ({ type: "final", text, sttMs: 100 });
 
   beforeEach(async () => {
     vi.useFakeTimers();
     problems.mockClear();
+    asked = false;
     sent = [];
     commands = [];
     isOpen = false;
@@ -29,8 +32,8 @@ describe("Hearing", () => {
     open = vi.fn(async () => isOpen = true);
     const host: HearingHost = {
       send: (request: EngineRequest) => sent.push(request.type === "listen" ? request.mode : request.type) > 0,
-      speech, persona: () => "jarvis", busy: () => false, micLevel: () => micLevel, onChange: vi.fn(),
-      onCommand: (text) => { commands.push(text); },
+      speech, persona: () => "wisp", busy: () => false, expectsAnswer: () => asked, micLevel: () => micLevel, onChange: changed,
+      onCommand: (text, named) => { commands.push(named ? text : `${text} [without the name]`); },
       onStop: () => { commands.push("[stop]"); },
       onAttention: () => { commands.push("[attention]"); },
       onNotHeard: () => { commands.push("[not heard]"); },
@@ -126,9 +129,9 @@ describe("Hearing", () => {
     expect(hearing).toMatchObject({ partial: "", listening: false });
     hearing.receive({ type: "no-speech" });
     hearing.receive({ type: "speech-start" });
-    hearing.receive({ type: "partial", text: "jarvis what" });
-    expect(hearing).toMatchObject({ partial: "Jarvis what", listening: true, attending: true });
-    hearing.receive(final("Jarvis, what needs me?"));
+    hearing.receive({ type: "partial", text: "wisp what" });
+    expect(hearing).toMatchObject({ partial: "Wisp what", listening: true, attending: true });
+    hearing.receive(final("Wisp, what needs me?"));
     expect(commands).toEqual(["What needs me?"]);
     expect(hearing.attending).toBe(false);
   });
@@ -147,7 +150,7 @@ describe("Hearing", () => {
       await wait(600);
       expect(speech.cancel).toHaveBeenCalledTimes(1);
       hearing.receive(final("Which ones are they?"));
-      expect(commands).toEqual(["Which ones are they?"]);
+      expect(commands).toEqual(["Which ones are they? [without the name]"]);
     });
 
     it("goes on speaking over an echo, which fades with the speech", async () => {
@@ -199,17 +202,151 @@ describe("Hearing", () => {
     });
   });
 
+  describe("after only the name", () => {
+    beforeEach(async () => {
+      hearing.configure(true, null);
+      await wait(0);
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Hey Wisp."));
+    });
+
+    it("takes what follows a short pause as the request, and does not talk over it", async () => {
+      expect(hearing.listening).toBe(true);
+      await wait(200);
+      hearing.receive({ type: "speech-start" });
+      hearing.receive({ type: "partial", text: "What needs" });
+      expect(hearing.partial).toBe("What needs");
+      await wait(1_500);
+      hearing.receive(final("What needs me today?"));
+      await wait(5_000);
+      expect(commands).toEqual(["What needs me today?"]);
+    });
+
+    it("answers when nobody goes on", async () => {
+      expect(commands).toEqual([]);
+      await wait(500);
+      expect(commands).toEqual(["[attention]"]);
+      await wait(5_000);
+      expect(commands).toEqual(["[attention]"]);
+    });
+
+    it("answers when what follows is no more than a cough", async () => {
+      await wait(200);
+      hearing.receive({ type: "speech-start" });
+      await wait(1_000);
+      expect(commands).toEqual([]);
+      hearing.receive({ type: "no-speech" });
+      expect(commands).toEqual(["[attention]"]);
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Hmm."));
+      expect(commands).toEqual(["[attention]"]);
+    });
+
+    it("goes back to sleep without a word when the call is taken back", async () => {
+      await wait(200);
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Never mind."));
+      expect(hearing).toMatchObject({ listening: false, attending: false });
+      await wait(5_000);
+      expect(commands).toEqual([]);
+    });
+
+    it("says nothing any more once the button is pressed", async () => {
+      hearing.press();
+      await wait(1_000);
+      expect(commands).toEqual([]);
+    });
+
+    it("lets nothing begin to speak before it has answered, and tells when it has", async () => {
+      expect(hearing.attending).toBe(true);
+      await wait(300);
+      changed.mockClear();
+      await wait(200);
+      expect(commands).toEqual(["[attention]"]);
+      expect(hearing.attending).toBe(false);
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it("tells when a call is over without an answer, too", () => {
+      changed.mockClear();
+      hearing.closeConversation();
+      expect(hearing.attending).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a yes to the question that waits, and no other", async () => {
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Yes."));
+      expect(commands).toEqual(["[attention]"]);
+      asked = true;
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Hey Wisp."));
+      hearing.receive({ type: "speech-start" });
+      hearing.receive(final("Yes."));
+      expect(commands).toEqual(["[attention]", "Yes."]);
+    });
+
+    it("does not answer after a long noise, when the call is long past", async () => {
+      await wait(200);
+      hearing.receive({ type: "speech-start" });
+      await wait(9_000);
+      hearing.receive({ type: "no-speech" });
+      expect(commands).toEqual([]);
+    });
+
+    it("forgets the call when the microphone goes away", async () => {
+      await wait(200);
+      hearing.receive({ type: "speech-start" });
+      open.mockRejectedValue(new MicrophoneError("missing", null));
+      isOpen = false;
+      microphone.onLost();
+      await wait(600);
+      expect(problems).toHaveBeenCalledExactlyOnceWith("missing");
+      open.mockImplementation(async () => isOpen = true);
+      hearing.retry();
+      await wait(0);
+      hearing.receive({ type: "speech-start" });
+      hearing.receive({ type: "no-speech" });
+      expect(commands).toEqual([]);
+    });
+  });
+
   it("lets nothing begin to speak while somebody may be answering", async () => {
     hearing.configure(true, null);
     await wait(0);
     hearing.receive({ type: "speech-start" });
     expect(hearing.attending).toBe(false);
     hearing.receive({ type: "no-speech" });
-    hearing.openConversation(false);
+    hearing.openConversation();
     hearing.receive({ type: "speech-start" });
     expect(hearing.attending).toBe(true);
     hearing.receive({ type: "no-speech" });
     expect(hearing.attending).toBe(false);
+  });
+
+  it("goes on waiting for an answer after words without the name, which may have been meant for somebody else", async () => {
+    hearing.configure(true, null);
+    await wait(0);
+    asked = true;
+    hearing.openConversation();
+    await wait(2_000);
+    hearing.receive({ type: "speech-start" });
+    hearing.receive(final("Pass me the salt, please."));
+    expect(commands).toEqual(["Pass me the salt, please. [without the name]"]);
+    expect(hearing.listening).toBe(true);
+    await wait(2_000);
+    hearing.receive({ type: "speech-start" });
+    hearing.receive(final("Yes."));
+    expect(commands.at(-1)).toBe("Yes. [without the name]");
+    // Nothing prolongs the time.
+    await wait(4_100);
+    expect(hearing.listening).toBe(false);
+
+    hearing.openConversation();
+    hearing.receive({ type: "speech-start" });
+    hearing.receive(final("Wisp, what needs me?"));
+    expect(commands.at(-1)).toBe("What needs me?");
+    expect(hearing.listening).toBe(false);
   });
 
   it("stops waiting for words that never come", async () => {

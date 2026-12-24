@@ -52,6 +52,7 @@ import { cn } from "../lib/utils";
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu";
+import { CommanderNavItem } from "@/features/command/commander/CommanderNavItem";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
 
 const CoordinatorSidebar = lazy(() =>
@@ -190,6 +191,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             <SquarePen className="h-4 w-4 shrink-0" />
             <span className="truncate">New Task</span>
           </button>
+          <CommanderNavItem />
           <SidebarNavItem to="/search" label="Search" icon={Search} />
           {responsibilitiesHome ? (
             <>

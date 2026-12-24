@@ -9,6 +9,7 @@ import { CompanySettingsSidebar } from "./CompanySettingsSidebar";
 import { CompanySettingsSidebar as ProductionCompanySettingsSidebar } from "./CompanySettingsSidebar.production";
 import { sidebarBadgesApi, sidebarBadgesJoinsQueryKey } from "@/api/sidebarBadges";
 import { pluginsApi } from "@/api/plugins";
+import { commanderApi } from "@/api/commander";
 import { api } from "@/api/client";
 import { queryKeys } from "@/lib/queryKeys";
 
@@ -40,6 +41,10 @@ vi.mock("@/hooks/useHiddenSettings", () => ({
 
 vi.mock("@/plugins/slots", () => ({
   usePluginSlots: () => ({ slots: [] }),
+}));
+
+vi.mock("@/api/commander", () => ({
+  commanderApi: { state: vi.fn(async () => ({ unavailable: null })) },
 }));
 
 vi.mock("@/api/plugins", () => ({
@@ -87,6 +92,44 @@ describe("CompanySettingsSidebar", () => {
 
     const back = Array.from(container.querySelectorAll("a")).find(link => link.textContent?.trim() === label);
     expect(back?.getAttribute("href")).toBe("/ACME/chats");
+  });
+
+  it("offers the commander's page beside Interface & voice, under the persona's name", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ joinRequests: 0 });
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={["/ACME/company/settings"]}>
+            <CompanySettingsSidebar />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const links = Array.from(container.querySelectorAll("a"));
+    const labels = links.map(link => link.textContent?.trim());
+    expect(links.find(link => link.textContent?.trim() === "Wisp")?.getAttribute("href")).toBe("/ACME/commander");
+    expect(labels.indexOf("Wisp")).toBe(labels.indexOf("Interface & voice") + 1);
+  });
+
+  it("offers the commander's page while its state is on its way, and takes it away where there is none", async () => {
+    let answer = (_state: { unavailable: "not_local" }) => {};
+    vi.spyOn(api, "get").mockResolvedValue({ joinRequests: 0 });
+    vi.mocked(commanderApi.state).mockReturnValueOnce(new Promise((resolve) => { answer = resolve as typeof answer; }) as ReturnType<typeof commanderApi.state>);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={["/ACME/company/settings"]}>
+            <CompanySettingsSidebar />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const commanderLink = () => container.querySelector('a[href="/ACME/commander"]');
+    expect(commanderLink()).not.toBeNull();
+    await act(async () => answer({ unavailable: "not_local" }));
+    await vi.waitFor(() => expect(commanderLink()).toBeNull());
   });
 
   it.each([

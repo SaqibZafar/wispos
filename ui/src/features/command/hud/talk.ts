@@ -7,6 +7,7 @@ import {
 } from "@/lib/keyboardShortcuts";
 import { getCommandPreferences } from "../preferences";
 import { setInterfaceMode } from "./interface-switch";
+import { closeExchange } from "./use-spoken";
 import { getVoice } from "./voice-store";
 
 /** Shorter presses are a click, or on ordinary pages the space bar's usual scroll. */
@@ -41,7 +42,8 @@ function scrollPageDown() {
 /**
  * Hold Space (when not typing) or Ctrl+Space to talk. On the command screen
  * Space talks at once and Esc is Stop; elsewhere a tap still scrolls the page,
- * and Esc only silences. An open menu or dialog has Esc first.
+ * and Esc only silences. Once nothing is said or worked on, Esc closes the
+ * answer. An open menu or dialog has Esc first.
  */
 export function useTalkKeys(onCommandScreen: boolean) {
   useEffect(() => {
@@ -68,11 +70,14 @@ export function useTalkKeys(onCommandScreen: boolean) {
       if (event.key === "Escape") {
         // The full menu and any other dialog, modal or not, close first.
         if (event.defaultPrevented || document.querySelector("[role='dialog']") || hasBlockingShortcutDialog() || hasOpenShortcutPopoverOrMenu()) return;
-        const working = voice.phase !== "idle" || (onCommandScreen && voice.background.length > 0);
-        if (!working) return;
-        event.preventDefault();
-        if (onCommandScreen) voice.interrupt();
-        else voice.silence();
+        const working = voice.phase !== "idle" || (onCommandScreen && voice.working);
+        if (working) {
+          event.preventDefault();
+          if (onCommandScreen) voice.interrupt();
+          else voice.silence();
+        } else if (closeExchange()) {
+          event.preventDefault();
+        }
         return;
       }
       if (event.code !== "Space") return;

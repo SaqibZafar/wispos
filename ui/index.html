@@ -59,12 +59,24 @@
       // Command interface (ui/src/features/command): dress the page before the
       // first paint. It is always dark; the saved theme above stays untouched.
       (() => {
+        const key = "wispos.command-interface";
         let saved = null;
         try {
-          saved = JSON.parse(window.localStorage.getItem("wispos.command-interface"));
+          saved = JSON.parse(window.localStorage.getItem(key));
+          // Each start of the desktop app opens the command view, however it was
+          // left; a reload or another window of the same start keeps the choice.
+          // The id's key starts with the preferences' key, so sign-out keeps it too.
+          const startId = window.wisposDesktop?.startId;
+          if (typeof startId === "string" && window.localStorage.getItem(`${key}.start-id`) !== startId) {
+            if (saved?.interfaceMode === "classic") {
+              saved = { ...saved, interfaceMode: "command" };
+              window.localStorage.setItem(key, JSON.stringify(saved));
+            }
+            window.localStorage.setItem(`${key}.start-id`, startId);
+          }
         } catch {}
         if (saved?.interfaceMode === "classic") return;
-        const persona = saved?.persona === "ultron" ? "ultron" : "jarvis";
+        const persona = saved?.persona === "ultron" ? "ultron" : "wisp";
         const root = document.documentElement;
         root.dataset.command = persona;
         root.classList.add("dark");

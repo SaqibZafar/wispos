@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planReply, speechSentences, SpokenLedger } from "./speech-text";
+import { planReply, sayWhileWriting, speechSentences, SpokenLedger } from "./speech-text";
 
 describe("speechSentences", () => {
   it("splits sentences without being fooled by abbreviations, numbers or versions", () => {
@@ -80,5 +80,25 @@ describe("planReply", () => {
     expect(planReply(sentences(2), ledger, false).speak).toEqual([]);
     expect(planReply(sentences(3), ledger, true)).toEqual({ speak: ["Sentence 3."], more: false });
     expect(planReply(sentences(8), ledger, true)).toEqual({ speak: ["Sentence 3.", "Sentence 4."], more: true });
+  });
+});
+
+describe("sayWhileWriting", () => {
+  const speak = (text: string, ledger: SpokenLedger) => {
+    const said = sayWhileWriting(text, ledger);
+    said.forEach((sentence) => ledger.add(sentence));
+    return said;
+  };
+
+  it("speaks each sentence once, as soon as it is complete", () => {
+    const ledger = new SpokenLedger();
+    expect(speak("Two tasks are", ledger)).toEqual([]);
+    expect(speak("Two tasks are blocked. Both wait", ledger)).toEqual(["Two tasks are blocked."]);
+    expect(speak("Two tasks are blocked. Both wait for you. ", ledger)).toEqual([]);
+    expect(speak("Two tasks are blocked. Both wait for you. Shall", ledger)).toEqual(["Both wait for you."]);
+  });
+
+  it("stops after the first few sentences of a long answer", () => {
+    expect(speak("One. Two. Three. Four. Five. Six. Seven. ", new SpokenLedger())).toEqual(["One.", "Two.", "Three.", "Four."]);
   });
 });

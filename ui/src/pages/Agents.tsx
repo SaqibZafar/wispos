@@ -24,6 +24,7 @@ import { EmptyState } from "../components/EmptyState";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, useQueryView } from "../components/QueryView";
 import { OrgChart } from "./OrgChart";
+import { usePresentCommander } from "@/features/command/commander/use-commander";
 import { relativeTime, cn, agentRouteRef, agentUrl } from "../lib/utils";
 import type { OrgChartActions } from "../components/OrgChartControls";
 import { AgentsToolbar } from "../components/AgentsToolbar";
@@ -316,6 +317,10 @@ export function Agents({ initialView = "list" }: { initialView?: AgentsView } = 
   // Keep hierarchy placement stable while search/filter only changes card emphasis.
   const visibleOrg = useMemo(() => filterOrgTree(orgTree ?? [], "all", builtInAgentIds), [orgTree, builtInAgentIds]);
   const matchingAgentIds = useMemo(() => new Set(filtered.map(agent => agent.id)), [filtered]);
+  // The commander stands above every organization, so the chart shows it even before there are agents.
+  const commanderName = usePresentCommander();
+  // The commander stands above the agents; with no agent yet, the invitation to create one comes first.
+  const showsChart = visibleOrg.length > 0 || (commanderName !== null && orgTree !== undefined && (agents?.length ?? 0) > 0);
 
   if (!selectedCompanyId) {
     return <EmptyState icon={Bot} message="Select an organization to view agents." />;
@@ -424,7 +429,7 @@ export function Agents({ initialView = "list" }: { initialView?: AgentsView } = 
       effectiveView === "org" && "agents-org-surface h-full min-h-0",
     )}>
       <div className={effectiveView === "org" ? "agents-org-toolbar" : undefined}>
-        <AgentsToolbar orgActions={visibleOrg.length ? chartActions : undefined} orgControlsRef={setOrgControlsContainer} query={query} onQueryChange={setQuery} view={effectiveView} onViewChange={setView}
+        <AgentsToolbar orgActions={showsChart ? chartActions : undefined} orgControlsRef={setOrgControlsContainer} query={query} onQueryChange={setQuery} view={effectiveView} onViewChange={setView}
           hideViewToggle={forceListView} onNewAgent={openNewAgent}
           filters={<AgentRosterFilters {...rosterFilters} count={filtered.length} compact />} />
       </div>
@@ -469,11 +474,11 @@ export function Agents({ initialView = "list" }: { initialView?: AgentsView } = 
 
 
       {/* Org chart view */}
-      {effectiveView === "org" && visibleOrg.length > 0 && (
-        <OrgChart embedded actionsRef={chartActionsRef} controlsContainer={orgControlsContainer} orgTree={visibleOrg} agents={agents ?? []} matchingAgentIds={query.trim() || rosterFilters.activeCount ? matchingAgentIds : undefined} />
+      {effectiveView === "org" && showsChart && (
+        <OrgChart embedded actionsRef={chartActionsRef} controlsContainer={orgControlsContainer} orgTree={visibleOrg} agents={agents ?? []} matchingAgentIds={query.trim() || rosterFilters.activeCount ? matchingAgentIds : undefined} commanderName={commanderName} />
       )}
 
-      {effectiveView === "org" && orgTree && orgTree.length === 0 && (
+      {effectiveView === "org" && orgTree && orgTree.length === 0 && !commanderName && (
         <p className="text-sm text-muted-foreground text-center py-8">
           No organizational hierarchy defined.
         </p>

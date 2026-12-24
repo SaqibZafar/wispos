@@ -7,7 +7,7 @@ import type { CoreLevels, VoiceAssistant, VoiceAvailability } from "../contract"
  */
 let assistant: VoiceAssistant | null = null;
 let failed = false;
-/** When the current exchange began, and when the last one ended. */
+/** When the assistant last became busy, and the last moment it was busy or wrote something. */
 let busySince = 0;
 let quietSince = 0;
 let demand = 0;
@@ -18,12 +18,22 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
+const isBusy = (voice: VoiceAssistant | null) =>
+  voice !== null && (voice.phase !== "idle" || voice.working || voice.turns[voice.turns.length - 1]?.live === true);
+const newest = (voice: VoiceAssistant | null) => {
+  const turn = voice?.turns[voice.turns.length - 1];
+  return turn ? `${turn.id}\n${turn.text}` : "";
+};
+
 export function publishVoice(next: VoiceAssistant | null) {
   if (next === assistant) return;
-  const wasIdle = (assistant?.phase ?? "idle") === "idle";
-  const isIdle = (next?.phase ?? "idle") === "idle";
-  if (wasIdle && !isIdle) busySince = Date.now();
-  if (!wasIdle && isIdle) quietSince = Date.now();
+  const was = isBusy(assistant);
+  const is = isBusy(next);
+  const now = Date.now();
+  if (!was && is) busySince = now;
+  // An answer that arrives without a busy phase, such as one written at once, starts its hold too;
+  // what the first view brings was said before this page.
+  if (was || is || (assistant !== null && newest(next) !== "" && newest(next) !== newest(assistant))) quietSince = now;
   assistant = next;
   emit();
 }
@@ -42,6 +52,9 @@ export function useVoice<T>(select: (voice: VoiceAssistant | null) => T): T {
   const read = () => select(assistant);
   return useSyncExternalStore(subscribe, read, read);
 }
+
+/** A request is still worked on while nobody waits for its answer any more: it can be stopped from the bar. */
+export const useUnattendedWork = () => useVoice((voice) => voice !== null && voice.working && voice.phase === "idle" && !voice.stopping);
 
 /** Adds what the assistant cannot say itself: its code is still on the way, or cannot run. */
 export type VoiceStatus = VoiceAvailability | "failed";

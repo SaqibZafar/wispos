@@ -158,3 +158,7 @@ export function planReply(sentences: readonly string[], ledger: SpokenLedger, co
   if (complete && fresh.length <= room + 1) return { speak: fresh, more: false };
   return { speak: fresh.slice(0, room), more: complete };
 }
+
+/** What can be said already of an answer that is still being written: each sentence once it is complete. */
+export const sayWhileWriting = (markdown: string, ledger: SpokenLedger): string[] =>
+  planReply(speechSentences(markdown, false), ledger, false).speak;

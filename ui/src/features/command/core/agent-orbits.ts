@@ -27,7 +27,7 @@ const TAU = Math.PI * 2;
 const PACE = 0.03;
 
 /** World units; the core has radius 1. Wide ellipses that lean the same way, like one system. */
-export const ORBITS: readonly Orbit[] = [
+const ORBITS: readonly Orbit[] = [
   { radius: 1.92, stretch: 1.13, incline: 17 * RAD, azimuth: -5 * RAD },
   { radius: 2.04, stretch: 1.24, incline: 17 * RAD, azimuth: 3 * RAD },
   { radius: 2.16, stretch: 1.36, incline: 17 * RAD, azimuth: -2 * RAD },

@@ -13,8 +13,7 @@ const dialogs = vi.hoisted(() => ({ openNewIssue: vi.fn(), openNewAgent: vi.fn()
 const togglePin = vi.hoisted(() => vi.fn());
 
 const FACTS: MenuFacts & { userId: string; togglePin: typeof togglePin; pinError: null } = {
-  company: COMPANY, companies: [COMPANY], flags: {}, hidden: new Set(), hiddenLoaded: true, hosted: false, signedIn: true,
-  persona: "jarvis",
+  commander: { name: "Wisp", unsaved: false }, company: COMPANY, companies: [COMPANY], flags: {}, hidden: new Set(), hiddenLoaded: true, hosted: false, signedIn: true,
   counts: { unreadChats: 0, decisions: 0, inbox: 0, failedRuns: 0, approvals: 0, joinRequests: 0, liveRuns: 0 },
   agents: [], projects: [], recentTasks: [], pins: [], pinnedTasks: [], canPin: true,
   pluginSettingsPages: [], systemPlugins: [], profilePath: "/u/me",
@@ -111,6 +110,18 @@ describe("MenuPanel", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("finds the commander's page by what people call it, and the persona only in Interface & voice", () => {
+    open();
+    expect(container.querySelector('[data-entry^="persona:"]')).toBeNull();
+    type("ultron");
+    expect(entry("page:commander")).not.toBeNull();
+    expect(entry("page:interface")).not.toBeNull();
+    type("soul");
+    expect(entry("page:commander").dataset.best).toBeDefined();
+    press("Enter", field());
+    expect(path).toBe("/ACM/commander");
+  });
+
   it("offers the search page when nothing matches", () => {
     open();
     type("zzqx plan");
@@ -155,7 +166,7 @@ describe("MenuPanel", () => {
     open();
     press("ArrowDown", field());
     const first = document.activeElement as HTMLElement;
-    expect(first.dataset.entry).toBe("page:command");
+    expect(first.dataset.entry).toBe("page:commander");
     expect(first.tabIndex).toBe(0);
     press("End");
     expect(document.activeElement).not.toBe(first);

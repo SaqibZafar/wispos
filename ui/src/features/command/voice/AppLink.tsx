@@ -1,30 +1,22 @@
-import { useContext, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useContext, useEffect, useLayoutEffect } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAccountIdentity } from "@/api/companies-query";
 import { describeError } from "@/api/errors";
-import { usePrimaryAgentPresentation } from "@/components/primary-agent/PrimaryAgentPresentation";
 import { VoiceCallContext } from "@/components/voice/VoiceCallContext";
 import { useCompany } from "@/context/CompanyContext";
 import { useDialogActions } from "@/context/DialogContext";
-import { useCompanyLiveEvent, useHasCompanyLiveConnection } from "@/context/LiveUpdatesProvider";
-import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { companyAgentsQuery } from "@/lib/company-agents-query";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
-import { isAgentTaskTarget } from "@/lib/company-members";
 import { useNavigate } from "@/lib/router";
 import { agentUrl, projectUrl } from "@/lib/utils";
 import { experimentalSettingsQueryOptions } from "@/api/companies-query";
 import type { HealthStatus } from "@/api/health";
 import { queryKeys } from "@/lib/queryKeys";
-import { setAttendedChats } from "../attended-chats";
 import { agentSetupOptions } from "../hud/setup-options";
 import { isDestinationAvailable, type Destination } from "../menu/destinations";
 import { openCommandMenu } from "../menu/menu-store";
 import { getCommandPreferences, useCommandPreferences } from "../preferences";
 import type { Assistant } from "./assistant";
-import { readStatus, readWaiting } from "./brain/app-data";
-import { markAnswerRead, refreshChat } from "./brain/chat-gateway";
-import { ReplyFollower } from "./brain/ReplyFollower";
 import { plainText } from "./logic/words";
 
 /** The command palette listens for its own shortcut, so asking for it is pressing that. */
@@ -75,35 +67,23 @@ export function AppLink({ assistant }: { assistant: Assistant }) {
     companies, selectedCompany, setSelectedCompanyId, loading: companiesLoading, companyListUnavailable, error: companiesError,
   } = useCompany();
   const companyId = selectedCompany?.id ?? null;
-  const primary = usePrimaryAgentPresentation(companyId);
   const { data: roster } = useQuery({ ...companyAgentsQuery(companyId ?? ""), enabled: companyId !== null });
   const { userId } = useAccountIdentity();
-  const { userId: viewerId } = useResolvedViewerId();
-  const liveEvents = useHasCompanyLiveConnection(companyId);
   const call = useContext(VoiceCallContext);
   const preferences = useCommandPreferences();
-  const followedRuns = useSyncExternalStore(assistant.followedRuns.subscribe, assistant.followedRuns.get);
-
-  const agent = primary?.primaryAgent;
-  const hasAgents = roster?.some(isAgentTaskTarget) ?? false;
 
   useLayoutEffect(() => assistant.setApp({
     accountId: userId,
     company: selectedCompany && { id: selectedCompany.id, name: selectedCompany.name },
-    agent: agent ? { id: agent.id, name: agent.name, paused: agent.status === "paused" } : null,
-    hasAgents,
-    loading: companiesLoading || (companyId !== null && (!primary || primary.loading === true)),
-    problem: companyListUnavailable ? describeError(companiesError).body : primary?.error ?? null,
-    liveEvents,
+    loading: companiesLoading,
+    problem: companyListUnavailable ? describeError(companiesError).body : null,
     microphoneInUse: call?.active ?? false,
-    readStatus: () => readStatus(client, companyId ?? ""),
-    readWaiting: () => readWaiting(client, companyId ?? "", viewerId),
+    place: () => window.location.pathname,
     open: (path) => navigate(path),
     back: () => navigate(-1),
     openSetup: () => openOnboarding(companyId ? agentSetupOptions(companyId, roster) : {}),
-    messageSent: (target, chatId) => refreshChat(client, userId, target, chatId),
-    isWatched: () => document.visibilityState === "visible" && document.hasFocus(),
-    answerRead: (target, chatId, commentId) => void markAnswerRead(client, userId, target, chatId, commentId),
+    // An answer may also have changed a file: the remember tool writes MEMORY.md.
+    commanderChanged: () => void client.invalidateQueries({ queryKey: queryKeys.commander.all }),
     canOpen: (destination) => canOpen(client, destination),
     openMenu: openCommandMenu,
     openDialog: (what) => ({
@@ -123,19 +103,11 @@ export function AppLink({ assistant }: { assistant: Assistant }) {
 
   useLayoutEffect(() => assistant.configure(), [assistant, preferences]);
 
-  useCompanyLiveEvent(assistant.receiveLiveEvent);
-
-  useEffect(() => {
-    setAttendedChats(assistant.attends);
-    return () => setAttendedChats(null);
-  }, [assistant]);
-
   useEffect(() => {
     const { mediaDevices } = navigator;
     mediaDevices?.addEventListener("devicechange", assistant.devicesChanged);
     return () => mediaDevices?.removeEventListener("devicechange", assistant.devicesChanged);
   }, [assistant]);
 
-  return followedRuns.map(({ companyId: owner, run }) =>
-    <ReplyFollower key={run.id} companyId={owner} run={run} onTranscript={assistant.receiveTranscript} />);
+  return null;
 }

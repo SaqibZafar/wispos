@@ -110,6 +110,11 @@ const ACTIVITY_ROW_VERBS: Record<string, string> = {
   "company.archived": "archived",
   "company.reactivated": "reactivated",
   "company.budget_updated": "updated budget for",
+  "company.emergency_stopped": "stopped all work in",
+  "company.emergency_resumed": "resumed work in",
+  "budget.policy_upserted": "changed a budget",
+  "commander.settings_updated": "changed how the commander thinks",
+  "commander.conversation_restarted": "started a fresh conversation with the commander",
   "adapter.host_login_started": "started a sign-in on this PC",
   "adapter.host_login_code_submitted": "entered a sign-in code on this PC",
   "adapter.host_login_cancelled": "cancelled a sign-in on this PC",
@@ -241,6 +246,11 @@ function formatToolLabel(details: ActivityDetails): string {
   const title = readText(details?.toolTitle);
   if (!name) return title ?? "an app action";
   return googleWorkspaceToolTitle(name, title) ?? name.replace(/[._-]+/g, " ");
+}
+
+/** Who acted with the person's authority, when it was the commander: "Ultron". Null when the person acted. */
+export function activityActingThrough(event: { actorType: string; details?: ActivityDetails }): string | null {
+  return event.actorType === "user" ? readText(event.details?.actingThrough) : null;
 }
 
 export function formatActivityEntityLabel(entityType: string, details?: Record<string, unknown> | null): string {
@@ -509,6 +519,13 @@ function formatStructuredIssueChange(input: {
   return null;
 }
 
+const COMMANDER_FILES: Record<string, string> = {
+  "wisp/SOUL.md": "Wisp's soul",
+  "ultron/SOUL.md": "Ultron's soul",
+  "AGENTS.md": "the commander's instructions",
+  "MEMORY.md": "the commander's memory",
+};
+
 export function formatActivityVerb(
   action: string,
   details?: Record<string, unknown> | null,
@@ -540,6 +557,11 @@ export function formatActivityVerb(
   }
 
   if (action === "agent.hire_created" && details?.requiresApproval === true) return "asked to hire";
+
+  if (action === "commander.file_updated" || action === "commander.file_restored") {
+    const file = COMMANDER_FILES[readText(details?.file) ?? ""] ?? "a file of the commander";
+    return action === "commander.file_restored" ? `restored an earlier version of ${file}` : `changed ${file}`;
+  }
 
   const outcomeLabel = formatInteractionOutcomeLabel(action, details);
   if (outcomeLabel) return `${outcomeLabel} on`;

@@ -148,6 +148,7 @@ const JoinRequestQueue = lazy(() => import("./pages/JoinRequestQueue").then((mod
 
 const CompanyExport = lazy(() => import("./pages/CompanyExport").then((module) => ({ default: module.CompanyExport })));
 const InterfaceSettings = lazy(() => import("./features/command/hud/InterfaceSettings").then((module) => ({ default: module.InterfaceSettings })));
+const CommanderPage = lazy(() => import("./features/command/commander/CommanderPage").then((module) => ({ default: module.CommanderPage })));
 
 const ProductionAgents = lazy(() => import("./pages/Agents.production").then((module) => ({ default: module.Agents })));
 const ProductionRoutines = lazy(() => import("./pages/Routines.production").then((module) => ({ default: module.Routines })));
@@ -286,6 +287,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
         <Route path="company/settings/instance/adapters" element={<AdapterManager />} />
       </Route>
       <Route path="company/settings/interface" element={<InterfaceSettings />} />
+      <Route path="commander" element={<CommanderPage />} />
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
       <Route path="skills/sources/:sourceId" element={<SkillSources />} />
@@ -876,6 +878,9 @@ export function App() {
           <Route path="instance" element={<LegacySettingsRedirect />} />
           <Route path="instance/settings" element={<LegacySettingsRedirect />} />
           <Route path="instance/settings/interface" element={<InterfaceSettings standalone />} />
+          {/* The commander belongs to no organization: its page also stands alone, and moves into one once there is one. */}
+          <Route path="instance/commander" element={<CommanderPage standalone />} />
+          <Route path="commander" element={<CommanderPage standalone />} />
           <Route path="instance/settings/*" element={<LegacySettingsRedirect />} />
           <Route path="companies" element={<UnprefixedBoardRedirect />} />
           <Route path="issues" element={<UnprefixedBoardRedirect />} />

@@ -1,22 +1,24 @@
-import type { TranscriptEntry } from "@/adapters";
-import type { LiveRunForIssue } from "@/api/heartbeats";
+import {
+  isCommanderExchangeOver, type CommanderConfirmation, type CommanderEngine, type CommanderEngineOption, type CommanderExchange, type CommanderFailure,
+  type CommanderState,
+} from "@paperclipai/shared";
+import { ApiError } from "@/api/client";
+import { describeError } from "@/api/errors";
 import type { EngineEvent, EngineRequest, PersonaId, VoiceAssistant, VoiceTurn, WisposDesktopBridge } from "../contract";
 import { getCommandPreferences, updateCommandPreferences } from "../preferences";
-import { AssistantStore, Observable, type AssistantState } from "./assistant-store";
+import { AssistantStore, type AssistantState } from "./assistant-store";
 import { createLevelReader } from "./audio/levels";
 import type { Microphone, MicrophoneEvents } from "./audio/microphone";
 import type { Speaker, SpeakerEvents } from "./audio/speaker";
-import { AgentChat, type AgentReply, type AskOutcome, type ChatGateway } from "./brain/agent-chat";
-import { answerLocally, currentCopy, missingSetup, type AssistantApp, type LocalAnswer } from "./brain/local-commands";
-import { ENGINE_COPY, MICROPHONE_COPY, PERSONA_COPY, vary, type MicrophoneProblem, type PersonaCopy } from "./copy";
+import { CommanderLink, type CommanderApi } from "./brain/commander-link";
+import { answerLocally, currentCopy, type AssistantApp, type LocalAnswer } from "./brain/local-commands";
+import { ENGINE_COPY, MICROPHONE_COPY, PERSONA_COPY, spokenMoment, vary, type MicrophoneProblem } from "./copy";
 import { NO_ENGINE, type EngineLink, type EngineLinkEvents, type EngineState } from "./engine-link";
 import { Hearing } from "./hearing";
 import { matchConsent, matchIntent, matchNamed, type LocalIntent } from "./logic/intents";
 import { stopOrder, type StopOrder } from "./logic/listening";
-import { replySegments, speakWhileWriting, type RemarkPace } from "./logic/reply-stream";
-import { planReply, speechSentences, SpokenLedger } from "./logic/speech-text";
+import { planReply, sayWhileWriting, speechSentences, SpokenLedger } from "./logic/speech-text";
 import { matchWakeWord } from "./logic/wake-word";
-import { plainText, readingsOf } from "./logic/words";
 import { SpeechOutput } from "./speech-output";
 
 /** What the assistant is built on; tests bring their own. */
@@ -24,84 +26,74 @@ export interface AssistantParts {
   link: (events: EngineLinkEvents) => Pick<EngineLink, "start" | "stop" | "install" | "send">;
   microphone: (events: MicrophoneEvents) => Pick<Microphone, "open" | "close" | "finish" | "isOpen" | "analyser">;
   speaker: (events: SpeakerEvents) => Pick<Speaker, "prepare" | "play" | "finish" | "stop" | "rest" | "setDucked" | "setVolume" | "analyser">;
-  chat: ChatGateway;
+  commander: CommanderApi;
 }
 
-/** A run whose answer is shown and spoken while it is written. */
-export interface FollowedRun {
-  companyId: string;
-  run: LiveRunForIssue;
-}
-
-/** A request that went to the agent. */
+/** An exchange with the commander, from the question until its answer is over. */
 interface Ask {
+  /** The exchange's id, made here. */
   readonly id: string;
-  readonly companyId: string;
-  readonly agentId: string;
-  readonly agentName: string;
-  /** Requests from before the last interruption are still answered on screen, but not aloud. */
+  /** The operator's words it answers. */
+  question: string | undefined;
+  /** The turn with these words, which goes again when they were meant for somebody else. */
+  asking: string | null;
+  /** The words came with the name, by the button or typed; otherwise they may have been meant for somebody else. */
+  readonly named: boolean;
+  /** Nobody knows yet whether they were meant for the commander. Until then nothing of what was open before lapses. */
+  doubtful: boolean;
+  /** Answers from before the last interruption, or from before a reload, are shown but not spoken. */
   readonly epoch: number;
   readonly ledger: SpokenLedger;
-  readonly pace: RemarkPace;
-  /** The agent's chat, as soon as it is known. */
-  chatId: string | null;
-  sent: boolean;
-  /** So much time has passed that a word is due. */
-  overdue: boolean;
-  /** The operator is not kept waiting for it. */
-  background: boolean;
-  /** The operator was told why nothing is happening yet. */
-  excused: boolean;
-  replied: boolean;
-  /** The answer that nobody has seen or heard yet. */
-  unread: AgentReply | null;
-  /** Nothing of the answer is left out when it is read aloud. */
-  spokenInFull: boolean;
-  /** Its answer was cut short, so the rest of it stays unspoken. */
-  silenced: boolean;
-  followed: FollowedRun | null;
-  /** The Stop that is under way for it. */
-  stopping: StopJob | null;
+  exchange: CommanderExchange | null;
+  /** The answer so far, in Markdown. */
+  written: string;
   /** The turn in which the answer is appearing. */
   turnId: string | null;
-  /** The agent's latest words, in Markdown. */
-  written: string;
+  /** Its answer was cut short, so the rest of it stays unspoken. */
+  silenced: boolean;
+  /** The Stop that is under way for it. */
+  stopping: StopJob | null;
   acknowledgement: ReturnType<typeof setTimeout> | undefined;
-  patience: ReturnType<typeof setTimeout> | undefined;
+  /** Ends the attempts to send it. */
+  readonly controller: AbortController;
+  /** Null when the server has it; else whether it got it, once that is known. A question it never got needs no Stop there. */
+  arrival: Promise<boolean> | null;
 }
 
-/** One Stop: its requests, and the line that says how it went. */
+/** One Stop: its exchanges, and the line that says how it went. */
 interface StopJob {
   asks: Set<string>;
   turnId: string | null;
   stopped: number;
-  failure: { agent: string; reason: string | null; shared: boolean } | null;
+  /** Why one of them could not be stopped. */
+  failure: string | undefined;
 }
 
-type Background = VoiceAssistant["background"];
-const NOBODY: Background = [];
+type Confirmations = VoiceAssistant["confirmations"];
+const NONE: Confirmations = [];
 
 const TURNS_KEPT = 50;
-/** An answer that takes longer is announced with a word. */
-const ACKNOWLEDGE_MS = 1_200;
-/** After this the agent simply works in the background; its answer is still spoken when it comes. */
-const PATIENCE_MS = 45_000;
-const TRANSCRIPT_INTERVAL_MS = 60;
-/** The news about an answer can still arrive a moment after the answer itself. */
-const LINGER_MS = 5_000;
+/** Most answers begin sooner; only a slower one is announced with a word. */
+const ACKNOWLEDGE_MS = 2_500;
 /** Time for a last line, such as the one about the interface it is leaving. */
 const FAREWELL_MS = 1_500;
+/** Never spoken: an answer that comes from before a reload was heard then. */
+const BEFORE_RELOAD = -1;
 
 const isQuestion = (text: string) => /\?["'”’)*_]*\s*$/.test(text);
+const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
+/** The server words its refusals for people; anything else gets the app's own words. */
+const reasonOf = (error: unknown) => error instanceof ApiError ? error.message : describeError(error).body;
 
-/** One conversation: what is heard or typed, what is answered here, what the agent answers, and how it is said. */
+/** One conversation: what is heard or typed, what is answered here, what the commander answers, and how it is said. */
 export class Assistant {
-  readonly followedRuns = new Observable<readonly FollowedRun[]>([]);
   private readonly store: AssistantStore;
   private readonly link: ReturnType<AssistantParts["link"]>;
   private readonly speech: SpeechOutput;
   private readonly hearing: Hearing;
-  private readonly chat: AgentChat;
+  private readonly api: CommanderApi;
+  private readonly commander: CommanderLink;
 
   private app: AssistantApp | null = null;
   private engine: EngineState = NO_ENGINE;
@@ -112,33 +104,44 @@ export class Assistant {
   private stats: VoiceAssistant["stats"] = { sttMs: null, firstAudioMs: null, sttDevice: null, ttsDevice: null };
   private speakReplies = getCommandPreferences().speakReplies;
 
+  /** Null until the commander's state has been read. */
+  private unavailable: boolean | null = null;
+  private engines: readonly CommanderEngineOption[] = [];
+  /** The persona the commander was last made ready for. */
+  private prepared: PersonaId | null = null;
+  private reachable = true;
+
   private turns: readonly VoiceTurn[] = [];
   private count = 0;
   private readonly asks = new Map<string, Ask>();
-  /** Until when a chat still counts as attended after its last answer. */
-  private readonly lingering = new Map<string, number>();
+  private confirmations: Confirmations = NONE;
+  /** Decided or dropped here, so that an older line of the stream does not bring them back. */
+  private readonly settled = new Set<string>();
   private epoch = 0;
   private localCommands = 0;
   /** What a "yes" would do. */
-  private offer: LocalIntent | null = null;
-  /** The agent's last message ended with a question. */
-  private agentAsked = false;
+  private offer: (() => void) | null = null;
+  /** The commander's last answer ended with a question. */
+  private asked = false;
+  /** The operator's last turn was spoken, so they may go on speaking; who types goes on typing. */
+  private byVoice = false;
+  private calledAt = 0;
+  /**
+   * The actions the last question put to the operator was about, which a yes or no decides.
+   * Empty when it was about something else, or when nobody knows what it was, as after a reload: then the commander hears the words.
+   */
+  private askedAbout: readonly string[] = [];
 
-  /** Requests whose answer is being read aloud. */
+  /** Exchanges whose answer is being read aloud. */
   private readonly reading = new Set<Ask>();
   /** All that is being said is the word that a request is on its way. */
   private ackOnly = false;
   private readonly stopJobs = new Set<StopJob>();
-  private shownBackground: Background = NOBODY;
-  /** The organization the operator just asked to change to. */
-  private switchingTo: string | null = null;
   /** Once everything is said, the operator may go on without saying the name. */
   private yields = false;
+  private passing: string | null = null;
   /** Answers that came while the operator was speaking. */
   private heldAnswers: Array<() => void> = [];
-
-  private readonly transcripts = new Map<string, readonly TranscriptEntry[]>();
-  private transcriptTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(parts: AssistantParts) {
     let speaker!: ReturnType<AssistantParts["speaker"]>;
@@ -149,13 +152,14 @@ export class Assistant {
     this.speech = new SpeechOutput(send, {
       onChange: () => this.store.touch(),
       onFinished: () => {
-        for (const ask of this.reading) if (ask.spokenInFull) this.markRead(ask);
         this.reading.clear();
         this.ackOnly = false;
+        this.passing = null;
         this.yieldFloor();
       },
       onCancelled: () => {
         this.ackOnly = false;
+        this.passing = null;
         for (const ask of this.reading) ask.silenced = true;
         this.reading.clear();
         this.yields = false;
@@ -172,6 +176,7 @@ export class Assistant {
       speech: this.speech,
       persona: () => getCommandPreferences().persona,
       busy: () => this.speech.busy || this.waiting,
+      expectsAnswer: () => this.offer !== null || this.asked,
       micLevel: () => getLevels().mic,
       onChange: () => {
         if (this.hearing.micOn) this.microphoneProblem = null;
@@ -179,10 +184,23 @@ export class Assistant {
         if (this.heldAnswers.length) queueMicrotask(() => this.readHeldAnswers());
         this.store.touch();
       },
-      onCommand: (text) => this.command(text),
-      onStop: (heard) => this.ordered(heard, "situational"),
-      onAttention: () => this.attention(),
-      onNotHeard: () => this.remark(currentCopy().notHeard),
+      onCommand: (text, named) => {
+        this.byVoice = true;
+        this.command(text, { named: named || this.isCalled });
+      },
+      onStop: (heard) => {
+        this.byVoice = true;
+        this.ordered(heard, "situational");
+      },
+      onAttention: () => {
+        this.byVoice = true;
+        this.attention();
+      },
+      onNotHeard: () => {
+        this.byVoice = true;
+        this.calledAt = Date.now();
+        this.remark(currentCopy().notHeard);
+      },
       onMicrophoneProblem: (problem) => this.reportMicrophone(problem),
       onTranscribed: (sttMs) => {
         this.engineProblem = null;
@@ -190,16 +208,13 @@ export class Assistant {
       },
     }, (events) => microphone = parts.microphone(events));
 
-    this.chat = new AgentChat(parts.chat, {
-      onChat: (id, chatId) => this.joinChat(id, chatId),
-      onSent: (id, chatId) => this.messageSent(id, chatId),
-      onRun: (ids, run) => this.followRun(ids, run),
-      onReply: (ids, reply) => this.receiveReply(ids, reply),
-      onNotStarted: (id) => this.keepWaiting(id, (copy, agent) => copy.notStarted(agent)),
-      // Said even after "has not started yet": now it takes a person to go on.
-      onSetupFailed: (id) => this.keepWaiting(id, (copy, agent) => copy.setupFailed(agent), true),
-      onSettled: (id, outcome) => this.settle(id, outcome),
-    }, () => this.app?.liveEvents ?? false);
+    this.api = parts.commander;
+    this.commander = new CommanderLink(parts.commander, {
+      onExchange: (exchange) => this.receive(exchange),
+      onShow: (id, path) => this.show(id, path),
+      onLost: (id) => this.lose(id),
+      onReachable: (reachable) => this.setReachable(reachable),
+    });
 
     this.store = new AssistantStore(() => this.state(), {
       getLevels,
@@ -211,16 +226,17 @@ export class Assistant {
       },
       stopListening: () => this.hearing.release(),
       submit: (text) => this.typed(text),
+      decide: (agreed) => this.decided(agreed),
       preview: (persona) => this.preview(persona),
-      interrupt: () => this.applyStop("situational"),
+      interrupt: () => void this.applyStop("situational"),
       silence: () => this.silence(),
-      stopWork: () => this.applyStop("work"),
+      stopWork: () => void this.applyStop("work"),
     });
   }
 
   // ------------------------------------------------------------ for the provider
 
-  get view(): Observable<VoiceAssistant> {
+  get view() {
     return this.store.view;
   }
 
@@ -229,8 +245,9 @@ export class Assistant {
     this.mounted = true;
     this.link.start(bridge);
     this.hearing.setConnected(this.engine.availability === "ready");
+    this.commander.start();
     this.configure();
-    this.chat.resume();
+    void this.resume();
   }
 
   /**
@@ -242,7 +259,9 @@ export class Assistant {
     this.hearing.setConnected(false);
     if (this.reading.size) this.speech.cancel();
     this.abandon();
-    this.chat.pause();
+    this.commander.stop();
+    this.prepared = null;
+    this.askedAbout = [];
     const leave = () => {
       if (this.speech.busy) this.leaving = setTimeout(leave, FAREWELL_MS);
       else this.link.stop();
@@ -251,22 +270,15 @@ export class Assistant {
     this.leaving = setTimeout(leave, FAREWELL_MS);
   }
 
+  /** The commander belongs to no organization, so changing it changes nothing here; another account changes everything. */
   setApp(app: AssistantApp): void {
     const previous = this.app;
     this.app = app;
-    // Requests are let go of, but never cancelled: they were asked for in another account or organisation.
     if (previous?.accountId && previous.accountId !== app.accountId) {
-      // Somebody else uses this window now.
       this.silence();
-      this.dropAsks();
+      this.forgetAll();
       this.turns = [];
-    } else if (previous?.company && previous.company.id !== app.company?.id) {
-      // Asked for here: the line that says so is not cut short.
-      if (app.company?.id === this.switchingTo) this.abandon();
-      else this.silence();
-      this.dropAsks();
     }
-    if (app.company?.id === this.switchingTo) this.switchingTo = null;
     if (previous?.microphoneInUse !== app.microphoneInUse) this.configure();
     this.store.touch();
   }
@@ -278,26 +290,10 @@ export class Assistant {
     if (this.speakReplies && !speakReplies) this.speech.cancel();
     this.speakReplies = speakReplies;
     this.hearing.configure(handsFree && interfaceMode === "command" && !this.app?.microphoneInUse, microphoneId);
+    this.prepare();
   }
 
   readonly devicesChanged = (): void => this.hearing.retry();
-
-  readonly receiveLiveEvent: AgentChat["receiveLiveEvent"] = (event) => this.chat.receiveLiveEvent(event);
-
-  /** A followed run has written something. */
-  readonly receiveTranscript = (runId: string, entries: readonly TranscriptEntry[]): void => {
-    this.transcripts.set(runId, entries);
-    this.transcriptTimer ??= setTimeout(() => {
-      this.transcriptTimer = undefined;
-      const latest = [...this.transcripts];
-      this.transcripts.clear();
-      for (const [id, written] of latest) this.readTranscript(id, written);
-    }, TRANSCRIPT_INTERVAL_MS);
-  };
-
-  /** It shows and says what happens in this chat, so nothing else has to announce it. */
-  readonly attends = (chatId: string): boolean => this.mounted
-    && ([...this.asks.values()].some((ask) => ask.chatId === chatId) || Date.now() < (this.lingering.get(chatId) ?? 0));
 
   // ------------------------------------------------------------ state on screen
 
@@ -306,28 +302,28 @@ export class Assistant {
     return {
       availability, installProgress, phase: this.phase(), stats: this.stats, turns: this.turns,
       detail: this.microphoneProblem ?? this.engineProblem ?? detail,
-      micOn: this.hearing.micOn, partial: this.hearing.partial, agentName: this.app?.agent?.name ?? null,
-      background: this.background(), stopping: this.stopJobs.size > 0,
+      attending: this.hearing.attending, micOn: this.hearing.micOn, partial: this.hearing.partial,
+      passing: this.passing, calledAt: this.calledAt, activity: this.activity(), confirmations: this.confirmations,
+      // An exchange is let go of as soon as it is over.
+      working: this.asks.size > 0,
+      stopping: this.stopJobs.size > 0,
     };
   }
 
-  /** The agents still working on requests nobody waits for any more, the same array while that does not change. */
-  private background(): Background {
-    const agents = new Map<string, string>();
-    for (const ask of this.asks.values()) {
-      if (!ask.replied && !ask.stopping && ask.followed && !this.isAwaited(ask)) agents.set(ask.agentId, ask.agentName);
+  /** The step that runs now in the newest exchange that has one. */
+  private activity(): string | null {
+    for (const ask of [...this.asks.values()].reverse()) {
+      const step = ask.exchange?.steps.findLast((item) => item.status === "running");
+      if (step) return step.label;
     }
-    const next = [...agents].map(([agentId, agentName]) => ({ agentId, agentName }));
-    const shown = this.shownBackground;
-    if (next.length !== shown.length || next.some((item, index) => item.agentId !== shown[index]?.agentId || item.agentName !== shown[index]?.agentName)) {
-      this.shownBackground = next.length ? next : NOBODY;
-    }
-    return this.shownBackground;
+    return null;
   }
 
   private phase(): VoiceAssistant["phase"] {
     if (this.speech.audible) return "speaking";
-    if (this.hearing.listening) return "listening";
+    // After words without the name the microphone still waits for an answer, but first they are thought about.
+    const doubtful = !this.hearing.attending && [...this.asks.values()].some((ask) => ask.doubtful && this.isAwaited(ask));
+    if (this.hearing.listening && !doubtful) return "listening";
     return this.hearing.transcribing || this.speech.busy || this.waiting ? "thinking" : "idle";
   }
 
@@ -336,41 +332,60 @@ export class Assistant {
     return this.localCommands > 0 || this.stopJobs.size > 0 || [...this.asks.values()].some((ask) => this.isAwaited(ask));
   }
 
+  private get lastTurn(): VoiceTurn | undefined {
+    return this.turns.findLast((turn) => turn.role === "operator");
+  }
+
+  /** What the operator said last. */
+  private get lastWords(): string | undefined {
+    return this.lastTurn?.text;
+  }
+
+  /** The operator called it, or was not understood, and has said nothing since. */
+  private get isCalled(): boolean {
+    return this.calledAt > (this.lastTurn?.at ?? 0);
+  }
+
   private isCurrent(ask: Ask): boolean {
     return ask.epoch === this.epoch;
   }
 
   private isAwaited(ask: Ask): boolean {
-    return this.isCurrent(ask) && !ask.replied && !ask.background && !ask.stopping;
+    return this.isCurrent(ask) && !ask.stopping;
   }
 
-  private addTurn(role: VoiceTurn["role"], text: string, live = false): string {
+  private addTurn(role: VoiceTurn["role"], text: string, live = false, question?: string): string {
     const id = `t${++this.count}`;
-    this.turns = [...this.turns, { id, role, text, at: Date.now(), live }].slice(-TURNS_KEPT);
+    this.turns = [...this.turns, { id, role, text, at: Date.now(), live, question }].slice(-TURNS_KEPT);
     this.store.touch();
     return id;
   }
 
-  /** Shows an answer as it comes: first an acknowledgement, then the agent's words. */
+  /** Shows an answer as it comes: first an acknowledgement, then the commander's words. */
   private write(ask: Ask, text: string) {
     if (!ask.turnId) {
-      ask.turnId = this.addTurn("assistant", text, true);
+      ask.turnId = this.addTurn("assistant", text, true, ask.question);
       return;
     }
     this.turns = this.turns.map((turn) => turn.id === ask.turnId ? { ...turn, text } : turn);
     this.store.touch();
   }
 
-  /** The turn is complete. It goes to the end, as in any chat, however long it took. */
-  private conclude(ask: { turnId: string | null }, text: string) {
-    const { turnId } = ask;
+  /** The turn is complete. It goes to the end, as in any chat, however long it took, unless it stays `inPlace`. */
+  private conclude(ask: { turnId: string | null; question?: string }, text: string, inPlace = false) {
+    const { turnId, question } = ask;
     ask.turnId = null;
+    if (inPlace && turnId) {
+      this.turns = this.turns.map((turn) => turn.id === turnId ? { ...turn, text, live: false } : turn);
+      this.store.touch();
+      return;
+    }
     const others = this.turns.filter((turn) => turn.id !== turnId);
-    this.turns = [...others, { id: turnId ?? `t${++this.count}`, role: "assistant" as const, text, at: Date.now(), live: false }].slice(-TURNS_KEPT);
+    this.turns = [...others, { id: turnId ?? `t${++this.count}`, role: "assistant" as const, text, at: Date.now(), live: false, question }].slice(-TURNS_KEPT);
     this.store.touch();
   }
 
-  /** Another request got the answer to this one, and it is shown once. */
+  /** Takes back a turn that has nothing to show, such as the word that the request was on its way. */
   private withdraw(ask: { turnId: string | null }) {
     if (!ask.turnId) return;
     this.turns = this.turns.filter((turn) => turn.id !== ask.turnId);
@@ -380,8 +395,10 @@ export class Assistant {
 
   // ------------------------------------------------------------ speaking
 
-  /** Returns whether it will be heard. `yields`: the operator may go on afterwards without saying the name. */
-  /** `ack`: this is only the word that a request is on its way. */
+  /**
+   * Returns whether it will be heard. `yields`: the operator may go on afterwards
+   * without saying the name. `ack`: this is only the word that a request is on its way.
+   */
   private say(sentences: readonly string[], { yields, ask, ack = false }: { yields: boolean; ask?: Ask; ack?: boolean }): boolean {
     const { persona, speakReplies, speechRate } = getCommandPreferences();
     const quiet = !this.speech.busy;
@@ -394,19 +411,20 @@ export class Assistant {
   }
 
   private yieldFloor() {
-    if (this.yields) this.hearing.openConversation(this.offer !== null || this.agentAsked);
+    if (this.yields && (this.byVoice || this.asked || this.offer)) this.hearing.openConversation();
     this.yields = false;
   }
 
-  /** A passing word: heard, or shown when it cannot be heard. */
+  /** A passing word: heard, or kept on screen when it cannot be heard. */
   private remark(line: string) {
-    if (!this.say([line], { yields: true })) this.addTurn("assistant", line);
+    if (this.say([line], { yields: true })) this.passing = line;
+    else this.addTurn("assistant", line, false, "");
   }
 
   /** Something nobody asked for. Repeating it would not help. */
   private notice(text: string) {
     if (this.turns[this.turns.length - 1]?.text === text) return;
-    this.addTurn("assistant", text);
+    this.addTurn("assistant", text, false, "");
     this.say(speechSentences(text), { yields: false });
   }
 
@@ -460,69 +478,63 @@ export class Assistant {
   private typed(raw: string) {
     const text = raw.trim();
     if (!text) return;
+    this.byVoice = false;
     const address = matchWakeWord(text, getCommandPreferences().persona);
     if (address && !address.command) return this.attention();
     const meaning = address?.command ?? text;
     if (stopOrder(meaning)) return this.ordered(text, "situational");
-    // Only a name in front is how the assistant is addressed: "Rename the agent Jarvis" keeps it.
-    this.command(text.toLowerCase().endsWith(meaning.toLowerCase()) ? meaning : text, meaning);
+    // Only a name in front is how the assistant is addressed: "Rename the agent Wisp" keeps it.
+    this.command(text.toLowerCase().endsWith(meaning.toLowerCase()) ? meaning : text, { meaning });
   }
 
   private attention() {
+    // An answer that came while it was called is about to be read, and says more than "Yes?".
+    if (this.heldAnswers.length) return;
     this.speech.cancel();
+    this.calledAt = Date.now();
     this.remark(vary(currentCopy().attention));
   }
 
-  /** `meaning` is the text without the persona's name. */
-  private command(text: string, meaning = text) {
+  /** What was said or typed is the operator's next turn: whatever it was about before is over. */
+  private takeTurn(text: string) {
     this.speech.cancel();
     this.hearing.closeConversation();
     this.addTurn("operator", text);
-    const { offer, agentAsked } = this;
+    const { offer, asked, askedAbout } = this;
     this.offer = null;
-    this.agentAsked = false;
-    if (offer) {
-      const agreed = matchConsent(meaning);
-      if (agreed) return void this.run(offer);
-      if (agreed === false) return this.answer({ text: currentCopy().declined, closes: true });
+    this.asked = false;
+    this.askedAbout = [];
+    return { offer, asked, askedAbout };
+  }
+
+  /** `meaning` is the text without the persona's name. `named`: false for words that may have been meant for somebody else. */
+  private command(text: string, { meaning = text, named = true } = {}) {
+    const agreed = matchConsent(meaning);
+    if (!named && !(agreed !== null && (this.asked || this.offer)) && !matchIntent(meaning, { answering: this.asked })) {
+      this.speech.cancel();
+      return this.ask(text, { named, asking: this.addTurn("operator", text) });
     }
-    const named = this.agentNamedToStop(meaning);
-    if (named) return this.applyStop("work", named);
-    const intent = matchIntent(meaning, { answering: agentAsked }) ?? matchNamed(meaning);
+    const { offer, asked, askedAbout } = this.takeTurn(text);
+    // A yes or no answers the last question only. When that was not about the actions, they lapse with what is asked now.
+    const about = this.confirmations.filter((confirmation) => askedAbout.includes(confirmation.id));
+    if (about.length && agreed !== null) return this.decide(about, agreed);
+    if (offer && agreed) return offer();
+    if (offer && agreed === false) return this.answer({ text: currentCopy().declined, closes: true });
+    const intent = matchIntent(meaning, { answering: asked }) ?? matchNamed(meaning);
     if (intent) void this.run(intent, text);
     else this.ask(text);
   }
 
-  /** "Stop Friday": the agent, when it is one that requests go to. */
-  private agentNamedToStop(text: string): string | null {
-    const agents = new Map<string, string>();
-    const { agent } = this.app ?? {};
-    if (agent) agents.set(plainText(agent.name), agent.id);
-    for (const ask of this.asks.values()) agents.set(plainText(ask.agentName), ask.agentId);
-    for (const sentence of readingsOf(text)) {
-      const name = /^(?:stop|halt|cancel) (?:the agent )?(.+?)(?: agent)?$/.exec(sentence)?.[1];
-      const agentId = name ? agents.get(name) : undefined;
-      if (agentId) return agentId;
-    }
-    return null;
-  }
-
-  /** `text`: what was said, for the agent when the command turns out to be a request after all. */
+  /** `text`: what was said, for the commander when the command turns out to be a request after all. */
   private async run(intent: LocalIntent, text?: string) {
-    const { app, epoch } = this;
+    // By the time there is an answer, something else may have been asked.
+    const { app, epoch, lastWords: question } = this;
     if (!app) return;
     let answer: LocalAnswer | null = null;
     this.localCommands += 1;
     this.store.touch();
     try {
-      answer = await answerLocally(intent, app, {
-        availability: this.engine.availability,
-        setHandsFree: (on) => this.setHandsFree(on),
-        switchOrganization: (id) => {
-          this.switchingTo = id;
-          app.switchOrganization?.(id);
-        },
-      });
+      answer = await answerLocally(intent, app, { availability: this.engine.availability, setHandsFree: (on) => this.setHandsFree(on) });
     } finally {
       this.localCommands -= 1;
       this.store.touch();
@@ -532,13 +544,14 @@ export class Assistant {
       if (text && epoch === this.epoch) this.ask(text);
       return;
     }
-    if (epoch === this.epoch) this.answer(answer);
-    else this.addTurn("assistant", answer.text);
+    if (epoch === this.epoch) this.answer(answer, question);
+    else this.addTurn("assistant", answer.text, false, question);
   }
 
-  private answer({ text, offer, closes = false, afterwards }: LocalAnswer) {
-    this.addTurn("assistant", text);
-    this.offer = offer ?? null;
+  private answer({ text, offer, closes = false, afterwards }: LocalAnswer, question = this.lastWords) {
+    this.addTurn("assistant", text, false, question);
+    this.offer = offer ? () => void this.run(offer) : null;
+    this.askedAbout = [];
     this.say(speechSentences(text), { yields: !closes });
     afterwards?.();
   }
@@ -552,55 +565,79 @@ export class Assistant {
 
   /** Stop, said or typed: what it applies to follows from the words. */
   private ordered(heard: string, otherwise: StopOrder) {
-    const meaning = matchWakeWord(heard, getCommandPreferences().persona)?.command ?? heard;
+    const meaning = (matchWakeWord(heard, getCommandPreferences().persona)?.command ?? heard).trim();
     const order = stopOrder(meaning) ?? otherwise;
     if (order === "work") this.addTurn("operator", heard.trim());
-    this.applyStop(order);
+    if (this.applyStop(order)) return;
+    if (this.confirmations.length) {
+      // It answers the question that waits.
+      if (order !== "work") this.addTurn("operator", heard.trim());
+      this.decide(this.confirmations, false);
+    } else if (order === "work") {
+      // Nothing of its own runs, so this is about the agents.
+      this.ask(meaning, { question: heard.trim() });
+    }
   }
 
-  /** See `StopOrder`. `agentId` limits an order to stop the work to that agent. */
-  private applyStop(order: StopOrder, agentId?: string) {
+  /** See `StopOrder`. False when there was nothing to stop. */
+  private applyStop(order: StopOrder): boolean {
     const reading = this.speech.busy && !this.ackOnly;
-    const open = [...this.asks.values()].filter((ask) => !ask.replied && !ask.stopping && (!agentId || ask.agentId === agentId));
+    const open = [...this.asks.values()].filter((ask) => !ask.stopping);
     const awaited = open.filter((ask) => this.isAwaited(ask));
     this.silence();
-    if (order === "voice" || (order === "situational" && reading)) return;
+    if (order === "voice" || (order === "situational" && reading)) return true;
     const targets = order === "work" || !awaited.length ? open : awaited;
     if (targets.length) this.halt(targets);
-    else if (order === "work") this.answer({ text: currentCopy().nothingRunning, closes: true });
+    return targets.length > 0;
   }
 
-  /** Shows "Stopping" until each request is taken back or its run has ended. */
+  /** Shows "Stopping" until the server has stopped each exchange or found it over. */
   private halt(asks: readonly Ask[]) {
-    const job: StopJob = { asks: new Set(asks.map((ask) => ask.id)), turnId: null, stopped: 0, failure: null };
+    const job: StopJob = { asks: new Set(asks.map((ask) => ask.id)), turnId: null, stopped: 0, failure: undefined };
     for (const ask of asks) {
       clearTimeout(ask.acknowledgement);
-      clearTimeout(ask.patience);
       ask.stopping = job;
       ask.silenced = true;
-      // "Right away, sir" would only contradict the Stop; words the agent wrote stay.
-      if (ask.written && ask.turnId) this.conclude(ask, ask.written);
-      else this.withdraw(ask);
+      // "Right away" would only contradict the Stop; words the commander wrote stay.
+      if (!ask.written) this.withdraw(ask);
     }
     job.turnId = this.addTurn("assistant", currentCopy().stopping, true);
     this.stopJobs.add(job);
-    this.publishFollowed();
-    this.chat.stop([...job.asks]);
+    for (const ask of asks) {
+      // No further attempt to send it; one under way tells whether the server got it.
+      ask.controller.abort();
+      if (!ask.arrival) this.stopOnServer(job, ask);
+      else void ask.arrival.then((arrived) => arrived ? this.stopOnServer(job, ask) : this.gone(job, ask));
+    }
   }
 
-  private settleStop(ask: Ask, job: StopJob, outcome: AskOutcome) {
+  private stopOnServer(job: StopJob, ask: Ask) {
+    this.api.stop(ask.id).then(
+      (exchange) => this.settleStop(job, ask, exchange.status === "stopped"),
+      (error: unknown) => isGone(error) ? this.gone(job, ask) : this.settleStop(job, ask, false, reasonOf(error)),
+    );
+  }
+
+  /** Nothing runs for it on the server, now or later. */
+  private gone(job: StopJob, ask: Ask) {
+    this.commander.forget(ask.id);
     this.release(ask);
+    if (ask.written) this.conclude(ask, ask.written, true);
+    this.settleStop(job, ask, true);
+  }
+
+  private settleStop(job: StopJob, ask: Ask, stopped: boolean, failure?: string) {
     job.asks.delete(ask.id);
-    // An answer that came first was shown already, without being read out.
-    if (outcome.kind === "stop-failed") job.failure ??= { agent: ask.agentName, reason: outcome.reason, shared: outcome.shared };
-    else if (outcome.kind !== "answered") job.stopped += 1;
-    this.publishFollowed();
+    if (stopped) job.stopped += 1;
+    if (failure !== undefined) {
+      job.failure ??= failure;
+      // The operator is told to try again, so the next Stop has to reach it.
+      if (ask.stopping === job) ask.stopping = null;
+    }
     this.store.touch();
     if (job.asks.size || !this.stopJobs.delete(job)) return;
     const copy = currentCopy();
-    const { failure } = job;
-    const text = failure ? (failure.shared ? copy.stopShared(failure.agent) : copy.stopFailed(failure.agent, failure.reason))
-      : job.stopped ? copy.stopped : copy.tooLate;
+    const text = job.failure !== undefined ? copy.stopFailed(job.failure) : job.stopped ? copy.stopped : copy.tooLate;
     this.conclude(job, text);
     this.say(speechSentences(text), { yields: false });
   }
@@ -609,163 +646,263 @@ export class Assistant {
   private abandon() {
     this.epoch += 1;
     this.offer = null;
-    this.agentAsked = false;
+    this.asked = false;
     this.yields = false;
     this.heldAnswers = [];
-    if (this.turns.some((turn) => turn.live)) this.turns = this.turns.map((turn) => turn.live ? { ...turn, live: false } : turn);
-    this.publishFollowed();
     this.store.touch();
   }
 
-  // ------------------------------------------------------------ the agent
+  // ------------------------------------------------------------ the commander
 
-  private ask(text: string) {
-    const { app } = this;
-    if (!app) return;
-    const missing = missingSetup(app);
-    if (missing) return this.answer(missing);
-    const { company, agent } = app;
-    if (!company || !agent) return;
+  /** Reads what is still open, so that a reloaded page goes on where it was. */
+  private async resume() {
+    let state: CommanderState;
+    try {
+      state = await this.commander.state();
+    } catch {
+      return;
+    }
+    if (!this.mounted) return;
+    this.unavailable = state.unavailable !== null;
+    this.engines = state.engines;
+    if (this.unavailable) return;
+    this.updateConfirmations(state.confirmations);
+    for (const id of [...this.asks.keys(), ...state.open]) {
+      if (!this.asks.has(id)) this.track(id, BEFORE_RELOAD);
+      this.commander.follow(id);
+    }
+    this.prepare();
+  }
+
+  /** The engine starts while nobody has asked yet, so that the first answer does not wait for it. */
+  private prepare() {
+    const { persona, interfaceMode } = getCommandPreferences();
+    if (!this.mounted || this.unavailable !== false || interfaceMode !== "command" || persona === this.prepared) return;
+    this.prepared = persona;
+    this.api.prepare({ persona }).catch(() => {
+      if (this.prepared === persona) this.prepared = null;
+    });
+  }
+
+  private onScreen() {
+    return { persona: getCommandPreferences().persona, companyId: this.app?.company?.id ?? null, path: this.app?.place() ?? null };
+  }
+
+  private track(id: string, epoch: number, { question, named = true, asking = null }: Partial<Pick<Ask, "question" | "named" | "asking">> = {}): Ask {
     const ask: Ask = {
-      id: `a${++this.count}`, companyId: company.id, agentId: agent.id, agentName: agent.name, epoch: this.epoch,
-      ledger: new SpokenLedger(), pace: { spoken: 0, lastAt: 0 }, chatId: null,
-      sent: false, overdue: false, background: false, excused: false, replied: false, unread: null, spokenInFull: false, silenced: false,
-      followed: null, stopping: null, turnId: null, written: "",
-      acknowledgement: setTimeout(() => {
-        ask.overdue = true;
-        this.acknowledge(ask);
-      }, ACKNOWLEDGE_MS),
-      patience: undefined,
+      id, epoch, question, named, asking, doubtful: !named,
+      ledger: new SpokenLedger(), exchange: null, written: "", turnId: null, silenced: false, stopping: null, acknowledgement: undefined,
+      controller: new AbortController(), arrival: null,
     };
-    this.asks.set(ask.id, ask);
+    this.asks.set(id, ask);
     this.store.touch();
-    void this.chat.ask(ask.id, { companyId: ask.companyId, agentId: ask.agentId }, text);
+    return ask;
   }
 
-  /** A word that the request is on its way; never before it really is. */
-  private acknowledge(ask: Ask) {
-    if (!ask.sent || !ask.overdue || ask.turnId || !this.isAwaited(ask)) return;
-    const line = vary(currentCopy().acknowledge);
-    this.write(ask, line);
-    this.say([line], { yields: false, ack: true });
+  /** A word that the request is on its way, only when nothing of the answer has appeared after a while. */
+  private acknowledgeLater(ask: Ask) {
+    ask.acknowledgement = setTimeout(() => {
+      if (ask.written || !this.isAwaited(ask)) return;
+      const line = vary(currentCopy().acknowledge);
+      this.write(ask, line);
+      this.say([line], { yields: false, ack: true });
+    }, ACKNOWLEDGE_MS);
   }
 
-  /** From here on the news from this chat is the assistant's to tell. */
-  private joinChat(id: string, chatId: string) {
-    const ask = this.asks.get(id);
-    if (ask) ask.chatId = chatId;
-  }
-
-  private messageSent(id: string, chatId: string) {
-    const ask = this.asks.get(id);
-    if (!ask) return;
-    ask.sent = true;
-    this.app?.messageSent(ask, chatId);
-    const agent = this.app?.agent;
-    if (agent?.id === ask.agentId && agent.paused) this.keepWaiting(id, (copy, name) => copy.paused(name));
-    else {
-      this.startPatience(ask);
-      this.acknowledge(ask);
+  /** `question`: the words as the conversation shows them. */
+  private ask(text: string, { question = text, named = true, asking }: { question?: string; named?: boolean; asking?: string } = {}) {
+    if (this.unavailable) return this.answer({ text: currentCopy().notLocal, closes: true }, question);
+    const ask = this.track(crypto.randomUUID(), this.epoch, { question, named, asking });
+    // Talk in the room gets no word, and what waits for the operator does not lapse with it.
+    if (named) {
+      if (!this.reachable) this.remark(currentCopy().unreachable);
+      // The server lets them lapse with a new question.
+      this.dropConfirmations();
+      this.acknowledgeLater(ask);
     }
+    ask.arrival = this.commander.ask({ id: ask.id, text, named, ...this.onScreen() }, ask.controller.signal).then(() => {
+      ask.arrival = null;
+      return true;
+    }, (error: unknown) => {
+      this.refused(ask, error);
+      return false;
+    });
   }
 
-  private startPatience(ask: Ask) {
-    clearTimeout(ask.patience);
-    ask.background = false;
-    ask.patience = setTimeout(() => {
-      ask.background = true;
-      this.store.touch();
-    }, PATIENCE_MS);
+  /** The operator's word on these actions. Agreeing starts the exchange that reports how they went. */
+  private decide(list: Confirmations, agreed: boolean) {
+    const ids = list.map((confirmation) => confirmation.id);
+    this.dropConfirmations(list);
+    const ask = agreed ? this.track(crypto.randomUUID(), this.epoch, { question: this.lastWords }) : null;
+    if (ask) this.acknowledgeLater(ask);
+    else this.answer({ text: currentCopy().refused, closes: true });
+    const input = { id: ask?.id ?? crypto.randomUUID(), confirmationIds: ids, agreed, ...this.onScreen() };
+    const arrival = this.commander.decide(input, ask?.controller.signal).then(({ exchange }) => {
+      // Only a refusal has nothing to report.
+      if (exchange && ask && this.asks.has(ask.id)) {
+        ask.arrival = null;
+        this.receive(exchange);
+        this.commander.follow(exchange.id);
+      }
+      return true;
+    }, (error: unknown) => {
+      void this.notDecided(ids, ask, error);
+      return false;
+    });
+    if (ask) ask.arrival = arrival;
   }
 
-  /** Nothing is happening yet. Says why, and goes on watching for the answer. */
-  private keepWaiting(id: string, reason: (copy: PersonaCopy, agent: string) => string, again = false) {
-    const ask = this.asks.get(id);
-    if (!ask || ask.stopping || (ask.excused && !again)) return;
-    clearTimeout(ask.acknowledgement);
-    clearTimeout(ask.patience);
-    ask.background = true;
-    ask.excused = true;
-    const text = reason(currentCopy(), ask.agentName);
+  /** The buttons decide exactly the actions they stand next to: those on screen. */
+  private decided(agreed: boolean) {
+    const shown = this.store.view.get().confirmations.map(({ id }) => id);
+    const list = this.confirmations.filter(({ id }) => shown.includes(id));
+    if (!list.length) return;
+    this.byVoice = false;
+    this.takeTurn(agreed ? "Yes, do it." : "No.");
+    this.decide(list, agreed);
+  }
+
+  /**
+   * The server did not take the operator's word. Since the actions may have been carried out all the same,
+   * only what is known is said, and what still waits comes back.
+   */
+  private async notDecided(ids: readonly string[], ask: Ask | null, error: unknown) {
+    for (const id of ids) this.settled.delete(id);
+    // A Stop says how it went.
+    const stopped = ask?.stopping != null;
+    if (ask && !stopped) {
+      this.release(ask);
+      this.withdraw(ask);
+    }
+    // The view closed: what still waits is read again when it opens.
+    if (isAbort(error) && !stopped) return;
+    let back: Confirmations = NONE;
+    try {
+      this.updateConfirmations((await this.commander.state()).confirmations);
+      back = this.confirmations.filter(({ id }) => ids.includes(id));
+    } catch {
+      return;
+    }
+    if (stopped) return;
+    const text = currentCopy().notDecided(reasonOf(error), back.length > 0);
+    this.addTurn("assistant", text);
+    this.offer = null;
+    this.asked = back.length > 0;
+    this.askedAbout = back.map(({ id }) => id);
+    this.say(speechSentences(text), { yields: true });
+  }
+
+  private dropConfirmations(list = this.confirmations) {
+    for (const { id } of list) this.settled.add(id);
+    const next = this.confirmations.filter(({ id }) => !this.settled.has(id));
+    this.confirmations = next.length ? next : NONE;
+    this.store.touch();
+  }
+
+  private updateConfirmations(list: readonly CommanderConfirmation[]) {
+    let next = this.confirmations;
+    for (const confirmation of list) {
+      const known = next.some((item) => item.id === confirmation.id);
+      if (confirmation.decision === null && !known && !this.settled.has(confirmation.id)) next = [...next, confirmation];
+      else if (confirmation.decision !== null && known) next = next.filter((item) => item.id !== confirmation.id);
+    }
+    if (next === this.confirmations) return;
+    this.confirmations = next.length ? next : NONE;
+    this.store.touch();
+  }
+
+  /** The question did not reach the commander, or it refused it. */
+  private refused(ask: Ask, error: unknown) {
+    // A Stop says how it went.
+    if (!this.asks.has(ask.id) || ask.stopping) return;
+    this.release(ask);
+    // The view closed before the question could be sent.
+    if (isAbort(error)) return this.withdraw(ask);
+    const copy = currentCopy();
+    const text = error instanceof ApiError && error.status === 403 ? copy.notLocal : copy.failed(reasonOf(error));
     this.conclude(ask, text);
-    if (this.isCurrent(ask)) this.say(speechSentences(text), { yields: true });
+    if (this.isCurrent(ask)) this.say(speechSentences(text), { yields: ask.named });
   }
 
-  private followRun(ids: readonly string[], run: LiveRunForIssue) {
-    for (const id of ids) {
-      const ask = this.asks.get(id);
-      if (!ask || ask.stopping) continue;
-      const known = ask.followed?.run;
-      if (known?.id !== run.id) this.startPatience(ask);
-      if (known?.id !== run.id || known.status !== run.status) ask.followed = { companyId: ask.companyId, run };
+  private receive(exchange: CommanderExchange) {
+    const ask = this.asks.get(exchange.id);
+    if (!ask) return;
+    // Heard before the page was reloaded: shown again, as it was.
+    if (!ask.exchange && ask.epoch === BEFORE_RELOAD && exchange.question) {
+      ask.question = exchange.question;
+      ask.asking = this.addTurn("operator", exchange.question);
     }
-    this.publishFollowed();
+    ask.exchange = exchange;
+    // Looking something up does not say yet who the words were for.
+    if (ask.doubtful && (exchange.answer || exchange.confirmations.length || exchange.status === "done" || exchange.status === "failed")) this.meant(ask);
+    this.updateConfirmations(exchange.confirmations);
+    if (isCommanderExchangeOver(exchange.status)) return this.finish(ask, exchange);
+    if (exchange.answer && exchange.answer !== ask.written) {
+      ask.written = exchange.answer;
+      clearTimeout(ask.acknowledgement);
+      this.write(ask, exchange.answer);
+      this.speakSoFar(ask);
+    }
     this.store.touch();
   }
 
-  private publishFollowed() {
-    const runs = new Map<string, FollowedRun>();
-    for (const ask of this.asks.values()) {
-      const { followed } = ask;
-      if (followed && !ask.replied && !ask.stopping && this.isCurrent(ask) && !runs.has(followed.run.id)) runs.set(followed.run.id, followed);
-    }
-    const next = [...runs.values()];
-    const shown = this.followedRuns.get();
-    if (next.length !== shown.length || next.some((item, index) => item.run !== shown[index]?.run)) this.followedRuns.set(next);
+  /** The words were for the commander, so they are the operator's next turn after all, here as on the server. */
+  private meant(ask: Ask) {
+    ask.doubtful = false;
+    this.dropConfirmations(this.confirmations.filter(({ id }) => !ask.exchange?.confirmations.some((own) => own.id === id)));
+    if (!this.isCurrent(ask)) return;
+    this.hearing.closeConversation();
+    this.offer = null;
+    this.asked = false;
+    this.askedAbout = [];
   }
 
-  private readTranscript(runId: string, entries: readonly TranscriptEntry[]) {
-    const ask = [...this.asks.values()].find((item) => item.followed?.run.id === runId && !item.replied && !item.stopping && this.isCurrent(item));
-    const segments = ask ? replySegments(entries) : [];
-    const newest = segments[segments.length - 1];
-    if (!ask || !newest) return;
-    if (newest.text !== ask.written) {
-      ask.written = newest.text;
-      this.write(ask, newest.text);
-    }
-    // One answer at a time; whatever is left out here is spoken with the complete answer.
-    if (ask.silenced || this.hearing.attending || [...this.reading].some((other) => other !== ask)) return;
-    const sentences = speakWhileWriting(segments, ask.ledger, ask.pace, Date.now());
+  /** The words were meant for somebody else, so nothing of them stays. */
+  private takeBack(ask: Ask) {
+    this.withdraw(ask);
+    this.turns = this.turns.filter(({ id }) => id !== ask.asking);
+    this.store.touch();
+  }
+
+  /** Speaks each sentence of the answer as soon as it is complete, one answer at a time. */
+  private speakSoFar(ask: Ask) {
+    if (!this.isAwaited(ask) || ask.silenced || this.hearing.attending || [...this.reading].some((other) => other !== ask)) return;
+    const sentences = sayWhileWriting(ask.written, ask.ledger);
     if (sentences.length && this.say(sentences, { yields: false, ask })) for (const sentence of sentences) ask.ledger.add(sentence);
   }
 
-  private receiveReply(ids: readonly string[], reply: AgentReply) {
-    const asks = ids.flatMap((id) => this.asks.get(id) ?? []);
-    const lead = asks.find((ask) => this.isCurrent(ask) && !ask.silenced) ?? asks[0];
-    if (!lead) return;
-    for (const ask of asks) {
-      ask.replied = true;
-      clearTimeout(ask.acknowledgement);
-      clearTimeout(ask.patience);
-      if (ask !== lead) this.withdraw(ask);
+  private finish(ask: Ask, exchange: CommanderExchange) {
+    this.release(ask);
+    if (exchange.status === "overheard") return this.takeBack(ask);
+    this.app?.commanderChanged?.();
+    const { answer, failure, status } = exchange;
+    // Not read out: a Stop says how it went.
+    if (ask.stopping || status === "stopped") return answer ? this.conclude(ask, answer, true) : this.withdraw(ask);
+    if (failure) {
+      if (answer) this.conclude(ask, answer);
+      return this.fail(ask, failure, exchange.question);
     }
-    this.publishFollowed();
-    lead.unread = reply;
-    this.deliver(lead, reply.body);
+    this.deliver(ask, answer, exchange.confirmations.filter((confirmation) => confirmation.decision === null));
   }
 
-  /** The answer was seen or heard, so it is nothing new in the chat. */
-  private markRead(ask: Ask) {
-    const { unread } = ask;
-    ask.unread = null;
-    if (unread) this.app?.answerRead?.(ask, unread.chatId, unread.id);
-  }
-
-  /** The agent's words are complete: shows all of them, and reads out what was not heard yet. */
-  private deliver(ask: Ask, markdown: string) {
-    this.conclude(ask, markdown);
-    if (this.app?.isWatched?.()) this.markRead(ask);
+  /** The commander's words are complete: shows all of them, and reads out what was not heard yet. */
+  private deliver(ask: Ask, markdown: string, waiting: readonly CommanderConfirmation[]) {
+    if (markdown) this.conclude(ask, markdown);
+    else this.withdraw(ask);
+    if (!this.isCurrent(ask)) return;
     this.offer = null;
-    this.agentAsked = isQuestion(markdown);
+    this.asked = isQuestion(markdown) || waiting.length > 0;
+    // What it said last is what a yes answers; an answer that only tells something leaves that as it was.
+    if (this.asked) this.askedAbout = waiting.map(({ id }) => id);
+    // The commander asks about its actions itself; when it did not, they are read out.
+    const actions = waiting.length && !isQuestion(markdown) ? waiting.map((confirmation) => confirmation.action) : [];
     const read = () => {
       if (!this.isCurrent(ask) || ask.silenced) return;
       const sentences = speechSentences(markdown);
       const { speak, more } = planReply(sentences, ask.ledger, true);
-      ask.spokenInFull = sentences.length > 0 && !more;
-      // All of it was heard while it was written.
-      if (ask.spokenInFull && !speak.length && !this.reading.has(ask)) this.markRead(ask);
       const copy = currentCopy();
-      this.say([...speak, ...(more ? [copy.restOnScreen] : sentences.length ? [] : [copy.onScreen])], { yields: true, ask });
+      const pointer = more ? [copy.restOnScreen] : markdown && !sentences.length ? [copy.onScreen] : [];
+      this.say([...speak, ...pointer, ...actions], { yields: true, ask });
       for (const sentence of speak) ask.ledger.add(sentence);
     };
     if (this.hearing.attending) this.heldAnswers.push(read);
@@ -779,48 +916,87 @@ export class Assistant {
     for (const read of answers) read();
   }
 
-  private settle(id: string, outcome: AskOutcome) {
-    const ask = this.asks.get(id);
-    if (!ask) return;
-    if (ask.stopping) return this.settleStop(ask, ask.stopping, outcome);
-    this.release(ask);
-    this.publishFollowed();
-    this.store.touch();
-    if (outcome.kind === "answered") return this.withdraw(ask);
-    // Without a message of its own, the agent's last words are the answer.
-    if (outcome.kind === "no-reply" && ask.written) return this.deliver(ask, ask.written);
-    if (ask.written && ask.turnId) this.conclude(ask, ask.written);
-    if (outcome.kind === "stopped" || outcome.kind === "stop-failed") return;
-    const text = this.explain(outcome, ask.agentName);
+  /** Why there is no answer, in the persona's words, with a way on. */
+  private fail(ask: Ask, failure: CommanderFailure, question: string | null) {
+    const copy = currentCopy();
+    const name = (engine: CommanderEngine) => this.engines.find((option) => option.engine === engine)?.name ?? engine;
+    const openOwnPage = () => void this.run({ kind: "open", page: "commander" });
+    let text: string;
+    let offer: (() => void) | null = null;
+    switch (failure.code) {
+      case "signed_out":
+        text = copy.signedOut(name(failure.engine));
+        offer = openOwnPage;
+        break;
+      case "not_installed":
+        text = copy.notInstalled(name(failure.engine));
+        offer = openOwnPage;
+        break;
+      case "limit_reached": {
+        const other = question ? this.engines.find((option) => option.engine !== failure.engine && option.installed) : undefined;
+        text = copy.limitReached(name(failure.engine), failure.retryAt ? spokenMoment(new Date(failure.retryAt)) : null, other?.name ?? null);
+        if (other && question) offer = () => void this.switchEngine(other.engine, question);
+        break;
+      }
+      default:
+        text = copy.failed(failure.message);
+    }
     this.conclude(ask, text);
-    if (this.isCurrent(ask)) this.say(speechSentences(text), { yields: true });
+    if (!this.isCurrent(ask)) return;
+    this.offer = offer;
+    if (offer) this.askedAbout = [];
+    this.say(speechSentences(text), { yields: ask.named });
   }
 
-  private explain(outcome: Exclude<AskOutcome, { kind: "answered" | "stopped" | "stop-failed" }>, agent: string): string {
-    const copy = currentCopy();
-    switch (outcome.kind) {
-      case "unsent": return outcome.certain ? copy.unsent(agent, outcome.reason) : copy.maybeSent(agent);
-      case "failed": return copy.failed(agent, outcome.reason);
-      case "sign-in": return copy.signIn(agent, outcome.tool);
-      case "needs-answer": return copy.needsAnswer(agent);
-      case "no-reply": return copy.noReply(agent);
-      case "lost": return copy.lostTrack(agent);
+  /** Goes on with the other program, and asks the same question again. */
+  private async switchEngine(engine: CommanderEngine, question: string) {
+    try {
+      await this.api.updateSettings({ engine });
+    } catch (error) {
+      return this.answer({ text: currentCopy().failed(reasonOf(error)), closes: true });
     }
+    this.app?.commanderChanged?.();
+    this.ask(question);
+  }
+
+  /** The commander wants a page on screen; only while the operator still waits for its answer. */
+  private show(id: string, path: string) {
+    const ask = this.asks.get(id);
+    if (ask && this.isAwaited(ask)) this.app?.open(path);
+  }
+
+  private lose(id: string) {
+    const ask = this.asks.get(id);
+    if (!ask) return;
+    this.release(ask);
+    // Whatever was running for it has gone with the server's memory of it.
+    if (ask.stopping) return this.gone(ask.stopping, ask);
+    if (ask.doubtful) return this.takeBack(ask);
+    const text = currentCopy().lost;
+    if (ask.written) this.conclude(ask, ask.written);
+    this.conclude(ask, text);
+    if (this.isCurrent(ask)) this.say([text], { yields: true });
+  }
+
+  /** Said once when WispOS stops answering while somebody waits; the answers carry on by themselves once it is back. */
+  private setReachable(reachable: boolean) {
+    this.reachable = reachable;
+    if (!reachable && this.waiting) this.remark(currentCopy().unreachable);
   }
 
   private release(ask: Ask) {
     clearTimeout(ask.acknowledgement);
-    clearTimeout(ask.patience);
     this.asks.delete(ask.id);
-    if (ask.chatId) this.lingering.set(ask.chatId, Date.now() + LINGER_MS);
+    this.store.touch();
   }
 
-  private dropAsks() {
-    this.chat.clear();
-    for (const ask of [...this.asks.values()]) this.release(ask);
-    // Whether those Stops worked is no longer known here.
-    for (const job of this.stopJobs) this.withdraw(job);
+  /** Somebody else uses this window now: nothing of before is theirs. Nothing is stopped either. */
+  private forgetAll() {
+    for (const ask of [...this.asks.values()]) {
+      this.commander.forget(ask.id);
+      this.release(ask);
+    }
     this.stopJobs.clear();
-    this.publishFollowed();
+    this.dropConfirmations();
   }
 }

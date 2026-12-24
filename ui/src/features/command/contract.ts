@@ -1,21 +1,34 @@
+import type { CommanderConfirmation } from "@paperclipai/shared";
+
 /**
- * Contract between the four parts of the command interface. Each part imports
+ * Contract between the parts of the command interface. Each part imports
  * from here and never from another part's internals:
  *
  * - desktop/src/voice   native speech engine (separate process, WispOS desktop only)
+ * - desktop/src         the window itself: full screen, one id for each start
  * - command/voice       microphone, speaker, conversation control in the page
  * - command/core        GPU-rendered core, drawn from a worker
  * - command/hud         panels, shell, routing, settings
+ * - command/commander   the page of the commander: its soul, its instructions, its memory
  */
 
 // ------------------------------------------------------------------ personas
 
-export const PERSONA_IDS = ["jarvis", "ultron"] as const;
+export const PERSONA_IDS = ["wisp", "ultron"] as const;
 export type PersonaId = (typeof PERSONA_IDS)[number];
 
-export const PERSONAS: Record<PersonaId, { id: PersonaId; name: string; tagline: string; wakeWords: readonly string[] }> = {
-  jarvis: { id: "jarvis", name: "Jarvis", tagline: "Calm, precise, British", wakeWords: ["jarvis", "jervis", "travis"] },
-  ultron: { id: "ultron", name: "Ultron", tagline: "Deep, metallic, British", wakeWords: ["ultron", "altron", "ultra on"] },
+export interface Persona {
+  id: PersonaId;
+  name: string;
+  tagline: string;
+  /** What to say to be heard best, for the instructions on screen. A name as short as "Wisp" needs a word before it. */
+  call: string;
+  wakeWords: readonly string[];
+}
+
+export const PERSONAS: Record<PersonaId, Persona> = {
+  wisp: { id: "wisp", name: "Wisp", tagline: "Calm, precise, British", call: "Hey Wisp", wakeWords: ["wisp", "whisp"] },
+  ultron: { id: "ultron", name: "Ultron", tagline: "Deep, metallic, British", call: "Ultron", wakeWords: ["ultron", "altron", "ultra on"] },
 };
 
 // --------------------------------------------------------------- core visuals
@@ -70,6 +83,8 @@ export interface VoiceTurn {
   at: number;
   /** Still changing: live transcription or a streaming reply. */
   live: boolean;
+  /** The operator's words an answer is about, as it may come after a later question; empty for a remark that answers nothing. */
+  question?: string;
 }
 
 export interface VoiceAssistant {
@@ -79,14 +94,25 @@ export interface VoiceAssistant {
   installProgress: number | null;
   /** Conversation phase; the HUD merges it with company activity into CoreState. */
   phase: "idle" | "listening" | "thinking" | "speaking";
+  /** The operator is saying something to it, or holds the button; false while it only listens in case something follows its answer. */
+  attending: boolean;
   micOn: boolean;
   /** Live transcription of the current utterance. */
   partial: string;
   turns: readonly VoiceTurn[];
-  /** Who answers: the primary agent's name, or null when none is set up. */
-  agentName: string | null;
-  /** Agents still working on requests that nobody waits for any more: after 45 seconds, or after a silencing. */
-  background: readonly { agentId: string; agentName: string }[];
+  /** A word that is only said in passing, such as "Yes?", while it is said; it is not kept with the turns. */
+  passing: string | null;
+  /** When the operator last called it, or held the button in vain; 0 if never. What was said before that is over. */
+  calledAt: number;
+  /** What the commander is doing for the request, such as "Reading the tasks of Acme"; null while it only thinks or writes. */
+  activity: string | null;
+  /**
+   * Actions that wait for the operator's word. `decide`, behind the two buttons, answers all that are shown. A spoken or
+   * typed yes or no answers those the last question was about; when it was about something else the commander hears it.
+   */
+  confirmations: readonly CommanderConfirmation[];
+  /** A request is still being worked on, also when its answer will not be spoken any more. */
+  working: boolean;
   /** A Stop is being carried out; the conversation says "Stopping" until it is confirmed. */
   stopping: boolean;
   /** STT/TTS timings for the settings page. */
@@ -98,12 +124,13 @@ export interface VoiceAssistant {
   stopListening: () => void;
   /** Typed command: same path as speech. */
   submit: (text: string) => void;
+  /** The operator's word on all the confirmations that are shown. */
+  decide: (agreed: boolean) => void;
   /** Speaks a sample in the given persona. */
   preview: (persona: PersonaId) => void;
   /**
-   * Stop, as the button means it: while the agent's words or an answer are read
-   * aloud, only those; otherwise the requests being waited for, or with none,
-   * those working in the background.
+   * Stop, as the button means it: while an answer is read aloud, only the
+   * voice; otherwise the requests that are still being worked on.
    */
   interrupt: () => void;
   /** Only stops speaking and listening; what was asked goes on in the background. */
@@ -123,9 +150,28 @@ export interface EngineStatus {
   ttsDevice: string | null;
 }
 
+/** The desktop app's window. */
+export interface DesktopWindowState {
+  fullScreen: boolean;
+  /** The setting: every start of the app opens in full screen. */
+  opensFullScreen: boolean;
+}
+
 /** `window.wisposDesktop`, exposed by desktop/src/preload.js. Absent in a browser. */
 export interface WisposDesktopBridge {
   version: 1;
+  /**
+   * Another one for each start of the app, the same in all its windows and
+   * after a reload. Absent in desktop apps before 0.5.
+   */
+  startId?: string;
+  /** Absent in desktop apps before 0.5. F11 works in every page without the page's help. */
+  window?: {
+    getState: () => Promise<DesktopWindowState>;
+    onState: (listener: (state: DesktopWindowState) => void) => () => void;
+    setFullScreen: (on: boolean) => void;
+    setOpensFullScreen: (on: boolean) => void;
+  };
   voice: {
     getStatus: () => Promise<EngineStatus>;
     onStatus: (listener: (status: EngineStatus) => void) => () => void;

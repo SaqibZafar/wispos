@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decideUtterance, isStopPhrase, stopOrder, levelsOverEcho, readPartial, type HeardUtterance } from "./listening";
 
 const hear = (text: string, over: Partial<HeardUtterance> = {}) => decideUtterance({
-  text, persona: "jarvis", held: false, inConversation: false, overSpeech: false, expectsAnswer: false, busy: false, loud: false, spokenMeanwhile: "", ...over,
+  text, persona: "wisp", held: false, inConversation: false, overSpeech: false, expectsAnswer: false, busy: false, loud: false, spokenMeanwhile: "", ...over,
 });
 
 describe("decideUtterance", () => {
@@ -12,39 +12,45 @@ describe("decideUtterance", () => {
   });
 
   it("takes a request that names the persona, without the name", () => {
-    expect(hear("Jarvis, open the tasks.")).toEqual({ kind: "command", text: "Open the tasks." });
-    expect(hear("Jarvis?")).toEqual({ kind: "attention" });
+    expect(hear("Wisp, open the tasks.")).toEqual({ kind: "command", text: "Open the tasks.", named: true });
+    expect(hear("Wisp?")).toEqual({ kind: "attention" });
   });
 
   it("does not need the name shortly after a reply or while the button is held", () => {
-    expect(hear("And what needs me?", { inConversation: true })).toEqual({ kind: "command", text: "And what needs me?" });
-    expect(hear("open the tasks", { held: true })).toEqual({ kind: "command", text: "Open the tasks" });
-    expect(hear("Jarvis, open the tasks", { held: true })).toEqual({ kind: "command", text: "Open the tasks" });
+    expect(hear("And what needs me?", { inConversation: true })).toEqual({ kind: "command", text: "And what needs me?", named: false });
+    expect(hear("open the tasks", { held: true })).toEqual({ kind: "command", text: "Open the tasks", named: true });
+    expect(hear("Wisp, open the tasks", { held: true })).toEqual({ kind: "command", text: "Open the tasks", named: true });
   });
 
   it("does not answer breaths and nods in the follow-up window, unless it asked", () => {
     for (const text of ["um", "You", "Thank you.", "Okay."]) expect(hear(text, { inConversation: true })).toEqual({ kind: "ignore" });
-    expect(hear("Yes.", { inConversation: true, expectsAnswer: true })).toEqual({ kind: "command", text: "Yes." });
-    expect(hear("Thank you, Jarvis.")).toEqual({ kind: "command", text: "Thank you." });
+    expect(hear("Yes.", { inConversation: true, expectsAnswer: true })).toEqual({ kind: "command", text: "Yes.", named: false });
+    expect(hear("Thank you, Wisp.")).toEqual({ kind: "command", text: "Thank you.", named: true });
   });
 
   it("stops at once, with or without the name, but only when there is something to stop", () => {
     expect(hear("Stop.", { busy: true })).toEqual({ kind: "stop" });
     expect(hear("Be quiet, please.", { busy: true })).toEqual({ kind: "stop" });
-    expect(hear("Jarvis, cancel that.")).toEqual({ kind: "stop" });
+    expect(hear("Wisp, cancel that.")).toEqual({ kind: "stop" });
     expect(hear("Stop.")).toEqual({ kind: "ignore" });
-    expect(hear("Jarvis, cancel the meeting with Ana.")).toEqual({ kind: "command", text: "Cancel the meeting with Ana." });
+    expect(hear("Wisp, cancel the meeting with Ana.")).toEqual({ kind: "command", text: "Cancel the meeting with Ana.", named: true });
+  });
+
+  it("takes “never mind” for an answer to a question, and only then", () => {
+    expect(hear("Never mind.", { inConversation: true, expectsAnswer: true })).toEqual({ kind: "stop" });
+    expect(hear("Never mind.", { inConversation: true })).toEqual({ kind: "ignore" });
+    expect(hear("Never mind.", { expectsAnswer: true })).toEqual({ kind: "ignore" });
   });
 
   it("takes a single word over its own voice as a stop, however it was understood", () => {
     const spokenMeanwhile = "Two agents are running and nine tasks are open.";
     const over = { inConversation: true, overSpeech: true, spokenMeanwhile };
-    expect(hear("Jarvis, it.", over)).toEqual({ kind: "stop" });
+    expect(hear("Wisp, it.", over)).toEqual({ kind: "stop" });
     expect(hear("Starburg.", over)).toEqual({ kind: "stop" });
-    expect(hear("Louder.", over)).toEqual({ kind: "command", text: "Louder." });
+    expect(hear("Louder.", over)).toEqual({ kind: "command", text: "Louder.", named: false });
     expect(hear("Okay.", over)).toEqual({ kind: "ignore" });
     // Said just after it: an answer, or the next request.
-    expect(hear("Atlas.", { inConversation: true, spokenMeanwhile })).toEqual({ kind: "command", text: "Atlas." });
+    expect(hear("Atlas.", { inConversation: true, spokenMeanwhile })).toEqual({ kind: "command", text: "Atlas.", named: false });
   });
 
   it("needs the name over a reply until a person was heard", () => {
@@ -54,41 +60,41 @@ describe("decideUtterance", () => {
     // Over before it could be told from an echo, but too loud for one.
     expect(hear("It.", { ...over, loud: true })).toEqual({ kind: "stop" });
     expect(hear("The ages of a runner.", { ...over, loud: true })).toEqual({ kind: "ignore" });
-    expect(hear("Jarvis, which ones?", over)).toEqual({ kind: "command", text: "Which ones?" });
+    expect(hear("Wisp, which ones?", over)).toEqual({ kind: "command", text: "Which ones?", named: true });
     expect(hear("Stop.", over)).toEqual({ kind: "stop" });
   });
 
   it("does not answer its own voice, even when it says its own name", () => {
-    const over = { inConversation: true, overSpeech: true, spokenMeanwhile: "I am Jarvis. 2 agents are running and 9 tasks are open." };
-    expect(hear("I am Jarvis two agents are running", over)).toEqual({ kind: "ignore" });
+    const over = { inConversation: true, overSpeech: true, spokenMeanwhile: "I am Wisp. 2 agents are running and 9 tasks are open." };
+    expect(hear("I am Wisp two agents are running", over)).toEqual({ kind: "ignore" });
     // The last words are misheard.
-    expect(hear("I am Jarvis two agents are runny an nice", over)).toEqual({ kind: "ignore" });
+    expect(hear("I am Wisp two agents are runny an nice", over)).toEqual({ kind: "ignore" });
     expect(hear("Two agents.", over)).toEqual({ kind: "ignore" });
   });
 
   it("finds the operator's words behind its own", () => {
     const over = { inConversation: true, overSpeech: true, spokenMeanwhile: "2 agents are running and 9 tasks are open." };
-    expect(hear("Jarvis, open the tasks", over)).toEqual({ kind: "command", text: "Open the tasks" });
-    expect(hear("Two agents are running and poor Jarvis open the tasks.", over)).toEqual({ kind: "command", text: "Open the tasks." });
+    expect(hear("Wisp, open the tasks", over)).toEqual({ kind: "command", text: "Open the tasks", named: true });
+    expect(hear("Two agents are running and poor Wisp open the tasks.", over)).toEqual({ kind: "command", text: "Open the tasks.", named: true });
     for (const text of ["Two agents are running stop.", "Two agents are running and poor stop.", "Two agents are stop and nine tasks are open."]) expect(hear(text, { ...over, busy: true }), text).toEqual({ kind: "stop" });
-    expect(hear("Two agents are running Jarvis tell them to stop", over)).toEqual({ kind: "command", text: "Tell them to stop" });
+    expect(hear("Two agents are running Wisp tell them to stop", over)).toEqual({ kind: "command", text: "Tell them to stop", named: true });
     expect(hear("The run was stop because", { ...over, spokenMeanwhile: "The run was stopped because the budget is used up." })).toEqual({ kind: "ignore" });
-    expect(hear("Two agents are running which ones are they?", over)).toEqual({ kind: "command", text: "Which ones are they?" });
+    expect(hear("Two agents are running which ones are they?", over)).toEqual({ kind: "command", text: "Which ones are they?", named: false });
   });
 
   it("lets an answer repeat the question", () => {
     const after = { inConversation: true, expectsAnswer: true, spokenMeanwhile: "Shall I open the pending approvals?" };
-    expect(hear("Open the pending approvals.", after)).toEqual({ kind: "command", text: "Open the pending approvals." });
+    expect(hear("Open the pending approvals.", after)).toEqual({ kind: "command", text: "Open the pending approvals.", named: false });
   });
 });
 
 describe("readPartial", () => {
   const partial = (text: string, over: Partial<Parameters<typeof readPartial>[0]> = {}) =>
-    readPartial({ text, persona: "jarvis", inConversation: false, overSpeech: false, spokenMeanwhile: "", ...over });
+    readPartial({ text, persona: "wisp", inConversation: false, overSpeech: false, spokenMeanwhile: "", ...over });
 
   it("holds words back until they are clearly for the assistant", () => {
     expect(partial("so I told them").shown).toBe("");
-    expect(partial("Jarvis what").shown).toBe("Jarvis what");
+    expect(partial("Wisp what").shown).toBe("Wisp what");
     expect(partial("what about", { inConversation: true }).shown).toBe("What about");
   });
 
@@ -104,18 +110,18 @@ describe("readPartial", () => {
     expect(partial("wait I meant", over)).toEqual({ shown: "Wait I meant", interrupts: true });
     expect(partial("stop", over).interrupts).toBe(true);
     expect(partial("Three agents are running stop", over).interrupts).toBe(true);
-    expect(partial("Three agents are running Jarvis", over)).toEqual({ shown: "Jarvis", interrupts: true });
-    expect(partial("Three agents are running Jarvis op", over)).toEqual({ shown: "Jarvis op", interrupts: true });
+    expect(partial("Three agents are running Wisp", over)).toEqual({ shown: "Wisp", interrupts: true });
+    expect(partial("Three agents are running Wisp op", over)).toEqual({ shown: "Wisp op", interrupts: true });
     expect(partial("um", over).interrupts).toBe(false);
     // Nobody was heard yet but the assistant itself.
     const unsure = { ...over, inConversation: false };
     expect(partial("the ages of a", unsure)).toEqual({ shown: "", interrupts: false });
-    expect(partial("Jarvis wait a", unsure).interrupts).toBe(true);
+    expect(partial("Wisp wait a", unsure).interrupts).toBe(true);
     expect(partial("stop", unsure).interrupts).toBe(true);
   });
 
   it("does not let other people's talk cut off a reply that begins meanwhile", () => {
-    expect(partial("so I told them we are late", { spokenMeanwhile: "Opening your tasks, sir." })).toEqual({ shown: "", interrupts: false });
+    expect(partial("so I told them we are late", { spokenMeanwhile: "Opening your tasks." })).toEqual({ shown: "", interrupts: false });
   });
 });
 
@@ -134,8 +140,9 @@ describe("stopOrder", () => {
     expect(orders(["Stop talking.", "Be quiet", "Silence!", "Enough."])).toEqual(["voice", "voice", "voice", "voice"]);
     expect(orders(["Cancel", "Cancel that.", "Never mind", "Abort", "Forget it", "Stand down"])).toEqual(Array(6).fill("awaited"));
     expect(orders(["Stop.", "Stop it", "Stop that, please"])).toEqual(["situational", "situational", "situational"]);
-    expect(orders(["Stop the agent", "Stop working", "Cancel the run.", "Stop everything"])).toEqual(Array(4).fill("work"));
-    expect(orders(["Stop the deployment", "Cancel the meeting with Ana"])).toEqual([null, null]);
+    expect(orders(["Stop working", "Cancel the request.", "Stop everything"])).toEqual(Array(3).fill("work"));
+    // Agents and their runs are the commander's to stop.
+    expect(orders(["Stop the deployment", "Cancel the meeting with Ana", "Stop the agents", "Cancel the run."])).toEqual([null, null, null, null]);
   });
 });
 

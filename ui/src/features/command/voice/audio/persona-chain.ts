@@ -3,7 +3,7 @@ import type { PersonaId } from "../../contract";
 const semitones = (count: number) => 2 ** (count / 12);
 
 /** Playback factor: below 1 is slower and deeper. */
-export const VOICE_PITCH: Record<PersonaId, number> = { jarvis: 1, ultron: semitones(-3) };
+export const VOICE_PITCH: Record<PersonaId, number> = { wisp: 1, ultron: semitones(-3) };
 
 /**
  * What to ask the engine for. Playing slower for depth also stretches the
@@ -45,7 +45,7 @@ function blend(context: BaseAudioContext, from: AudioNode, into: AudioNode, gain
 }
 
 /** Clean and warm, close to the microphone, with a hint of a small room. */
-function jarvisChain(context: BaseAudioContext, input: AudioNode): AudioNode {
+function wispChain(context: BaseAudioContext, input: AudioNode): AudioNode {
   const tone = inSeries(input, ...filters(context, [
     ["highpass", 70, 0],
     ["peaking", 190, 1.8, 0.8],
@@ -97,5 +97,5 @@ function ultronChain(context: BaseAudioContext, input: AudioNode): AudioNode {
 
 /** Wires the persona's sound behind `input` and returns its last node. */
 export function personaChain(context: BaseAudioContext, persona: PersonaId, input: AudioNode): AudioNode {
-  return persona === "ultron" ? ultronChain(context, input) : jarvisChain(context, input);
+  return persona === "ultron" ? ultronChain(context, input) : wispChain(context, input);
 }

@@ -14,7 +14,8 @@ function statusLine(state: CoreState, agents: readonly CoreAgent[]) {
     case "thinking": return "One moment";
     case "speaking": return "Speaking";
     case "alert": return "Something needs a look";
-    case "working": return running === 1 ? "1 agent working" : `${running} agents working`;
+    // Without a running agent it is the request that is worked on.
+    case "working": return running === 0 ? "Working on your request" : running === 1 ? "1 agent working" : `${running} agents working`;
     case "idle": return "Standing by";
   }
 }

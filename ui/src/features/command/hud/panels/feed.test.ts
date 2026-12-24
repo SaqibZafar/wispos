@@ -5,7 +5,7 @@ type Event = Parameters<typeof belongsInFeed>[0];
 const event = (action: string, over: Partial<Event> = {}): Event => ({ action, actorType: "system", details: null, ...over });
 
 describe("belongsInFeed", () => {
-  it.each(["issue.created", "issue.comment_added", "issue.thread_interaction_created", "agent.hire_created", "approval.created", "company.created"])("shows %s", (action) => {
+  it.each(["issue.created", "issue.comment_added", "issue.thread_interaction_created", "agent.hire_created", "approval.created", "company.created", "company.emergency_stopped", "company.emergency_resumed", "budget.policy_upserted"])("shows %s", (action) => {
     expect(belongsInFeed(event(action))).toBe(true);
   });
 
@@ -57,6 +57,12 @@ describe("feedSubject", () => {
     expect(feedSubject(created("goal", null))).toBe("a goal");
     expect(feedSubject(created("project", { name: "  " }))).toBe("a project");
     expect(feedSubject({ action: "agent.paused", entityType: "agent", details: null })).toBe("an agent");
+  });
+
+  it("names an organization once", () => {
+    expect(feedSubject({ action: "company.updated", entityType: "company", details: null })).toBeNull();
+    expect(feedSubject({ action: "company.created", entityType: "company", details: { name: "Acme" } })).toBe("Acme");
+    expect(feedSubject({ action: "company.emergency_stopped", entityType: "company", details: null })).toBe("the organization");
   });
 
   it("calls an answered approval a request unless its title is known", () => {

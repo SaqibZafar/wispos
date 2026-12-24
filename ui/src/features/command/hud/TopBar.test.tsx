@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Company } from "@paperclipai/shared";
 import hudCss from "./hud.css?raw";
 import { closeCommandMenu } from "../menu/menu-store";
-import { DEFAULT_COMMAND_PREFERENCES, updateCommandPreferences } from "../preferences";
+import { DEFAULT_COMMAND_PREFERENCES, getCommandPreferences, updateCommandPreferences } from "../preferences";
 
 const location = { pathname: "/ACM/issues/ACM-3" };
 const counts = { chats: 0, inbox: 0 };
@@ -29,6 +29,8 @@ vi.mock("@/components/PaperclipLockup", () => ({ PaperclipLockup: () => <span />
 vi.mock("./use-core-pulse", () => ({ useCorePulse: () => ({ state: "idle", agents: [] }) }));
 // The engine needs WebGL; what counts here is how many cores there are.
 vi.mock("../core/CommandCore", () => ({ CommandCore: ({ variant = "full" }: { variant?: string }) => <canvas data-core={variant} /> }));
+// Whether it can show depends on the window; here only its place counts.
+vi.mock("./FullScreenButton", () => ({ FullScreenButton: () => <button type="button" className="cmd-icon" aria-label="Full screen" /> }));
 
 const { TopBar, isCurrent, pagePath } = await import("./TopBar");
 
@@ -93,6 +95,36 @@ describe("the menu button", () => {
   });
 });
 
+describe("the right end of the bar", () => {
+  const end = () => [...container.querySelectorAll(".cmd-top__end > *")].map((item) => item.getAttribute("aria-label"));
+
+  it("holds the connection, full screen, the classic view and the settings, in this order, on every page", () => {
+    for (const place of ["screen", "page"] as const) {
+      render(<TopBar company={company} place={place} />);
+      expect(end()).toEqual(["Live", "Full screen", "Classic view", "Settings"]);
+    }
+  });
+
+  it("has no persona switch: Wisp or Ultron is chosen in the settings only", () => {
+    for (const place of ["screen", "page"] as const) {
+      render(<TopBar company={company} place={place} />);
+      const names = [...container.querySelectorAll("button")].map((button) => `${button.textContent} ${button.getAttribute("aria-label") ?? ""}`);
+      expect(names.filter((name) => /wisp|ultron/i.test(name))).toEqual([]);
+      expect(container.querySelector("[aria-pressed]")).toBeNull();
+    }
+  });
+
+  it("leads to the classic view with an icon only, named for screen readers and with its shortcut in the title", () => {
+    render(<TopBar company={company} place="page" />);
+    const classic = container.querySelector<HTMLButtonElement>("button[aria-label='Classic view']")!;
+    expect(classic.classList.contains("cmd-icon")).toBe(true);
+    expect(classic.textContent).toBe("");
+    expect(classic.title).toMatch(/^Classic view \(.+K\)$/);
+    act(() => classic.click());
+    expect(getCommandPreferences().interfaceMode).toBe("classic");
+  });
+});
+
 describe("the pages in the bar", () => {
   it("marks the page you are on, also inside it", () => {
     render(<TopBar company={company} place="page" />);
@@ -137,7 +169,7 @@ describe("one core at a time", () => {
     render(<TopBar company={company} place="page" />);
     expect([...container.querySelectorAll("canvas")].map((core) => core.dataset.core)).toEqual(["mini"]);
     expect(container.querySelector(".cmd-barcore")?.getAttribute("href")).toBe("/ACM/command");
-    expect(container.querySelector(".cmd-barask input")?.getAttribute("aria-label")).toBe("Message to Jarvis");
+    expect(container.querySelector(".cmd-barask input")?.getAttribute("aria-label")).toBe("Message to Wisp");
     expect(container.querySelector(".cmd-clock")).toBeNull();
   });
 });

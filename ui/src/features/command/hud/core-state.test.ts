@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ALERT_HOLD_MS, alertRemaining, coreState, hasNewBlocking, toCoreAgents, workingAgentIds, type CoreSignals } from "./core-state";
+import { ALERT_HOLD_MS, alertRemaining, coreState, hasNewBlocking, standstill, toCoreAgents, workingAgentIds, type CoreSignals } from "./core-state";
 
 const NOW = 1_000_000;
 const signals = (patch: Partial<CoreSignals> = {}): CoreSignals =>
-  ({ connected: true, voicePhase: "idle", running: 0, alertAt: null, now: NOW, ...patch });
+  ({ connected: true, voicePhase: "idle", stepRunning: false, confirming: false, running: 0, alertAt: null, now: NOW, ...patch });
 
 describe("coreState", () => {
   it("is idle when nothing happens, also before a voice assistant exists", () => {
@@ -21,6 +21,19 @@ describe("coreState", () => {
 
   it.each(["listening", "thinking", "speaking"] as const)("lets the %s phase win over alerts and work", (voicePhase) => {
     expect(coreState(signals({ voicePhase, running: 3, alertAt: NOW }))).toBe(voicePhase);
+  });
+
+  it("works while the commander carries out a step, also while it thinks", () => {
+    expect(coreState(signals({ stepRunning: true }))).toBe("working");
+    expect(coreState(signals({ voicePhase: "thinking", stepRunning: true }))).toBe("working");
+    expect(coreState(signals({ voicePhase: "speaking", stepRunning: true }))).toBe("speaking");
+  });
+
+  it("asks for the operator's word until it is given, except while it speaks the question or listens to the answer", () => {
+    expect(coreState(signals({ confirming: true }))).toBe("alert");
+    expect(coreState(signals({ confirming: true, stepRunning: true, voicePhase: "thinking" }))).toBe("alert");
+    expect(coreState(signals({ confirming: true, voicePhase: "speaking" }))).toBe("speaking");
+    expect(coreState(signals({ confirming: true, voicePhase: "listening" }))).toBe("listening");
   });
 
   it("shows an alert briefly, then returns to the work in progress", () => {
@@ -48,6 +61,16 @@ describe("hasNewBlocking", () => {
     expect(hasNewBlocking(new Set(["a"]), [])).toBe(false);
     expect(hasNewBlocking(new Set(["a"]), ["a", "b"])).toBe(true);
     expect(hasNewBlocking(new Set(), ["a"])).toBe(true);
+  });
+});
+
+describe("standstill", () => {
+  const company = (status: "active" | "paused", pauseReason: "emergency_stop" | "budget" | null) => ({ name: "Acme", status, pauseReason });
+
+  it("says why nothing starts, and nothing while the organization may work", () => {
+    expect(standstill(company("active", null))).toBeNull();
+    expect(standstill(company("paused", "emergency_stop"))).toBe("Acme is stopped. Nothing new starts until you let it work again.");
+    expect(standstill(company("paused", "budget"))).toBe("Acme has used up its budget, so nothing new starts.");
   });
 });
 

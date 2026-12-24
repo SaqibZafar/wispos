@@ -1,5 +1,5 @@
 import "./hud.css";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Aperture, ArrowLeft, AudioLines, Mic, PanelsTopLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RadioCardGroup } from "@/components/ui/radio-card";
@@ -8,27 +8,15 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
 import { Link, Navigate } from "@/lib/router";
+import { commanderPath } from "../commander/path";
 import { PERSONAS, type CoreQuality } from "../contract";
 import { updateCommandPreferences, useCommandPreferences, type InterfaceMode } from "../preferences";
+import { FullScreenSetting } from "./FullScreenSetting";
 import { INTERFACE_SHORTCUT, setInterfaceMode } from "./interface-switch";
 import { PersonaPicker } from "./PersonaPicker";
+import { Setting } from "./Setting";
 import { TopBar } from "./TopBar";
 import { getVoice, useVoice, useVoiceDemand, useVoiceStatus, type VoiceStatus } from "./voice-store";
-
-function Setting({ title, note, control, children }: { title: string; note?: ReactNode; control?: ReactNode; children?: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div className="flex items-start justify-between gap-6">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {note ? <p className="max-w-2xl text-sm text-pretty text-muted-foreground">{note}</p> : null}
-        </div>
-        {control}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 const STATUS: Record<VoiceStatus, string> = {
   unsupported: "Not available in a browser",
@@ -193,7 +181,7 @@ export function InterfaceSettings({ standalone = false }: { standalone?: boolean
   const status = useVoiceStatus();
   const { companies, loading } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
-  const { name } = PERSONAS[persona];
+  const { name, call } = PERSONAS[persona];
   useVoiceDemand();
   useEffect(() => {
     setBreadcrumbs(standalone ? [{ label: "Interface & voice" }] : [{ label: "Settings", href: "/company/settings" }, { label: "Interface & voice" }]);
@@ -213,7 +201,10 @@ export function InterfaceSettings({ standalone = false }: { standalone?: boolean
         <p className="text-sm text-muted-foreground">How WispOS looks and sounds on this computer. Other people and other computers keep their own choice.</p>
       </div>
 
-      <Setting title="Interface" note={<>Switch at any time with {INTERFACE_SHORTCUT}. You stay on the same page.</>}>
+      <Setting
+        title="Interface"
+        note={<>Switch at any time with {INTERFACE_SHORTCUT}. You stay on the same page. The WispOS desktop app always starts in the command view; classic lasts as long as its window is open.</>}
+      >
         <RadioCardGroup
           ariaLabel="Interface"
           className="sm:grid-cols-2"
@@ -225,8 +216,12 @@ export function InterfaceSettings({ standalone = false }: { standalone?: boolean
           ]}
         />
       </Setting>
+      <FullScreenSetting />
 
-      <Setting title="Assistant" note="Sets the look, the voice and the name you call. Who does the work stays the same.">
+      <Setting
+        title="Assistant"
+        note={<>This is the one place to choose between Wisp and Ultron: the look, the voice and the name you call. Their souls and shared instructions are on <Link to={commanderPath(!standalone)} className="text-foreground underline underline-offset-4">your assistant’s own page</Link>.</>}
+      >
         <div className="cmd-picker-wide"><PersonaPicker /></div>
       </Setting>
 
@@ -239,7 +234,7 @@ export function InterfaceSettings({ standalone = false }: { standalone?: boolean
       />
       <Setting
         title="Hands-free"
-        note={<>Say “{name}” and speak, without holding anything. While this is on, the microphone stays open as long as the WispOS window is open in the command view. The sound is processed on this computer and never leaves it.</>}
+        note={<>Say “{call}” and speak, without holding anything. For a few seconds after a spoken answer you can go on without the name; {name} then asks before it changes anything. While this is on, the microphone stays open as long as the WispOS window is open in the command view. The sound never leaves this computer. What you say to {name}, or in those few seconds, goes to Claude or Codex as text, like a typed question.</>}
         control={<ToggleSwitch aria-label="Hands-free" checked={handsFree} disabled={status === "unsupported"} onCheckedChange={(checked) => updateCommandPreferences({ handsFree: checked })} />}
       />
       <Microphone />

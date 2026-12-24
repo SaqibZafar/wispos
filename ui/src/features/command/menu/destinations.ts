@@ -1,5 +1,5 @@
 import {
-  AudioLines, Building2, CircleCheck, Compass, Cpu, Database, DollarSign, Download, FlaskConical, FolderOpen,
+  AudioLines, BrainCircuit, Building2, CircleCheck, Compass, Cpu, Database, DollarSign, Download, FlaskConical, FolderOpen,
   GanttChartSquare, Gauge, GitBranch, History, Inbox, KeyRound, LayoutDashboard, Link2, ListChecks, Mail, MessageCircle,
   MessagesSquare, MonitorCog, Orbit, Package, Play, Puzzle, Radio, Repeat, Search, Shield, SlidersHorizontal, Sparkles,
   Target, Unplug, Upload, UserPlus, UserRoundPen, Users, Wallet, type LucideIcon,
@@ -14,7 +14,7 @@ export interface Destination {
   /** Company-relative; the router adds the prefix. */
   to: string;
   icon: LucideIcon;
-  group: "main" | "work" | "organization" | "audit" | "settings";
+  group: "commander" | "main" | "work" | "organization" | "audit" | "settings";
   /** What else people call it, typed into the menu's filter or said to the assistant. Lower case. */
   names: readonly string[];
   /** Its key in the operator's list of hidden settings. */
@@ -32,10 +32,16 @@ export interface Destination {
  * and Goals always work, so they are listed even where classic hides the link
  * (Dashboard while Responsibilities is home, Goals until its experimental link
  * is switched on). The Org chart address only leads to Agents, so it is a name
- * of Agents here.
+ * of Agents here. The commander stands above every organization, so its page
+ * comes first and is offered without one too.
  */
 export const DESTINATIONS: readonly Destination[] = [
-  { id: "command", group: "main", label: "Command screen", to: "/command", icon: Orbit, names: ["home", "main screen", "home screen", "jarvis", "ultron"] },
+  {
+    id: "commander", group: "commander", label: "Commander", to: "/commander", icon: BrainCircuit,
+    names: ["wisp", "ultron", "soul", "your soul", "instructions of ultron", "instructions of wisp", "your instructions", "agents md", "agents.md", "agent.md", "soul.md", "memory.md",
+      "memory", "your memory", "earlier conversation", "what was said", "start fresh"],
+  },
+  { id: "command", group: "main", label: "Command screen", to: "/command", icon: Orbit, names: ["home", "main screen", "home screen"] },
   { id: "responsibilities", group: "main", label: "Responsibilities", to: "/responsibilities", icon: Compass, names: ["responsibility", "areas of responsibility", "home dashboard"], flag: "responsibilities" },
   { id: "chats", group: "main", label: "Chat", to: "/chats", icon: MessageCircle, names: ["chats", "conversations", "messages", "agent chat"] },
   { id: "tasks", group: "main", label: "Tasks", to: "/issues", icon: CircleCheck, names: ["issues", "to dos", "task list", "tickets"] },
@@ -68,7 +74,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: "commentary", group: "audit", label: "Commentary", to: "/activity/commentary", icon: Gauge, names: ["comments", "agent commentary"] },
 
   { id: "settings", group: "settings", label: "General", to: "/company/settings", icon: SlidersHorizontal, names: ["settings", "general settings", "organization settings", "organisation settings", "company settings"] },
-  { id: "interface", group: "settings", label: "Interface & voice", to: "/company/settings/interface", icon: AudioLines, names: ["interface", "voice settings", "microphone settings", "sound settings", "persona"] },
+  { id: "interface", group: "settings", label: "Interface & voice", to: "/company/settings/interface", icon: AudioLines, names: ["interface", "voice settings", "microphone settings", "sound settings", "persona", "voice", "wisp", "ultron"] },
   { id: "profile", group: "settings", label: "Profile", to: "/company/settings/instance/profile", icon: UserRoundPen, names: ["my profile", "account settings", "profile settings"], hiddenKey: "instance.profile" },
   { id: "members", group: "settings", label: "Members", to: "/company/settings/members", icon: Users, names: ["people", "users", "team members", "invites", "invitations"], hiddenKey: "company.members" },
   { id: "secrets", group: "settings", label: "Secrets", to: "/company/settings/secrets", icon: KeyRound, names: ["api keys", "keys", "passwords", "credentials"], hiddenKey: "company.secrets" },

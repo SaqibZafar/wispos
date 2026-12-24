@@ -29,6 +29,7 @@ import {
   companySettingsPluginsQueryOptions,
 } from "./company-settings-sidebar-queries";
 import { SidebarNavItem } from "./SidebarNavItem";
+import { CommanderNavItem } from "@/features/command/commander/CommanderNavItem";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
 
@@ -86,6 +87,7 @@ export function CompanySettingsSidebar() {
         <div data-slot="contextual-sidebar-group" className={primarySidebarStyles.group}>
           <SidebarNavItem to="/company/settings" label="General" icon={SlidersHorizontal} end />
           <SidebarNavItem to="/company/settings/interface" label="Interface & voice" icon={AudioLines} end />
+          <CommanderNavItem />
           {showPage("instance.profile") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/profile`}

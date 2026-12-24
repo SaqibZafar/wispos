@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { commanderApi } from "@/api/commander";
 import type { VoiceAssistant, WisposDesktopBridge } from "../contract";
 import { AppLink } from "./AppLink";
 import { Assistant } from "./assistant";
 import { SharedAudioContext } from "./audio/audio-context";
 import { Microphone } from "./audio/microphone";
 import { Speaker } from "./audio/speaker";
-import { chatGateway } from "./brain/chat-gateway";
 import { EngineLink } from "./engine-link";
 
 const AssistantContext = createContext<Assistant | null>(null);
@@ -20,7 +20,7 @@ function getAssistant(): Assistant {
       link: (events) => new EngineLink(events),
       microphone: (events) => new Microphone(audio, events),
       speaker: (events) => new Speaker(audio, events),
-      chat: chatGateway,
+      commander: commanderApi,
     });
   }
   return assistant;

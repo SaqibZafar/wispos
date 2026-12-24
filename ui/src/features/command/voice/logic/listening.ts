@@ -11,9 +11,11 @@ export const FOLLOW_UP_MS = 8_000;
  * What a Stop applies to:
  * - "voice": only what is being said.
  * - "awaited": what is said, and the requests being waited for (or, with none, those in the background).
- * - "situational": like the Stop button. While the agent's words or an answer are read aloud only
- *   those; otherwise the awaited requests, or with none, those in the background.
+ * - "situational": like the Stop button. While an answer is read aloud only that; otherwise the
+ *   awaited requests, or with none, those in the background.
  * - "work": all the work, even while something is read.
+ *
+ * Stopping agents or their runs is a request for the commander, like any other.
  */
 export type StopOrder = "voice" | "awaited" | "situational" | "work";
 
@@ -26,9 +28,7 @@ const STOP_ORDERS: ReadonlyArray<readonly [StopOrder, readonly string[]]> = [
   // "Stub" is what the engine's recogniser often writes for a short "stop".
   ["situational", ["stop", "stop it", "stop that", "stub"]],
   ["work", [
-    "stop the agent", "stop the agents", "stop all agents", "stop all the agents", "stop your agent",
     "stop working", "stop work", "stop the work", "stop all work",
-    "stop the run", "stop the runs", "cancel the run", "cancel the runs", "abort the run", "kill the run",
     "cancel the request", "cancel my request", "cancel the requests",
     "stop everything", "cancel everything", "stop it all", "stop all of it",
   ]],
@@ -59,7 +59,8 @@ export type ListeningDecision =
   | { kind: "stop" }
   /** Only the name was said: the request follows. */
   | { kind: "attention" }
-  | { kind: "command"; text: string };
+  /** `named`: the name was said with it, or the button was held. Otherwise it may have been meant for somebody else. */
+  | { kind: "command"; text: string; named: boolean };
 
 interface Heard {
   text: string;
@@ -103,7 +104,8 @@ export function decideUtterance(heard: HeardUtterance): ListeningDecision {
   const wake = matchWakeWord(said, persona, overSpeech);
   const command = wake ? wake.command : tidySentence(said);
   if (wake && !command) return { kind: "attention" };
-  if (isStopPhrase(command)) return heard.busy || held || wake ? { kind: "stop" } : { kind: "ignore" };
+  // "Never mind" is an answer to a question, too.
+  if (isStopPhrase(command)) return heard.busy || held || wake || (inConversation && heard.expectsAnswer) ? { kind: "stop" } : { kind: "ignore" };
 
   const plain = plainText(command);
   if (NOISE.has(plain)) return { kind: "ignore" };
@@ -111,7 +113,7 @@ export function decideUtterance(heard: HeardUtterance): ListeningDecision {
   // A single word thrown in over a reply is nearly always "stop", however it was understood.
   if (overSpeech && (wake || inConversation || heard.loud) && !isNod && !plain.includes(" ") && !matchIntent(command)) return { kind: "stop" };
   if (!held && !wake && (!inConversation || (isNod && !heard.expectsAnswer))) return { kind: "ignore" };
-  return { kind: "command", text: command };
+  return { kind: "command", text: command, named: held || wake !== null };
 }
 
 export interface PartialReading {

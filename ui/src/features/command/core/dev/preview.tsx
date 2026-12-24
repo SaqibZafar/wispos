@@ -11,7 +11,7 @@ import "./preview.css";
  * starting values, and `chrome=0` hides the controls for screenshots.
  */
 
-const PERSONAS: PersonaId[] = ["jarvis", "ultron"];
+const PERSONAS: PersonaId[] = ["wisp", "ultron"];
 const STATES: CoreState[] = ["offline", "idle", "listening", "thinking", "working", "speaking", "alert"];
 const QUALITIES: CoreQuality[] = ["auto", "high", "balanced", "low"];
 const NAMES = [
@@ -47,7 +47,7 @@ const debug: CoreDebug = {
 };
 
 function Preview() {
-  const [persona, setPersona] = useState(pick("persona", PERSONAS, "jarvis"));
+  const [persona, setPersona] = useState(pick("persona", PERSONAS, "wisp"));
   const [state, setState] = useState(pick("state", STATES, "idle"));
   const [quality, setQuality] = useState(pick("quality", QUALITIES, "high"));
   const [count, setCount] = useState(Number(query.get("agents") ?? 9));

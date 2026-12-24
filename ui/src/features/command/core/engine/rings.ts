@@ -24,7 +24,7 @@ interface RingLook {
 }
 
 interface Ring {
-  jarvis: RingLook;
+  wisp: RingLook;
   ultron: RingLook;
   /** Which of the three pieces Ultron still has. */
   hung: readonly [number, number, number];
@@ -36,27 +36,27 @@ interface Ring {
 const ring = (radius: number, half: number, kind: Kind, count: number, duty: number, incline: number, azimuth: number, speed: number, gain: number, accent = 0): RingLook =>
   ({ radius, half, kind, count, duty, incline, azimuth, speed, gain, accent });
 
-/** Jarvis: a precise concentric instrument. Ultron: the same rings, broken and re-hung. */
+/** Wisp: a precise concentric instrument. Ultron: the same rings, broken and re-hung. */
 const RINGS: Ring[] = [
-  { jarvis: ring(1.115, 0.015, Kind.Ticks, 180, 0, 7, 20, 0.1, 0.6), ultron: ring(1.37, 0.007, Kind.Segments, 9, 0.8, 14, 200, -0.16, 1), hung: [1, 1, 0] },
-  { jarvis: ring(1.195, 0.024, Kind.Segments, 60, 0.6, 5, 80, -0.24, 0.9), ultron: ring(1.46, 0.036, Kind.Hatch, 7, 0.5, 18, 40, 0.13, 0.8), hung: [1, 0, 1] },
-  { jarvis: ring(1.29, 0.004, Kind.Hairline, 2, 0, 66, 32, 0.5, 1, 0.1), ultron: ring(1.52, 0.004, Kind.Hairline, 3, 0, 58, 28, 0.42, 0.95, 0.5), hung: [1, 1, 1] },
-  { jarvis: ring(1.35, 0.008, Kind.Dots, 132, 0, 72, -38, -0.16, 0.8), ultron: ring(1.6, 0.012, Kind.Segments, 8, 0.55, 65, -52, -0.24, 0.8), hung: [1, 0, 1] },
-  { jarvis: ring(1.45, 0.034, Kind.Ticks, 360, 0, 3, 140, 0.045, 0.95), ultron: ring(1.58, 0.028, Kind.Ticks, 140, 0, 7, 250, 0.09, 0.9, 0.1), hung: [1, 1, 1], main: true },
-  { jarvis: ring(1.535, 0.011, Kind.Arcs, 3, 0.44, 4, 200, -0.32, 0.95, 1), ultron: ring(1.70, 0.013, Kind.Arcs, 3, 0.42, 10, 120, -0.3, 1, 1), hung: [1, 1, 1] },
-  { jarvis: ring(1.605, 0.012, Kind.Segments, 24, 0.34, 6, 300, 0.17, 0.62), ultron: ring(1.79, 0.010, Kind.Segments, 15, 0.36, 16, 310, 0.14, 0.8), hung: [0, 1, 1] },
-  { jarvis: ring(1.72, 0.022, Kind.Brackets, 4, 0, 2, 0, -0.03, 0.5), ultron: ring(1.93, 0.028, Kind.Brackets, 5, 0, 11, 70, -0.05, 0.42), hung: [1, 1, 1] },
-  { jarvis: ring(1.315, 0.030, Kind.Band, 40, 0, 5, 20, 0.05, 1.1), ultron: ring(1.45, 0.036, Kind.Band, 28, 0, 6, 20, 0.05, 1.2), hung: [1, 1, 1], warning: true },
+  { wisp: ring(1.115, 0.015, Kind.Ticks, 180, 0, 7, 20, 0.1, 0.6), ultron: ring(1.37, 0.007, Kind.Segments, 9, 0.8, 14, 200, -0.16, 1), hung: [1, 1, 0] },
+  { wisp: ring(1.195, 0.024, Kind.Segments, 60, 0.6, 5, 80, -0.24, 0.9), ultron: ring(1.46, 0.036, Kind.Hatch, 7, 0.5, 18, 40, 0.13, 0.8), hung: [1, 0, 1] },
+  { wisp: ring(1.29, 0.004, Kind.Hairline, 2, 0, 66, 32, 0.5, 1, 0.1), ultron: ring(1.52, 0.004, Kind.Hairline, 3, 0, 58, 28, 0.42, 0.95, 0.5), hung: [1, 1, 1] },
+  { wisp: ring(1.35, 0.008, Kind.Dots, 132, 0, 72, -38, -0.16, 0.8), ultron: ring(1.6, 0.012, Kind.Segments, 8, 0.55, 65, -52, -0.24, 0.8), hung: [1, 0, 1] },
+  { wisp: ring(1.45, 0.034, Kind.Ticks, 360, 0, 3, 140, 0.045, 0.95), ultron: ring(1.58, 0.028, Kind.Ticks, 140, 0, 7, 250, 0.09, 0.9, 0.1), hung: [1, 1, 1], main: true },
+  { wisp: ring(1.535, 0.011, Kind.Arcs, 3, 0.44, 4, 200, -0.32, 0.95, 1), ultron: ring(1.70, 0.013, Kind.Arcs, 3, 0.42, 10, 120, -0.3, 1, 1), hung: [1, 1, 1] },
+  { wisp: ring(1.605, 0.012, Kind.Segments, 24, 0.34, 6, 300, 0.17, 0.62), ultron: ring(1.79, 0.010, Kind.Segments, 15, 0.36, 16, 310, 0.14, 0.8), hung: [0, 1, 1] },
+  { wisp: ring(1.72, 0.022, Kind.Brackets, 4, 0, 2, 0, -0.03, 0.5), ultron: ring(1.93, 0.028, Kind.Brackets, 5, 0, 11, 70, -0.05, 0.42), hung: [1, 1, 1] },
+  { wisp: ring(1.315, 0.030, Kind.Band, 40, 0, 5, 20, 0.05, 1.1), ultron: ring(1.45, 0.036, Kind.Band, 28, 0, 6, 20, 0.05, 1.2), hung: [1, 1, 1], warning: true },
   // Rises only while someone speaks.
-  { jarvis: ring(1.075, 0.09, Kind.Bars, 168, 0, 4, 60, 0.02, 1), ultron: ring(1.2, 0.13, Kind.Bars, 84, 0, 8, 60, -0.03, 1), hung: [1, 1, 1] },
+  { wisp: ring(1.075, 0.09, Kind.Bars, 168, 0, 4, 60, 0.02, 1), ultron: ring(1.2, 0.13, Kind.Bars, 84, 0, 8, 60, -0.03, 1), hung: [1, 1, 1] },
 ];
 
 /** Few and bold: at 56 px a finer pattern would only be noise. */
 const MINI_RINGS: Ring[] = [
-  { jarvis: ring(1.17, 0.036, Kind.Segments, 26, 0.72, 0, 0, -0.24, 1.1), ultron: ring(1.22, 0.030, Kind.Segments, 9, 0.75, 0, 0, -0.2, 1), hung: [1, 0, 1] },
-  { jarvis: ring(1.31, 0.034, Kind.Arcs, 2, 0.34, 0, 0, 0.3, 1.1, 1), ultron: ring(1.38, 0.036, Kind.Arcs, 3, 0.5, 0, 0, 0.26, 1.1, 1), hung: [1, 1, 1], main: true },
-  { jarvis: ring(1.22, 0.05, Kind.Band, 16, 0, 0, 0, 0.1, 1.1), ultron: ring(1.30, 0.05, Kind.Band, 14, 0, 0, 0, 0.1, 1.1), hung: [1, 1, 1], warning: true },
-  { jarvis: ring(1.09, 0.13, Kind.Bars, 40, 0, 0, 0, 0.02, 1), ultron: ring(1.16, 0.16, Kind.Bars, 32, 0, 0, 0, -0.03, 1), hung: [1, 1, 1] },
+  { wisp: ring(1.17, 0.036, Kind.Segments, 26, 0.72, 0, 0, -0.24, 1.1), ultron: ring(1.22, 0.030, Kind.Segments, 9, 0.75, 0, 0, -0.2, 1), hung: [1, 0, 1] },
+  { wisp: ring(1.31, 0.034, Kind.Arcs, 2, 0.34, 0, 0, 0.3, 1.1, 1), ultron: ring(1.38, 0.036, Kind.Arcs, 3, 0.5, 0, 0, 0.26, 1.1, 1), hung: [1, 1, 1], main: true },
+  { wisp: ring(1.22, 0.05, Kind.Band, 16, 0, 0, 0, 0.1, 1.1), ultron: ring(1.30, 0.05, Kind.Band, 14, 0, 0, 0, 0.1, 1.1), hung: [1, 1, 1], warning: true },
+  { wisp: ring(1.09, 0.13, Kind.Bars, 40, 0, 0, 0, 0.02, 1), ultron: ring(1.16, 0.16, Kind.Bars, 32, 0, 0, 0, -0.03, 1), hung: [1, 1, 1] },
 ];
 
 const PIECES = 3;
@@ -71,7 +71,7 @@ in vec3 position;
 in vec4 aX;     // in-plane axis, start angle
 in vec4 aY;     // in-plane axis, angle covered
 in vec4 aPlace; // centre, radius
-in vec4 aKind;  // Jarvis pattern, Ultron pattern, Jarvis count, Ultron count
+in vec4 aKind;  // Wisp pattern, Ultron pattern, Wisp count, Ultron count
 in vec4 aLook;  // half width, duty, light, packed accent + alarm * 4
 out vec2 vAt;
 out float vRadius;
@@ -260,7 +260,7 @@ void main() {
   ink(length(vWorld));
   vec3 color = mix(cBase * .85, cHot, sat(hot) * .8);
   color = mix(color, cAccent, accent);
-  // Waves and the hazard band: crimson with white-hot parts in Ultron, plain red in Jarvis.
+  // Waves and the hazard band: crimson with white-hot parts in Ultron, plain red in Wisp.
   color = mix(color, uAlarm, alarm * mix(1., sat(hot * 1.4), uEase * step(6.5, vKind.x)));
   frag = vec4(color * light * vLook.z, 0.);
 }
@@ -317,7 +317,7 @@ export function createRings(shared: CoreUniforms, mini: boolean): Layer {
 
       let at = 0;
       for (let i = 0; i < rings.length; i++) {
-        const { jarvis: a, ultron: b, hung, main, warning } = rings[i];
+        const { wisp: a, ultron: b, hung, main, warning } = rings[i];
         const speed = (a.speed + (b.speed - a.speed) * ease) * ringSpeed;
         // Locked rings share one pace and alternate direction.
         const drive = speed + (Math.sign(a.speed) * 0.55 * ringSpeed - speed) * lock;

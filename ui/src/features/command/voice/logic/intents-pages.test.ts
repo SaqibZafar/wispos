@@ -71,7 +71,7 @@ describe("the rest of the app by voice", () => {
 
   it("knows the menu's other entries by their labels", () => {
     expect(matchIntent("Ultron view")).toEqual({ kind: "persona", persona: "ultron" });
-    expect(matchIntent("Switch to the Jarvis view")).toEqual({ kind: "persona", persona: "jarvis" });
+    expect(matchIntent("Switch to the Wisp view")).toEqual({ kind: "persona", persona: "wisp" });
     expect(matchIntent("Native view")).toEqual({ kind: "interface", mode: "classic" });
     expect(matchIntent("Setup")).toEqual({ kind: "setup" });
     expect(matchIntent("New organisation")).toEqual({ kind: "create", what: "organization" });
@@ -89,7 +89,7 @@ describe("the rest of the app by voice", () => {
     expect(matchIntent("Open ACM-12")).toEqual({ kind: "task", identifier: "ACM-12" });
   });
 
-  it("leaves names to the app's lists and requests to the agent", () => {
+  it("leaves names to the app's lists and requests to the commander", () => {
     expect(matchIntent("Open Friday")).toBeNull();
     expect(matchNamed("Open Friday")).toEqual({ kind: "named", name: "friday", type: "any", explicit: false });
     expect(matchNamed("Open the CEO")).toEqual({ kind: "named", name: "ceo", type: "any", explicit: false });

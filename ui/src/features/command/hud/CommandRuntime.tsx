@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "@/lib/router";
 import { useCommandPreferences } from "../preferences";
 import { applyCommandTheme } from "./command-theme";
 import { Contained } from "./Contained";
+import { FullScreenNote } from "./FullScreenButton";
 import { useInterfaceShortcut, useTalkKeys } from "./talk";
 import { setVoiceFailed, useVoiceWanted } from "./voice-store";
 
@@ -87,6 +88,7 @@ export function CommandRuntime() {
       {command && !wizardOpen ? <Part><CommandMenu /></Part> : null}
       {/* The setup covers the classic toolbar, and without a company there is none: there the way back floats. */}
       {!command && (noCompany || wizardOpen) ? <Part><ClassicReturn floating onReturn={leaveSetup} /></Part> : null}
+      <Part><FullScreenNote /></Part>
     </>
   );
 }

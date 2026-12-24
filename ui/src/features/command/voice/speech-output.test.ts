@@ -33,7 +33,7 @@ describe("SpeechOutput", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it("sends each sentence as a request of its own", () => {
-    expect(output.say(["All is well.", "Shall I go on?"], "jarvis", 1)).toBe(true);
+    expect(output.say(["All is well.", "Shall I go on?"], "wisp", 1)).toBe(true);
     expect(requests()).toEqual([
       expect.objectContaining({ text: "All is well.", last: true }), expect.objectContaining({ text: "Shall I go on?", last: true }),
     ]);
@@ -41,7 +41,7 @@ describe("SpeechOutput", () => {
   });
 
   it("is audible from the first sound to the end of the last sentence", async () => {
-    output.say(["One.", "Two."], "jarvis", 1);
+    output.say(["One.", "Two."], "wisp", 1);
     const [first, second] = requests();
     expect(output).toMatchObject({ busy: true, audible: false });
     await vi.advanceTimersByTimeAsync(180);
@@ -58,7 +58,7 @@ describe("SpeechOutput", () => {
   });
 
   it("remembers what a microphone may have picked up, for as long as the room echoes", async () => {
-    output.say(["The memo is ready."], "jarvis", 1);
+    output.say(["The memo is ready."], "wisp", 1);
     const { id } = requests()[0]!;
     speaker.onStarted(id);
     expect(output.heardSince(performance.now())).toBe("The memo is ready.");
@@ -70,7 +70,7 @@ describe("SpeechOutput", () => {
   });
 
   it("drops the audio of a cancelled sentence", () => {
-    output.say(["One."], "jarvis", 1);
+    output.say(["One."], "wisp", 1);
     const { id } = requests()[0]!;
     output.cancel();
     expect(sent[sent.length - 1]).toEqual({ type: "cancel-speech" });
@@ -81,7 +81,7 @@ describe("SpeechOutput", () => {
   });
 
   it("gives up on an engine that delivers nothing", async () => {
-    output.say(["One."], "jarvis", 1);
+    output.say(["One."], "wisp", 1);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(output.busy).toBe(false);
     expect(events.onFinished).toHaveBeenCalledTimes(1);
@@ -89,7 +89,7 @@ describe("SpeechOutput", () => {
 
   it("says nothing without an engine", () => {
     connected = false;
-    expect(output.say(["One."], "jarvis", 1)).toBe(false);
+    expect(output.say(["One."], "wisp", 1)).toBe(false);
     expect(output.busy).toBe(false);
   });
 });

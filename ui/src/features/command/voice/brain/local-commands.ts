@@ -1,7 +1,7 @@
 import { describeError } from "@/api/errors";
-import type { VoiceAvailability } from "../../contract";
+import { PERSONAS, type VoiceAvailability } from "../../contract";
 import { getCommandPreferences, updateCommandPreferences } from "../../preferences";
-import { ENGINE_COPY, PERSONA_COPY, vary, type StatusFigures } from "../copy";
+import { ENGINE_COPY, PERSONA_COPY, vary } from "../copy";
 import type { Destination } from "../../menu/destinations";
 import { DOCS_URL, FEEDBACK_URL } from "../../menu/menu-entries";
 import { PAGES, type LocalIntent, type Page } from "../logic/intents";
@@ -11,28 +11,19 @@ import { plainText } from "../logic/words";
 export interface AssistantApp {
   accountId: string | null;
   company: { id: string; name: string } | null;
-  /** The primary agent, who gets every request that is not answered here. */
-  agent: { id: string; name: string; paused: boolean } | null;
-  hasAgents: boolean;
   /** Too early to say that something is missing. */
   loading: boolean;
-  /** Why the companies or their agents could not be read. */
+  /** Why the organizations could not be read. */
   problem: string | null;
-  /** Changes in the current company arrive by themselves. */
-  liveEvents: boolean;
   /** A voice call is going on in this window. */
   microphoneInUse: boolean;
-  readStatus: () => Promise<StatusFigures>;
-  /** The most urgent decisions first, and how many there are. */
-  readWaiting: () => Promise<{ titles: readonly string[]; total: number }>;
+  /** The address of the page on screen, which goes with every question. */
+  place: () => string;
   open: (path: string) => void;
   back: () => void;
   openSetup: () => void;
-  messageSent: (target: { companyId: string; agentId: string }, chatId: string) => void;
-  /** Somebody has this window in front of them. */
-  isWatched?: () => boolean;
-  /** An answer was seen or heard, so its chat has nothing new to show for it. */
-  answerRead?: (target: { companyId: string; agentId: string }, chatId: string, commentId: string) => void;
+  /** The commander's conversation or settings changed, so what shows them reads them again. */
+  commanderChanged?: () => void;
   /** False for a page the menu would not offer: switched off, hidden by the operator, or not on a hosted instance. */
   canOpen?: (destination: Destination) => Promise<boolean>;
   /** The full menu of the command interface. */
@@ -52,8 +43,6 @@ export interface VoiceControl {
   availability: VoiceAvailability;
   /** Resolves false when there is no microphone to listen with; the reason has been given by then. */
   setHandsFree: (on: boolean) => Promise<boolean>;
-  /** Changes the organization without cutting short the line that says so. */
-  switchOrganization?: (id: string) => void;
 }
 
 export interface LocalAnswer {
@@ -64,11 +53,11 @@ export interface LocalAnswer {
   closes?: boolean;
   /** Done once the answer is on its way, because it takes the assistant away. */
   afterwards?: () => void;
-  /** Nothing here goes by that name: the words are a request for the agent after all. */
+  /** Nothing here goes by that name: the words are a request for the commander after all. */
   forward?: boolean;
 }
 
-/** The words go to the agent after all. */
+/** The words go to the commander after all. */
 const FORWARD: LocalAnswer = { text: "", forward: true };
 
 const VOLUME_STEP = 0.15;
@@ -77,7 +66,7 @@ const PACE_STEP = 0.1;
 const VOLUME_RANGE = [0.1, 1] as const;
 const PACE_RANGE = [0.7, 1.4] as const;
 
-/** Read again for every line, because a command may have changed the persona. */
+/** Read again for every line, because the persona may have changed in the settings. */
 export const currentCopy = () => PERSONA_COPY[getCommandPreferences().persona];
 
 /** Null when there is no way further in that direction. The settings allow values outside the range. */
@@ -91,41 +80,25 @@ function partOfDay(now: Date): string {
   return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 }
 
-/** What must be set up before a request can go to an agent, or null when nothing is missing. */
-export function missingSetup(app: AssistantApp): LocalAnswer | null {
-  if (app.company && app.agent) return null;
+/** Why something that lives in an organization cannot be done: there is none yet, or none can be read. */
+function withoutCompany(app: AssistantApp): LocalAnswer {
   const copy = currentCopy();
   if (app.loading) return { text: copy.notReady };
   if (app.problem) return { text: copy.unread(app.problem) };
-  if (!app.company) return { text: copy.noCompany, offer: { kind: "setup" } };
-  return app.hasAgents
-    ? { text: copy.noPrimary(app.company.name), offer: { kind: "open", page: "agents" } }
-    : { text: copy.noAgents(app.company.name), offer: { kind: "setup" } };
+  return { text: copy.noCompany, offer: { kind: "setup" } };
 }
 
-/** Carries out a command that needs no agent, and says what was done. Null when that has been said already. */
+/** Carries out a command that the page can answer by itself, and says what was done. Null when that has been said already. */
 export async function answerLocally(intent: LocalIntent, app: AssistantApp, voice: VoiceControl): Promise<LocalAnswer | null> {
   const preferences = getCommandPreferences();
   const copy = currentCopy();
-  const agentName = app.agent?.name ?? null;
   const withoutVoice = voice.availability === "ready" ? null : { text: ENGINE_COPY[voice.availability] };
 
   switch (intent.kind) {
-    case "status":
-    case "attention": {
-      if (!app.company) return missingSetup(app);
-      try {
-        if (intent.kind === "status") return { text: copy.status(await app.readStatus(), intent.focus) };
-        const { titles, total } = await app.readWaiting();
-        return { text: total ? copy.waiting(titles, total) : copy.nothingWaiting };
-      } catch (error) {
-        return { text: copy.unread(describeError(error).body) };
-      }
-    }
     case "open": {
       const page: Page = PAGES[intent.page];
       const path = app.company ? page.path : page.withoutCompany;
-      if (!path) return missingSetup(app);
+      if (!path) return withoutCompany(app);
       if (page.destination && app.canOpen && !await app.canOpen(page.destination)) return { text: copy.notOffered(page.label) };
       app.open(path);
       return { text: copy.opening(page.label) };
@@ -137,10 +110,12 @@ export async function answerLocally(intent: LocalIntent, app: AssistantApp, voic
       app.openSetup();
       return { text: copy.openingSetup };
     case "persona": {
-      const persona = intent.persona ?? (preferences.persona === "jarvis" ? "ultron" : "jarvis");
+      const persona = intent.persona ?? (preferences.persona === "wisp" ? "ultron" : "wisp");
       if (persona === preferences.persona) return { text: copy.alreadyHere };
-      updateCommandPreferences({ persona });
-      return { text: currentCopy().online };
+      // The settings are the one place to choose it.
+      const { path, withoutCompany: alone } = PAGES.interface;
+      app.open(app.company ? path : alone ?? path);
+      return { text: copy.personaInSettings(PERSONAS[persona].name) };
     }
     case "interface":
       if (intent.mode === "classic") return { text: copy.classicView, closes: true, afterwards: () => updateCommandPreferences({ interfaceMode: "classic" }) };
@@ -178,9 +153,7 @@ export async function answerLocally(intent: LocalIntent, app: AssistantApp, voic
     case "date":
       return { text: copy.date(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })) };
     case "help":
-      return { text: copy.help(agentName) };
-    case "identity":
-      return { text: copy.identity(agentName) };
+      return { text: copy.help };
     case "greeting":
       return { text: copy.greeting(partOfDay(new Date())) };
     case "thanks":
@@ -198,36 +171,35 @@ export async function answerLocally(intent: LocalIntent, app: AssistantApp, voic
       app.openPalette();
       return { text: copy.opening("the command palette") };
     case "create":
-      if (!app.company && intent.what !== "organization") return missingSetup(app);
+      if (!app.company && intent.what !== "organization") return withoutCompany(app);
       if (!app.openDialog) return FORWARD;
       app.openDialog(intent.what);
       return { text: copy.opening(`a new ${intent.what === "organization" ? "organisation" : intent.what}`) };
     case "search":
-      if (!app.company) return missingSetup(app);
+      if (!app.company) return withoutCompany(app);
       app.open(`/search?q=${encodeURIComponent(intent.words)}`);
       return { text: copy.searching(intent.words) };
     case "task":
-      if (!app.company) return missingSetup(app);
+      if (!app.company) return withoutCompany(app);
       app.open(`/issues/${intent.identifier}`);
       return { text: copy.opening(`task ${intent.identifier}`) };
     case "invite":
-      if (!app.company) return missingSetup(app);
+      if (!app.company) return withoutCompany(app);
       app.open("/company/settings/members?tab=invites");
       return { text: copy.opening("the invitations") };
     case "named":
-      return openNamed(intent, app, voice);
+      return openNamed(intent, app);
   }
 }
 
 /** Opens an agent or project, or changes the organization; forwards the words when nothing goes by that name. */
-async function openNamed(intent: Extract<LocalIntent, { kind: "named" }>, app: AssistantApp, voice: VoiceControl): Promise<LocalAnswer> {
+async function openNamed(intent: Extract<LocalIntent, { kind: "named" }>, app: AssistantApp): Promise<LocalAnswer> {
   const copy = currentCopy();
   const unknown = (): LocalAnswer => intent.explicit ? { text: copy.unknownName(intent.name) } : FORWARD;
   if (intent.type === "organization") {
     const organization = app.organizations?.find((item) => plainText(item.name) === intent.name);
-    const switchTo = voice.switchOrganization ?? app.switchOrganization;
-    if (!organization || !switchTo) return unknown();
-    if (organization.id !== app.company?.id) switchTo(organization.id);
+    if (!organization || !app.switchOrganization) return unknown();
+    if (organization.id !== app.company?.id) app.switchOrganization(organization.id);
     return { text: copy.switchedTo(organization.name) };
   }
   if (!app.company || !app.findNamed) return unknown();

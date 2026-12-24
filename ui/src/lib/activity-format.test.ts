@@ -1,6 +1,7 @@
 import type { Agent } from "@paperclipai/shared";
 import { describe, expect, it } from "vitest";
 import {
+  activityActingThrough,
   formatActivityEntityLabel,
   formatActivityOutcome,
   formatActivityVerb,
@@ -247,5 +248,19 @@ describe("activity formatting", () => {
       expect(formatActivityVerb("tool_app.connected", { galleryKey: "google_workspace", applicationId: connectionId })).toBe("connected");
       expect(formatActivityVerb("tool_app.reconnected", { healthStatus: "healthy" })).toBe("reconnected");
     });
+  });
+
+  it("says in words what was changed about the commander itself", () => {
+    expect(formatActivityVerb("commander.file_updated", { file: "ultron/SOUL.md", bytes: 10 })).toBe("changed Ultron's soul");
+    expect(formatActivityVerb("commander.file_updated", { file: "AGENTS.md", bytes: 10 })).toBe("changed the commander's instructions");
+    expect(formatActivityVerb("commander.file_restored", { file: "MEMORY.md", version: "v1" })).toBe("restored an earlier version of the commander's memory");
+    expect(formatActivityVerb("commander.settings_updated", { engine: "claude", level: "quick" })).toBe("changed how the commander thinks");
+    expect(formatActivityVerb("commander.conversation_restarted")).toBe("started a fresh conversation with the commander");
+  });
+
+  it("names the commander when it acted with the person's authority, and only then", () => {
+    expect(activityActingThrough({ actorType: "user", details: { actingThrough: "Ultron" } })).toBe("Ultron");
+    expect(activityActingThrough({ actorType: "user", details: {} })).toBeNull();
+    expect(activityActingThrough({ actorType: "agent", details: { actingThrough: "Ultron" } })).toBeNull();
   });
 });

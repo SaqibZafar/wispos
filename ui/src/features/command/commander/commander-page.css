@@ -1,0 +1,6 @@
+/* On a phone the bottom navigation covers the last rows of the page, so the save bar stays above it. */
+@media (width < 48rem) {
+  .commander-save-bar {
+    bottom: calc(var(--mobile-nav-height) + var(--sz-safe-bottom));
+  }
+}

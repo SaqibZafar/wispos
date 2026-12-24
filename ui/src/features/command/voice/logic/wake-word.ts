@@ -6,20 +6,29 @@ export interface WakeWordMatch {
   command: string;
 }
 
-/** What the engine's recogniser was seen to write that is more than one letter off. */
-const HEARD_AS: Record<PersonaId, readonly string[]> = { jarvis: ["javes", "jarvez", "javas", "javers"], ultron: ["old ron", "oldron"] };
-/** People have these names too, so at the end of a sentence they mean somebody else. */
-const PEOPLE = new Set(["jervis", "travis"]);
+/** What the engine's recogniser was seen to write, for fifteen voices, that is more than one letter off or too short to compare. */
+const HEARD_AS: Record<PersonaId, readonly string[]> = {
+  wisp: ["whisper", "wisper", "whispers", "wispers", "wesp", "wisb", "whisb", "wism", "wis", "wsp"],
+  ultron: ["old ron", "oldron"],
+};
+/** The app's own name calls the assistant too, but only after a "hey": "WispOS is open" is about the app. */
+const APP_NAME = ["wispos", "wisp os"];
+/** A short name said on its own is often written with an ending it does not have: "Wispen", "Hey Wisbern", "He whispered". */
+const HEARD_ALONE: Partial<Record<PersonaId, RegExp>> = { wisp: /^wh?i(?:s(?:[pb].*)?)?$/ };
+/** Ordinary words as well, so at the end of a sentence they mean what they say. */
+const ORDINARY = new Set(["whisper", "whispers"]);
 
 /** Words people put before a name when they address someone. */
 const OPENERS = new Set([
   "hey", "hay", "hi", "ok", "okay", "yo", "oh", "ah", "um", "uh", "so", "well", "right", "alright", "now", "please", "and", "but",
+  // "Hey" in a hurry.
+  "he",
 ]);
 /** The same, but worth answering when nothing else was said. */
-const GREETINGS = new Set(["hello", "good", "morning", "afternoon", "evening"]);
+const GREETINGS = new Set(["hello", "hullo", "good", "morning", "afternoon", "evening"]);
 const MAX_OPENERS = 4;
 
-/** "I was talking to Jarvis" is about the assistant, not to it. */
+/** "I was talking to Wisp" is about the assistant, not to it. */
 const ABOUT = new Set([
   "a", "about", "an", "and", "ask", "asked", "by", "call", "called", "for", "from", "her", "him", "his", "is", "like",
   "met", "my", "named", "of", "or", "our", "saw", "see", "tell", "that", "the", "their", "to", "told", "use", "using", "was", "with", "your",
@@ -56,8 +65,8 @@ function nameLength(words: readonly Word[], index: number, names: readonly strin
   }
   const near = (heard: string) => heard.length >= 5 && fuzzy.some((name) => withinOneEdit(heard, name.replaceAll(" ", "")));
   if (near(first)) return 1;
-  // Speech recognition sometimes splits an unusual name: "ul tron".
-  return next && !next.possessive && near(first + next.plain) ? 2 : 0;
+  // Speech recognition sometimes splits an unusual name: "ul tron". "A wisp" is not one.
+  return next && !next.possessive && !names.includes(first) && !names.includes(next.plain) && near(first + next.plain) ? 2 : 0;
 }
 
 /** The persona that goes by this name, however the recogniser spelt it. */
@@ -80,7 +89,6 @@ export function personaCalled(name: string): PersonaId | null {
 export function matchWakeWord(text: string, persona: PersonaId, overSpeech = false): WakeWordMatch | null {
   const names = PERSONAS[persona].wakeWords;
   const spellings = [...names, ...HEARD_AS[persona]];
-  const notPeople = names.filter((name) => !PEOPLE.has(name));
   const words = splitWords(text);
 
   let openers = 0;
@@ -89,10 +97,14 @@ export function matchWakeWord(text: string, persona: PersonaId, overSpeech = fal
     if (!OPENERS.has(plain) && !GREETINGS.has(plain)) break;
     openers += 1;
   }
+  if (words.length === openers + 1 && HEARD_ALONE[persona]?.test(words[openers]!.plain)) {
+    const greeting = words.slice(0, openers).some((word) => GREETINGS.has(word.plain));
+    return { command: greeting ? tidySentence(text.slice(0, words[openers]!.start)) : "" };
+  }
   for (let index = 0; index <= openers; index += 1) {
-    let length = nameLength(words, index, spellings, names);
+    let length = nameLength(words, index, index && persona === "wisp" ? [...APP_NAME, ...spellings] : spellings, names);
     if (!length) continue;
-    // "Jarvis, Jarvis, are you there?"
+    // "Wisp, Wisp, are you there?"
     for (let repeat = length; repeat; length += repeat) repeat = nameLength(words, index + length, names);
     const command = tidySentence(text.slice(words[index + length - 1]!.end));
     if (command) return { command };
@@ -101,7 +113,7 @@ export function matchWakeWord(text: string, persona: PersonaId, overSpeech = fal
   }
 
   for (let index = openers + 1; index < words.length; index += 1) {
-    const ownName = PEOPLE.has(words[index]!.plain) ? 0 : nameLength(words, index, spellings, notPeople);
+    const ownName = ORDINARY.has(words[index]!.plain) ? 0 : nameLength(words, index, spellings, names);
     const endsWithName = index + ownName === words.length;
     if (overSpeech && ownName && !endsWithName) return { command: tidySentence(text.slice(words[index + ownName - 1]!.end)) };
     const length = endsWithName ? ownName : nameLength(words, index, names);

@@ -42,11 +42,15 @@ function pack(blocks: Block[], columns: number, gap: number): Block {
   return { roots, width, height: Math.max(0, y - gap) };
 }
 
-/** Pack three fixed card tiers; keep source traversal and packing passes bounded. */
-export function layoutOrganization(roots: OrgNode[], viewport: { width: number; height: number }, g: ChartGeometry): Block & { maxFitZoom: number } {
+/**
+ * Pack three fixed card tiers; keep source traversal and packing passes bounded.
+ * `crownId` names a root that stands above the organization without being part
+ * of it (the commander): it gets a small card, and the tiers start below it.
+ */
+export function layoutOrganization(roots: OrgNode[], viewport: { width: number; height: number }, g: ChartGeometry, crownId?: string): Block & { maxFitZoom: number } {
   let count = 0;
   const snapshot = (node: OrgNode): OrgNode => {
-    count++;
+    if (node.id !== crownId) count++;
     const { reports, ...fields } = node;
     return { ...fields, reports: reports.map(snapshot) };
   };
@@ -62,11 +66,12 @@ export function layoutOrganization(roots: OrgNode[], viewport: { width: number; 
   const arrange = (columns: number): Block => {
     const build = (node: OrgNode, depth: number): Block => {
       const reports = node.reports;
-      const leader = reports.length > 0;
+      const crown = node.id === crownId;
+      const leader = !crown && reports.length > 0;
       const tier = !leader ? 3 : depth === 0 ? 1 : 2;
       const width = tier === 1 ? g.leaderWidth : tier === 2 ? g.managerWidth : g.memberWidth;
       const height = tier === 1 ? g.leaderHeight : tier === 2 ? g.managerHeight : g.memberHeight;
-      const childBlocks = reports.map(child => build(child, depth + 1));
+      const childBlocks = reports.map(child => build(child, crown ? 0 : depth + 1));
       const teams = childBlocks.filter(block => block.roots[0].leader);
       const members = childBlocks.filter(block => !block.roots[0].leader);
       // A mixed leadership team keeps its individual contributors in a compact

@@ -30,7 +30,7 @@ describe("withoutEcho", () => {
   });
 
   it("keeps what the operator says after them", () => {
-    expect(withoutEcho("Three agents are running. One is Jarvis stop.", spoken)).toBe("Jarvis stop.");
+    expect(withoutEcho("Three agents are running. One is Wisp stop.", spoken)).toBe("Wisp stop.");
     expect(withoutEcho("eleven tasks are open what about the release", spoken)).toBe("what about the release");
     expect(withoutEcho("Three agents are running. Is that all?", spoken)).toBe("Is that all?");
   });

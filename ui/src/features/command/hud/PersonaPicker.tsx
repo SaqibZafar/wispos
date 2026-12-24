@@ -19,7 +19,7 @@ const polygon = (radius: number, sides: number, turn = 0) => Array.from({ length
 function PersonaMark({ persona }: { persona: PersonaId }) {
   return (
     <svg className="cmd-mark" data-persona={persona} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      {persona === "jarvis" ? (
+      {persona === "wisp" ? (
         <>
           <circle cx="32" cy="32" r="29.5" opacity=".28" />
           <path d={arc(29.5, 24, 118)} />
@@ -43,7 +43,7 @@ function PersonaMark({ persona }: { persona: PersonaId }) {
   );
 }
 
-/** Jarvis or Ultron: the look, the voice and the name you call. */
+/** Wisp or Ultron: the look, the voice and the name you call. */
 export function PersonaPicker() {
   const { persona } = useCommandPreferences();
   const canSpeak = useVoice((voice) => voice?.availability === "ready");

@@ -4,7 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DialogProvider, useDialog } from "@/context/DialogContext";
+import { ToastProvider, useToastState } from "@/context/ToastContext";
 import { useLocation } from "@/lib/router";
+import type { WisposDesktopBridge } from "../contract";
 import { DEFAULT_COMMAND_PREFERENCES, getCommandPreferences, updateCommandPreferences } from "../preferences";
 import { resetClassicNote } from "./ClassicReturn";
 import { CommandRuntime } from "./CommandRuntime";
@@ -20,15 +22,17 @@ let root: Root;
 let container: HTMLElement;
 let dialogs: ReturnType<typeof useDialog>;
 let path = "";
+let toasts: string[] = [];
 function Watch() {
   dialogs = useDialog();
   path = useLocation().pathname;
+  toasts = useToastState().map(({ title }) => title);
   return null;
 }
 
 async function open(at: string) {
   await act(async () => root.render(
-    <MemoryRouter initialEntries={[at]}><DialogProvider><Watch /><CommandRuntime /></DialogProvider></MemoryRouter>,
+    <MemoryRouter initialEntries={[at]}><ToastProvider><DialogProvider><Watch /><CommandRuntime /></DialogProvider></ToastProvider></MemoryRouter>,
   ));
   // The parts are loaded on demand.
   await act(async () => { await import("./ClassicReturn"); });
@@ -45,6 +49,17 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  delete window.wisposDesktop;
+});
+
+it("says in the classic view how to leave full screen, which has no button there", async () => {
+  const state = { fullScreen: true, opensFullScreen: true };
+  window.wisposDesktop = {
+    version: 1,
+    window: { getState: async () => state, onState: () => () => undefined, setFullScreen: () => undefined, setOpensFullScreen: () => undefined },
+  } as unknown as WisposDesktopBridge;
+  await open("/ACM/dashboard");
+  expect(toasts).toEqual(["Press F11 to leave full screen"]);
 });
 
 describe("the way back while the setup covers classic", () => {
@@ -55,7 +70,7 @@ describe("the way back while the setup covers classic", () => {
 
     // Classic opens an unfinished setup by itself.
     await act(async () => dialogs.openOnboarding({ companyId: "company-1", initialStep: 4 }));
-    await vi.waitFor(() => expect(floating()?.textContent).toBe("Jarvis view"));
+    await vi.waitFor(() => expect(floating()?.textContent).toBe("Wisp view"));
 
     await act(async () => floating()!.click());
     expect(getCommandPreferences().interfaceMode).toBe("command");

@@ -21,6 +21,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import {
+  BrainCircuit,
   CircleDot,
   Compass,
   Bot,
@@ -46,6 +47,12 @@ import {
 } from "../lib/search-query-parser";
 import { companyLabelsQuery } from "@/lib/company-labels-query";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
+import { commanderPath } from "@/features/command/commander/path";
+import { useCommanderEntry } from "@/features/command/commander/use-commander";
+import { DESTINATIONS } from "@/features/command/menu/destinations";
+
+/** The commander answers to the same names here as in the command view's menu. */
+const COMMANDER_NAMES = [...DESTINATIONS.find((destination) => destination.id === "commander")!.names, "commander"];
 
 const SEARCH_ALL_VALUE = "__paperclip-search-all__";
 
@@ -108,6 +115,7 @@ export function CommandPalette({
   const navigate = useNavigate();
   const location = useLocation();
   const { selectedCompanyId } = useCompany();
+  const commanderName = useCommanderEntry();
   const queryClient = useQueryClient();
   const { openNewIssue, openNewAgent } = useDialogActions();
   const { isMobile, setSidebarOpen } = useSidebar();
@@ -421,6 +429,12 @@ export function CommandPalette({
         <CommandSeparator />
 
         <CommandGroup heading="Pages">
+          {commanderName === null ? null : (
+            <CommandItem keywords={COMMANDER_NAMES} onSelect={() => go(commanderPath(Boolean(selectedCompanyId)))}>
+              <BrainCircuit className="mr-2 h-4 w-4" />
+              {commanderName}
+            </CommandItem>
+          )}
           {/* One Dashboard: the Responsibilities home while that experiment is on, the classic one otherwise. */}
           {responsibilitiesEnabled ? (
             <CommandItem onSelect={() => go("/responsibilities")}>

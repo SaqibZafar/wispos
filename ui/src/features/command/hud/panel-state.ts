@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { DEVICE_STORAGE_KEYS } from "@/lib/device-storage";
 
-export type PanelId = "overview" | "agents" | "tasks" | "attention" | "conversation" | "activity" | "setup" | "assistant";
+export type PanelId = "overview" | "agents" | "tasks" | "attention" | "activity" | "setup" | "assistant";
 
 /** Under the registered prefix, so signing out keeps it with the other display preferences. */
 const KEY = `${DEVICE_STORAGE_KEYS.commandInterface}.collapsed-panels`;

@@ -30,7 +30,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "../components/EmptyState";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, isQueryViewSettled, useQueryView } from "../components/QueryView";
-import { Download, Network, Upload, Layers, Paperclip } from "lucide-react";
+import { BrainCircuit, Download, Network, Upload, Layers, Paperclip } from "lucide-react";
+import { commanderPath } from "@/features/command/commander/path";
+import "./org-chart/commander-card.css";
 import { AGENT_ROLE_LABELS, type Agent } from "@paperclipai/shared";
 import { useCloudInstance } from "@/hooks/useCloudInstance";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
@@ -40,6 +42,8 @@ const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 2;
 const FIT_PADDING = 40;
 const TOUCH_MOVE_THRESHOLD = 6;
+/** The commander's card. No agent has this id: agent ids are UUIDs. */
+const COMMANDER_NODE_ID = "commander";
 
 interface Point {
   x: number;
@@ -133,9 +137,15 @@ export interface OrgChartProps {
   actionsRef?: Ref<OrgChartActions>;
   /** Task layering is hidden on product surfaces while its design is being explored. */
   enableTaskLayer?: boolean;
+  /**
+   * The commander's name, where there is one: it is drawn above the
+   * organization's roots. It is not part of the organization's data, so it
+   * has no menu and nothing to remove.
+   */
+  commanderName?: string | null;
 }
 
-export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, matchingAgentIds, embedded = false, controlsContainer, actionsRef, enableTaskLayer = false }: OrgChartProps = {}) {
+export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, matchingAgentIds, embedded = false, controlsContainer, actionsRef, enableTaskLayer = false, commanderName = null }: OrgChartProps = {}) {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const navigate = useNavigate();
@@ -172,6 +182,10 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
   });
   const orgTree = providedOrgTree ?? queriedOrgTree;
   const agents = providedAgents ?? queriedAgents;
+  const chartTree = useMemo<OrgNode[] | undefined>(() => commanderName && orgTree
+    ? [{ id: COMMANDER_NODE_ID, name: commanderName, role: "commander", status: "active", reports: orgTree }]
+    : orgTree, [commanderName, orgTree]);
+  const matches = (id: string) => !matchingAgentIds || id === COMMANDER_NODE_ID || matchingAgentIds.has(id);
 
   const memberships = useResourceMemberships(selectedCompanyId);
   const membershipMutation = useResourceMembershipMutation(selectedCompanyId);
@@ -248,8 +262,8 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(container); window.addEventListener("resize", measure);
     return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [orgTree]);
-  const arrangement = useMemo(() => layoutOrganization(orgTree ?? [], { width: viewport.width, height: Math.max(0, viewport.height - topInset) }, geometry), [orgTree, viewport, geometry, topInset]);
+  }, [chartTree]);
+  const arrangement = useMemo(() => layoutOrganization(chartTree ?? [], { width: viewport.width, height: Math.max(0, viewport.height - topInset) }, geometry, COMMANDER_NODE_ID), [chartTree, viewport, geometry, topInset]);
   const layout = arrangement.roots;
   const allNodes = useMemo(() => flattenLayout(layout), [layout]);
   const nodesById = useMemo(() => new Map(allNodes.map(node => [node.id, node])), [allNodes]);
@@ -285,7 +299,7 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
   const hasInitialized = useRef(false);
   useEffect(() => {
     hasInitialized.current = false;
-  }, [orgTree, viewport, topInset]);
+  }, [chartTree, viewport, topInset]);
 
   useEffect(() => {
     if (hasInitialized.current || allNodes.length === 0 || !containerRef.current) return;
@@ -514,9 +528,16 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
     );
   }
 
-  if (orgTree && orgTree.length === 0) {
+  if (chartTree && chartTree.length === 0) {
     return <EmptyState icon={Network} message="No organizational hierarchy defined." />;
   }
+
+  const suppressDraggedClick = (event: React.MouseEvent) => {
+    if (!suppressNextCardClick.current) return;
+    suppressNextCardClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   return (
     <div
@@ -580,7 +601,7 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
                   d={path}
                   fill="none"
                   className="org-reporting-edge"
-                  data-filter-match={matchingAgentIds ? matchingAgentIds.has(parent.id) && matchingAgentIds.has(child.id) : undefined}
+                  data-filter-match={matchingAgentIds ? matches(parent.id) && matches(child.id) : undefined}
                 />
               );
             })}
@@ -597,6 +618,31 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
           }}
         >
           {allNodes.map((node) => {
+            if (node.id === COMMANDER_NODE_ID) {
+              const openCommander = () => navigate(commanderPath(true));
+              return (
+                <Card
+                  key={node.id}
+                  data-org-card
+                  data-commander
+                  interactive
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`Open ${node.name}, commander of all organizations`}
+                  className="org-chart-agent-card org-commander-card absolute gap-0 select-none"
+                  style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
+                  onKeyDown={(event) => { if (event.key === "Enter" && event.target === event.currentTarget) openCommander(); }}
+                  onClick={openCommander}
+                  onClickCapture={suppressDraggedClick}
+                >
+                  <BrainCircuit className="org-commander-mark" aria-hidden />
+                  <div className="min-w-0 text-left">
+                    <div className="org-card-name truncate font-medium text-foreground" title={node.name}>{node.name}</div>
+                    <div className="org-card-title text-muted-foreground">Commander of all organizations</div>
+                  </div>
+                </Card>
+              );
+            }
             const agent = agentMap.get(node.id);
             const adapterType = agent ? agentDisplayAdapterType(agent) : undefined;
             const model = composerDefaultModel(agent);
@@ -615,7 +661,7 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
                 data-leader={node.leader}
                 data-tier={node.tier}
                 data-depth={node.depth}
-                data-filter-match={matchingAgentIds ? matchingAgentIds.has(node.id) : undefined}
+                data-filter-match={matchingAgentIds ? matches(node.id) : undefined}
                 interactive
                 role="link"
                 tabIndex={0}
@@ -628,12 +674,7 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
                   width: node.width, height: node.height,
                 }}
                 onClick={openAgent}
-                onClickCapture={(e) => {
-                  if (!suppressNextCardClick.current) return;
-                  suppressNextCardClick.current = false;
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
+                onClickCapture={suppressDraggedClick}
               >
                 {node.leader && <div className="org-card-badge-slot" aria-hidden />}
                 <div className="org-card-heading min-w-0 text-left">

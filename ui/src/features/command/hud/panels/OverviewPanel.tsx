@@ -14,7 +14,9 @@ function Figure({ label, value, tone }: { label: string; value: number; tone?: "
   );
 }
 
-const share = (part: number): CSSProperties => ({ flexGrow: part });
+const TENTHS = Array.from({ length: 10 }, (_, index) => index * 10);
+/** How much of one tenth of the budget is spent. */
+const spentOf = (tenth: number, used: number) => ({ "--cmd-spent": `${Math.min(10, Math.max(0, used - tenth)) * 10}%` }) as CSSProperties;
 /** Budgets are nearly always round sums. */
 const formatBudget = (cents: number) => formatCents(cents).replace(/\.00$/, "");
 
@@ -35,7 +37,6 @@ export function OverviewPanel({ companyId }: { companyId: string }) {
   const exceptions = [failing && `${failing} with an error`, paused && `${paused} paused`].filter(Boolean).join(", ");
 
   const tasks = data?.tasks;
-  const waiting = tasks ? Math.max(0, tasks.open - tasks.inProgress - tasks.blocked) : 0;
   const costs = data?.costs;
   const limited = costs !== undefined && costs.monthBudgetCents > 0;
   const used = costs?.monthUtilizationPercent ?? 0;
@@ -63,28 +64,19 @@ export function OverviewPanel({ companyId }: { companyId: string }) {
             </span>
           </p>
           {crew?.length ? (
-            <div className="cmd-ticks" aria-hidden="true">
+            <div className="cmd-marks" aria-hidden="true">
               {crew.map((agent) => <i key={agent.id} data-status={agent.status} title={agent.name} />)}
             </div>
           ) : null}
         </div>
 
         {tasks ? (
-          <>
-            <dl className="cmd-figures">
-              <Figure label="Open tasks" value={tasks.open} />
-              <Figure label="In progress" value={tasks.inProgress} tone="running" />
-              <Figure label="Blocked" value={tasks.blocked} tone="blocked" />
-              <Figure label="Done" value={tasks.done} tone="done" />
-            </dl>
-            {tasks.open > 0 ? (
-              <div className="cmd-split" aria-hidden="true">
-                {tasks.inProgress > 0 ? <i data-tone="running" style={share(tasks.inProgress)} /> : null}
-                {tasks.blocked > 0 ? <i data-tone="blocked" style={share(tasks.blocked)} /> : null}
-                {waiting > 0 ? <i style={share(waiting)} /> : null}
-              </div>
-            ) : null}
-          </>
+          <dl className="cmd-figures">
+            <Figure label="Open tasks" value={tasks.open} />
+            <Figure label="In progress" value={tasks.inProgress} tone="running" />
+            <Figure label="Blocked" value={tasks.blocked} tone="blocked" />
+            <Figure label="Done" value={tasks.done} tone="done" />
+          </dl>
         ) : null}
 
         {costs ? (
@@ -97,8 +89,8 @@ export function OverviewPanel({ companyId }: { companyId: string }) {
               </span>
             </p>
             {limited ? (
-              <div className="cmd-ruler" role="img" aria-label={`${Math.round(used)}% of the monthly budget is used`}>
-                <i style={{ transform: `scaleX(${Math.min(1, used / 100)})` }} />
+              <div className="cmd-marks" role="img" aria-label={`${Math.round(used)}% of the monthly budget is used`}>
+                {TENTHS.map((tenth) => <i key={tenth} style={spentOf(tenth, used)} />)}
               </div>
             ) : <p className="cmd-spend__none">No monthly budget is set.</p>}
           </div>

@@ -82,7 +82,6 @@ import type { CompanyListResult } from "../api/companies-query";
 import { healthApi } from "../api/health";
 import { useCompany } from "./CompanyContext";
 import { useOptionalOnboardingDialogState } from "./DialogContext";
-import { isChatAttended } from "../features/command/attended-chats";
 import { prepareToastMarkdown } from "../lib/toast-markdown";
 import type { ToastActor, ToastInput } from "./ToastContext";
 import { useToastActions } from "./ToastContext";
@@ -3047,7 +3046,6 @@ function handleLiveEvent(
     event.type === "heartbeat.run.status" &&
     (observeRunOutcome(gate, event) ||
       suppressOnboardingToasts ||
-      isChatAttended(readString(payload.issueId)) ||
       shouldSuppressRunStatusToastForVisibleIssue(queryClient, pathname, payload));
   const liveStatusPatch = readRunLiveStatusPatchFromPayload(
     payload,
@@ -3228,7 +3226,6 @@ function handleLiveEvent(
     if (
       toast &&
       !suppressOnboardingToasts &&
-      !isChatAttended(readString(payload.entityId)) &&
       !shouldSuppressActivityToastForVisibleIssue(
         queryClient,
         pathname,

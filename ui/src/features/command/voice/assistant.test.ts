@@ -1,21 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IssueComment } from "@paperclipai/shared";
-import type { TranscriptEntry } from "@/adapters";
-import type { RunForIssue } from "@/api/activity";
+import type { CommanderConfirmation, CommanderFailure } from "@paperclipai/shared";
 import { ApiError } from "@/api/client";
-import type { LiveRunForIssue } from "@/api/heartbeats";
 import type { EngineEvent, EngineRequest } from "../contract";
 import { DEFAULT_COMMAND_PREFERENCES, getCommandPreferences, updateCommandPreferences } from "../preferences";
 import { Assistant } from "./assistant";
 import { MicrophoneError, type MicrophoneEvents } from "./audio/microphone";
 import type { SpeakerEvents } from "./audio/speaker";
-import type { ChatGateway } from "./brain/agent-chat";
+import { FakeCommander } from "./brain/fake-commander";
 import type { AssistantApp } from "./brain/local-commands";
 import { ENGINE_COPY, MICROPHONE_COPY, PERSONA_COPY } from "./copy";
 import { NO_ENGINE, type EngineLinkEvents } from "./engine-link";
 import { FOLLOW_UP_MS } from "./logic/listening";
 
-const jarvis = PERSONA_COPY.jarvis;
+const wisp = PERSONA_COPY.wisp;
+const ultron = PERSONA_COPY.ultron;
 const START = Date.parse("2026-12-24T14:05:00");
 
 class FakeLink {
@@ -57,44 +55,10 @@ class FakeMicrophone {
   close() { this.isOpen = false; }
 }
 
-/** The agent's chat as the server keeps it. */
-class FakeChat implements ChatGateway {
-  live: LiveRunForIssue[] = [];
-  runs: RunForIssue[] = [];
-  comments: IssueComment[] = [];
-  sent: string[] = [];
-  refuse: unknown = null;
-  /** The message is held up on its way for as long as this takes. */
-  delay: Promise<void> | null = null;
-  send: ChatGateway["send"] = async (_target, body, _requestId, onChat) => {
-    if (this.refuse) throw this.refuse;
-    onChat("chat-1");
-    await this.delay;
-    return { chatId: "chat-1", comment: { id: `ask-${this.sent.push(body)}`, createdAt: new Date() } };
-  };
-  liveRuns = async () => this.live;
-  recentRuns = async () => this.runs;
-  commentsAfter = async () => this.comments;
-  hasOpenQuestion = async () => false;
-  takeBack = async () => false;
-  cancelRun = async () => null;
-
-  begin(id: string, comment = `ask-${this.sent.length}`) {
-    const run = { id, agentId: "agent-1", status: "running", createdAt: new Date().toISOString(), contextCommentId: comment };
-    this.live = [run as LiveRunForIssue];
-    this.runs = [{ ...run, runId: id, wakeCommentIds: [comment] } as unknown as RunForIssue, ...this.runs];
-  }
-  end(id: string, reply: string | null, status = "succeeded") {
-    this.live = [];
-    this.runs = this.runs.map((run) => run.runId === id ? { ...run, status } : run);
-    if (reply !== null) this.comments = [...this.comments, { id: `reply-${id}`, body: reply, authorAgentId: "agent-1", createdByRunId: id, createdAt: new Date() } as IssueComment];
-  }
-}
-
 let link: FakeLink;
 let speaker: FakeSpeaker;
 let microphone: FakeMicrophone;
-let chat: FakeChat;
+let server: FakeCommander;
 let assistant: Assistant;
 let app: AssistantApp;
 
@@ -138,32 +102,49 @@ const overhear = async (text: string) => {
   engine({ type: "final", text, sttMs: 90 });
   await settle();
 };
+const ask = async (text = "Draft the launch memo") => {
+  view().submit(text);
+  await settle();
+};
+/** The commander writes, and the page receives it. */
+const write = async (text: string) => {
+  server.write(text);
+  await settle();
+};
+const end = async (over: Parameters<FakeCommander["end"]>[1] = {}) => {
+  server.end(server.latest, over);
+  await settle();
+};
+const failure = (over: Partial<CommanderFailure>): CommanderFailure => ({ code: "failed", engine: "claude", message: "It broke.", retryAt: null, ...over });
+const confirmation = (over: Partial<CommanderConfirmation> = {}): CommanderConfirmation => ({
+  id: "c0000000-0000-4000-8000-000000000001", action: "Delete the project Website in Acme?", detail: null, dangerous: true, decision: null, ...over,
+});
 
-beforeEach(async () => {
-  vi.useFakeTimers({ now: START });
-  updateCommandPreferences(DEFAULT_COMMAND_PREFERENCES);
-  chat = new FakeChat();
+const createAssistant = async () => {
+  assistant?.stop();
   heard = 0;
   assistant = new Assistant({
     link: (events) => link = new FakeLink(events),
     speaker: (events) => speaker = new FakeSpeaker(events),
     microphone: (events) => microphone = new FakeMicrophone(events),
-    chat,
+    commander: server,
   });
-  app = {
-    accountId: "user-1", company: { id: "company-1", name: "Acme" }, agent: { id: "agent-1", name: "Friday", paused: false },
-    hasAgents: true, loading: false, problem: null, liveEvents: false, microphoneInUse: false,
-    readStatus: vi.fn(async () => ({
-      running: 2, idle: 1, paused: 0, failing: 0, openTasks: 5, blockedTasks: 1, spentCents: 1_250, budgetCents: 0, approvals: 0,
-    })),
-    readWaiting: vi.fn(async () => ({ titles: ["Approve the launch plan"], total: 1 })),
-    open: vi.fn(), back: vi.fn(), openSetup: vi.fn(), messageSent: vi.fn(),
-  };
   assistant.setApp(app);
   assistant.start(null);
   link.connected = true;
   link.events.onState({ ...NO_ENGINE, availability: "ready", sttDevice: "GPU" });
   await settle();
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: START });
+  updateCommandPreferences(DEFAULT_COMMAND_PREFERENCES);
+  server = new FakeCommander();
+  app = {
+    accountId: "user-1", company: { id: "company-1", name: "Acme" }, loading: false, problem: null, microphoneInUse: false,
+    place: () => "/ACM/command", open: vi.fn(), back: vi.fn(), openSetup: vi.fn(), commanderChanged: vi.fn(),
+  };
+  await createAssistant();
 });
 
 afterEach(() => {
@@ -179,11 +160,11 @@ const handsFree = async () => {
 
 describe("local commands", () => {
   it("answers a typed command by itself, on screen and aloud", async () => {
-    view().submit("Status report");
+    view().submit("What time is it?");
     await settle();
-    expect(lines()).toEqual(["> Status report", "< 2 agents are running. 5 tasks are open, 1 of them blocked. Spending this month is $12.50."]);
-    expect(spoken()).toEqual(["2 agents are running.", "5 tasks are open, 1 of them blocked.", "Spending this month is $12.50."]);
-    expect(chat.sent).toEqual([]);
+    expect(lines()).toEqual(["> What time is it?", "< It's 2:05 pm."]);
+    expect(spoken()).toEqual(["It's 2:05 pm."]);
+    expect(server.asked).toEqual([]);
     expect(view().phase).toBe("thinking");
     startTalking();
     await settle();
@@ -193,34 +174,49 @@ describe("local commands", () => {
     expect(view().phase).toBe("idle");
   });
 
-  it("says so when the figures cannot be read", async () => {
-    setApp({ readStatus: async () => { throw new ApiError("Boom", 403, { error: "You may not see this" }); } });
-    view().submit("status");
-    await settle();
-    expect(lastLine()).toBe("I couldn't read that just now, sir. You may not see this.");
-  });
-
   it("takes only a leading name off a typed request", async () => {
-    view().submit("Jarvis, rename the agent Jarvis");
-    view().submit("Hello Jarvis");
+    view().submit("Wisp, rename the agent Wisp");
+    view().submit("Hello Wisp");
     await settle();
-    expect(chat.sent).toEqual(["Rename the agent Jarvis"]);
-    expect(lines()).toContain("> Hello Jarvis");
-    expect(lastLine()).toBe(jarvis.greeting("afternoon"));
+    expect(server.asked.map(({ text }) => text)).toEqual(["Rename the agent Wisp"]);
+    expect(lines()).toContain("> Hello Wisp");
+    expect(lastLine()).toBe(wisp.greeting("afternoon"));
   });
 
-  it("changes persona and answers with the new voice", async () => {
+  it("leaves the choice of persona to the settings, and opens them", async () => {
     view().submit("switch to ultron");
     await settle();
-    expect(getCommandPreferences().persona).toBe("ultron");
-    expect(lastLine()).toBe(PERSONA_COPY.ultron.online);
-    expect(link.sent.filter((request) => request.type === "speak").every((request) => request.persona === "ultron")).toBe(true);
+    expect(getCommandPreferences().persona).toBe("wisp");
+    expect(lastLine()).toBe(wisp.personaInSettings("Ultron"));
+    expect(app.open).toHaveBeenCalledWith("/company/settings/interface");
+    view().submit("Switch to Wisp mode");
+    await settle();
+    expect(lastLine()).toBe(wisp.alreadyHere);
+
+    updateCommandPreferences({ persona: "ultron" });
+    setApp({ company: null });
+    view().submit("I want to talk to Wisp");
+    await settle();
+    expect(lastLine()).toBe(ultron.personaInSettings("Wisp"));
+    expect(app.open).toHaveBeenLastCalledWith("/instance/settings/interface");
+    expect(server.asked).toEqual([]);
+  });
+
+  it("opens its own page by its name, with or without an organization", async () => {
+    view().submit("Open Ultron");
+    await settle();
+    expect(app.open).toHaveBeenLastCalledWith("/commander");
+    expect(lastLine()).toBe("Opening my own page.");
+    setApp({ company: null });
+    view().submit("Show me your soul");
+    await settle();
+    expect(app.open).toHaveBeenLastCalledWith("/instance/commander");
   });
 
   it("claims to listen only once the microphone is open", async () => {
     view().submit("turn on hands-free");
     await settle();
-    expect(lastLine()).toBe(jarvis.handsFree(true));
+    expect(lastLine()).toBe(wisp.handsFree(true));
     view().submit("stop listening");
     await settle();
     expect(microphone.isOpen).toBe(false);
@@ -237,7 +233,7 @@ describe("local commands", () => {
     link.events.onState(NO_ENGINE);
     view().submit("What time is it?");
     await settle();
-    expect(lastLine()).toBe("It's 2:05 pm, sir.");
+    expect(lastLine()).toBe("It's 2:05 pm.");
     expect(view().phase).toBe("idle");
     view().submit("speak louder");
     await settle();
@@ -247,42 +243,15 @@ describe("local commands", () => {
     await settle();
     expect(lines().filter((line) => line === `< ${ENGINE_COPY.unsupported}`)).toHaveLength(1);
   });
-});
 
-describe("what is missing", () => {
-  it("names a missing company and opens the setup on a yes", async () => {
-    setApp({ company: null, agent: null, hasAgents: false });
-    view().submit("Write a press release");
+  it("offers the setup for what lives in an organization when there is none", async () => {
+    setApp({ company: null });
+    view().submit("Open the tasks");
     await settle();
-    expect(lastLine()).toBe(jarvis.noCompany);
-    expect(view().agentName).toBeNull();
+    expect(lastLine()).toBe(wisp.noCompany);
     view().submit("yes please");
     await settle();
     expect(app.openSetup).toHaveBeenCalledTimes(1);
-    expect(lastLine()).toBe(jarvis.openingSetup);
-  });
-
-  it("points at the agents when none is the primary one, and takes a no", async () => {
-    setApp({ agent: null });
-    view().submit("Write a press release");
-    await settle();
-    expect(lastLine()).toBe(jarvis.noPrimary("Acme"));
-    view().submit("no");
-    await settle();
-    expect(lastLine()).toBe(jarvis.declined);
-    expect(app.open).not.toHaveBeenCalled();
-    expect(chat.sent).toEqual([]);
-  });
-
-  it("claims nothing while the app is loading or its agents cannot be read", async () => {
-    setApp({ company: null, agent: null, loading: true });
-    view().submit("Write a press release");
-    await settle();
-    expect(lastLine()).toBe(jarvis.notReady);
-    setApp({ loading: false, problem: "The server is away." });
-    view().submit("Write a press release");
-    await settle();
-    expect(lastLine()).toBe(jarvis.unread("The server is away."));
   });
 });
 
@@ -290,7 +259,7 @@ describe("listening", () => {
   it("takes a command while the button is held", async () => {
     view().startListening();
     await settle();
-    expect(view()).toMatchObject({ phase: "listening", micOn: true });
+    expect(view()).toMatchObject({ phase: "listening", attending: true, micOn: true });
     engine({ type: "speech-start" });
     engine({ type: "partial", text: "what time" });
     await settle();
@@ -301,7 +270,7 @@ describe("listening", () => {
     expect(view()).toMatchObject({ phase: "thinking", micOn: false });
     engine({ type: "final", text: "What time is it?", sttMs: 120 });
     await settle();
-    expect(lines()).toEqual(["> What time is it?", "< It's 2:05 pm, sir."]);
+    expect(lines()).toEqual(["> What time is it?", "< It's 2:05 pm."]);
     expect(view()).toMatchObject({ partial: "", stats: { sttMs: 120 } });
   });
 
@@ -309,15 +278,15 @@ describe("listening", () => {
     await handsFree();
     await overhear("What time is it?");
     expect(view().turns).toEqual([]);
-    await overhear("Jarvis, what time is it?");
-    expect(lines()).toEqual(["> What time is it?", "< It's 2:05 pm, sir."]);
+    await overhear("Wisp, what time is it?");
+    expect(lines()).toEqual(["> What time is it?", "< It's 2:05 pm."]);
     hearEverything();
     await settle();
-    expect(view().phase).toBe("listening");
+    expect(view()).toMatchObject({ phase: "listening", attending: false });
 
     await wait(FOLLOW_UP_MS / 2);
     await overhear("And what day is it?");
-    expect(lastLine()).toBe("It's Thursday 24 December, sir.");
+    expect(lastLine()).toBe("It's Thursday 24 December.");
     hearEverything();
     await wait(FOLLOW_UP_MS + 100);
     expect(view().phase).toBe("idle");
@@ -325,13 +294,49 @@ describe("listening", () => {
     expect(view().turns).toHaveLength(4);
   });
 
-  it("lets go of the open conversation when the button says stop", async () => {
+  it("lets the operator go on after an answer of the commander without the name", async () => {
     await handsFree();
-    await overhear("Jarvis");
-    expect(spoken()).toEqual([jarvis.attention[0]]);
+    await overhear("Wisp, what needs me?");
+    await write("Nothing needs you.");
+    await end();
     hearEverything();
     await settle();
+    await overhear("And how is Globex doing?");
+    expect(server.asked.map(({ text }) => text)).toEqual(["What needs me?", "And how is Globex doing?"]);
+  });
+
+  it("takes what follows the name after a short pause, without a word in between", async () => {
+    await handsFree();
+    await overhear("Hey Wisp.");
+    await overhear("What needs me today?");
+    expect(server.asked.map(({ text }) => text)).toEqual(["What needs me today?"]);
+    await wait(1_000);
+    expect(spoken()).toEqual([]);
+  });
+
+  it("reads an answer that comes right after its name was said, instead of asking what is wanted", async () => {
+    await handsFree();
+    await ask();
+    await overhear("Hey Wisp.");
+    server.write("The memo is ready.");
+    await end();
+    expect(lastLine()).toBe("The memo is ready.");
+    expect(spoken()).toEqual([]);
+    await wait(400);
+    expect(spoken()).toEqual(["The memo is ready."]);
+    expect(link.sent.filter((request) => request.type === "cancel-speech")).toEqual([]);
+  });
+
+  it("lets go of the open conversation when the button says stop", async () => {
+    await handsFree();
+    await overhear("Wisp");
     expect(view().phase).toBe("listening");
+    await wait(400);
+    expect(spoken()).toEqual([expect.toBeOneOf([...wisp.attention])]);
+    expect(view().passing).toBe(spoken()[0]);
+    hearEverything();
+    await settle();
+    expect(view()).toMatchObject({ phase: "listening", passing: null, turns: [] });
     view().stopListening();
     await settle();
     expect(view().phase).toBe("idle");
@@ -375,7 +380,7 @@ describe("listening", () => {
     await wait(200);
     engine({ type: "no-speech" });
     await settle();
-    expect(spoken()).toEqual([jarvis.notHeard]);
+    expect(spoken()).toEqual([wisp.notHeard]);
     expect(view().turns).toEqual([]);
   });
 
@@ -390,303 +395,664 @@ describe("listening", () => {
   });
 });
 
-describe("the agent's answers", () => {
-  const ask = async (text = "Draft the launch memo") => {
-    view().submit(text);
+describe("talk in the room", () => {
+  const TALK = "Okay, come on, put some of your pockets in the light too";
+  /** Hands-free is on, and the commander has just answered a spoken question. */
+  const inConversation = async (answer = "Nothing needs you.") => {
+    await handsFree();
+    await overhear("Wisp, what needs me?");
+    expect(server.asked.at(-1)).toMatchObject({ named: true });
+    await write(answer);
+    await end();
+    hearEverything();
     await settle();
+    expect(view().phase).toBe("listening");
   };
-  const write = async (runId: string, text: string, over: Partial<Extract<TranscriptEntry, { kind: "assistant" }>> = {}) => {
-    assistant.receiveTranscript(runId, [{ kind: "assistant", ts: new Date().toISOString(), text, delta: true, ...over }]);
+
+  it("leaves nothing of words that were meant for somebody else, and says nothing to them", async () => {
+    await inConversation();
+    await overhear(TALK);
+    expect(server.asked.at(-1)).toMatchObject({ text: TALK, named: false });
+    expect(lastLine()).toBe(TALK);
+    expect(view().phase).toBe("thinking");
+    // Not even that it is on its way.
+    await wait(3_000);
+    await end({ status: "overheard" });
+    expect(lines()).toEqual(["> What needs me?", "< Nothing needs you."]);
+    expect(spoken()).toEqual(["Nothing needs you."]);
+    expect(view()).toMatchObject({ phase: "listening", working: false });
+    await wait(FOLLOW_UP_MS);
+    expect(view().phase).toBe("idle");
+    expect(app.commanderChanged).toHaveBeenCalledTimes(1);
+  });
+
+  /** The commander has just asked for the operator's word on an action. */
+  const askedForWord = async () => {
+    await handsFree();
+    await overhear("Wisp, delete the Website project");
+    server.confirm(confirmation());
+    await write("Shall I delete the project Website in Acme?");
+    await end();
+    hearEverything();
     await settle();
   };
 
-  it("acknowledges a slow answer, then reads it out once", async () => {
-    await ask();
-    expect(chat.sent).toEqual(["Draft the launch memo"]);
-    expect(app.messageSent).toHaveBeenCalledWith(expect.objectContaining({ companyId: "company-1", agentId: "agent-1" }), "chat-1");
-    expect(view().turns).toHaveLength(1);
-    await wait(1_300);
-    expect(jarvis.acknowledge).toContain(lastLine());
-    expect(view()).toMatchObject({ phase: "thinking" });
-    expect(view().turns[1]).toMatchObject({ role: "assistant", live: true });
-    expect(spoken()).toHaveLength(1);
+  it("takes a yes to its question also with talk in between, and keeps the actions for it", async () => {
+    await askedForWord();
+    await overhear(TALK);
+    const talk = server.latest;
+    expect(view().confirmations).toEqual([confirmation()]);
+    await overhear("Yes.");
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true })]);
+    server.end(talk, { status: "overheard" });
+    await settle();
+    expect(lines().slice(-1)).toEqual(["> Yes."]);
+    await write("Done.");
+    await end();
+    expect(view().turns.at(-1)).toMatchObject({ text: "Done.", question: "Yes." });
+  });
 
-    chat.begin("run-1");
-    await wait(2_500);
-    expect(assistant.followedRuns.get().map(({ run }) => run.id)).toEqual(["run-1"]);
-    chat.end("run-1", "The memo is ready. It has **two** pages.");
-    await wait(2_500);
-    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is ready. It has **two** pages."]);
+  it("goes on as after any other question once the commander takes the words as meant for it", async () => {
+    await askedForWord();
+    await overhear("And how is Globex doing?");
+    server.step({ id: "s1", label: "Reading the agents of Globex", status: "running" });
+    await settle();
+    // Looking something up does not say yet who the words were for.
+    expect(view()).toMatchObject({ confirmations: [confirmation()], phase: "thinking", activity: "Reading the agents of Globex" });
+    const own = confirmation({ id: "c0000000-0000-4000-8000-000000000002", action: "Pause Ada in Globex?" });
+    server.confirm(own);
+    await settle();
+    expect(view().confirmations).toEqual([own]);
+    await write("Globex has one stuck agent, Ada. Shall I pause her?");
+    await end();
+    expect(view().confirmations).toEqual([own]);
+    expect(view().turns.at(-1)).toMatchObject({ question: "And how is Globex doing?" });
+    hearEverything();
+    await settle();
+    expect(view().phase).toBe("listening");
+    await overhear("Yes.");
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [own.id], agreed: true })]);
+  });
+
+  it("leaves nothing of them either when it had to look something up to know", async () => {
+    await askedForWord();
+    await overhear("Is Ada still coming to dinner?");
+    server.step({ id: "s1", label: "Looking at Ada", status: "running" });
+    await settle();
+    await end({ status: "overheard" });
+    expect(lines().slice(-1)).toEqual(["< Shall I delete the project Website in Acme?"]);
+    expect(view()).toMatchObject({ confirmations: [confirmation()], activity: null, working: false });
+  });
+
+  it("says why there is no answer, but does not listen on for more talk", async () => {
+    await inConversation();
+    await overhear("And how is Globex doing?");
+    await end({ status: "failed", failure: failure({}) });
+    expect(lastLine()).toBe(wisp.failed("It broke."));
+    hearEverything();
+    await settle();
+    expect(view().phase).toBe("idle");
+  });
+
+  it("forgets it without a word when the server no longer knows it", async () => {
+    await inConversation();
+    await overhear(TALK);
+    server.forget();
+    await wait(600);
+    expect(lines()).toEqual(["> What needs me?", "< Nothing needs you."]);
+    expect(spoken()).toEqual(["Nothing needs you."]);
+  });
+
+  it("does not hear it after a typed question, unless it asked something back", async () => {
+    await handsFree();
+    await ask("What needs me?");
+    expect(server.asked.at(-1)).toMatchObject({ named: true });
+    await write("Nothing needs you.");
+    await end();
+    hearEverything();
+    await settle();
+    expect(view().phase).toBe("idle");
+    await overhear(TALK);
+    expect(server.asked).toHaveLength(1);
+
+    await ask("Is anybody stuck?");
+    await write("Ada is. Shall I pause her?");
+    await end();
+    hearEverything();
+    await settle();
+    expect(view().phase).toBe("listening");
+  });
+
+  it("takes what follows its “Yes?” as meant for it", async () => {
+    await handsFree();
+    await overhear("Hey Wisp.");
+    await wait(500);
+    hearEverything();
+    await settle();
+    expect(view().calledAt).toBeGreaterThan(START);
+    await overhear("Tell me about the week");
+    expect(server.asked).toEqual([expect.objectContaining({ text: "Tell me about the week", named: true })]);
+  });
+});
+
+describe("the commander's answers", () => {
+  it("sends what is on screen with the question, and speaks the answer while it is written", async () => {
+    await ask("What needs me?");
+    expect(server.asked).toEqual([expect.objectContaining({ text: "What needs me?", persona: "wisp", companyId: "company-1", path: "/ACM/command" })]);
+    expect(view()).toMatchObject({ working: true, phase: "thinking" });
+    await write("Two tasks need you. The first is");
+    expect(lastLine()).toBe("Two tasks need you. The first is");
+    expect(view().turns[1]?.live).toBe(true);
+    expect(spoken()).toEqual(["Two tasks need you."]);
+    await write(" the launch plan. The second");
+    expect(spoken()).toEqual(["Two tasks need you.", "The first is the launch plan."]);
+    await write(" is the budget.");
+    await end();
+    expect(spoken()).toEqual(["Two tasks need you.", "The first is the launch plan.", "The second is the budget."]);
+    expect(lines()).toEqual(["> What needs me?", "< Two tasks need you. The first is the launch plan. The second is the budget."]);
+    expect(view()).toMatchObject({ working: false, activity: null });
     expect(view().turns[1]?.live).toBe(false);
-    expect(spoken().slice(1)).toEqual(["The memo is ready.", "It has two pages."]);
-    await wait(10_000);
-    expect(spoken()).toHaveLength(3);
-    expect(assistant.followedRuns.get()).toEqual([]);
+    expect(app.commanderChanged).toHaveBeenCalled();
   });
 
-  it("speaks an answer while it is written and does not repeat it at the end", async () => {
+  it("says that a request is on its way only when nothing has appeared after a while", async () => {
     await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    const before = spoken().length;
-    await write("run-1", "The memo is ready. It covers", { channel: "final" });
-    expect(lastLine()).toBe("The memo is ready. It covers");
-    expect(spoken().slice(before)).toEqual(["The memo is ready."]);
-    await write("run-1", "The memo is ready. It covers the launch. I also", { channel: "final" });
-    expect(spoken().slice(before)).toEqual(["The memo is ready.", "It covers the launch."]);
-    chat.end("run-1", "The memo is ready. It covers the launch. I also booked the room.");
-    await wait(2_500);
-    expect(spoken().slice(before)).toEqual(["The memo is ready.", "It covers the launch.", "I also booked the room."]);
-    expect(view().turns).toHaveLength(2);
-  });
-
-  it("shows a late answer to an abandoned request without speaking it", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    view().silence();
-    await settle();
-    expect(view().phase).toBe("idle");
-    expect(view().turns.some((turn) => turn.live)).toBe(false);
-    expect(assistant.followedRuns.get()).toEqual([]);
-    const before = spoken().length;
-    view().submit("What time is it?");
-    chat.end("run-1", "The memo is ready.");
-    await wait(4_000);
-    expect(lastLine()).toBe("The memo is ready.");
-    expect(spoken().slice(before)).toEqual(["It's 2:05 pm, sir."]);
-  });
-
-  it("does not take up an answer again after it was cut short", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    hearEverything();
-    await write("run-1", "The memo is ready. It covers the launch. ", { channel: "final" });
-    startTalking();
-    view().submit("What time is it?");
-    await settle();
-    const before = spoken().length;
-    await write("run-1", "The memo is ready. It covers the launch. I also booked the room. ", { channel: "final" });
-    chat.end("run-1", "The memo is ready. It covers the launch. I also booked the room.");
-    await wait(2_500);
-    expect(spoken()).toHaveLength(before);
-    expect(lastLine()).toBe("The memo is ready. It covers the launch. I also booked the room.");
-  });
-
-  it("gives one answer once when it covers a second request as well", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    await ask("And make it short");
-    await wait(1_500);
-    expect(view().turns.filter((turn) => turn.live)).toHaveLength(2);
-    const before = spoken().length;
-    chat.end("run-1", "The memo is ready, and short.");
-    await wait(12_000);
-    hearEverything();
-    await settle();
-    expect(lines()).toEqual(["> Draft the launch memo", "> And make it short", "< The memo is ready, and short."]);
-    expect(spoken().slice(before)).toEqual(["The memo is ready, and short."]);
-    expect(view().phase).toBe("idle");
-  });
-
-  it("waits with an answer until the operator has finished speaking", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    const before = spoken().length;
-    view().startListening();
-    chat.end("run-1", "The memo is ready.");
-    await wait(2_500);
-    expect(lastLine()).toBe("The memo is ready.");
-    expect(spoken()).toHaveLength(before);
-    view().stopListening();
+    await wait(2_300);
+    expect(spoken()).toEqual([]);
     await wait(200);
-    engine({ type: "final", text: "What time is it?", sttMs: 90 });
+    expect(wisp.acknowledge).toContain(lastLine());
+    expect(spoken()).toHaveLength(1);
+    await write("The memo is ready.");
+    await end();
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is ready."]);
+    expect(spoken().slice(1)).toEqual(["The memo is ready."]);
+
+    await ask("And the second memo");
+    await wait(1_500);
+    await write("The second memo");
+    await wait(5_000);
+    expect(spoken().slice(2)).toEqual([]);
+    expect(lastLine()).toBe("The second memo");
+  });
+
+  it("shows what it is doing while it works", async () => {
+    await ask("How is Acme doing?");
+    server.step({ id: "s1", label: "Reading the tasks of Acme", status: "running" });
     await settle();
-    expect(spoken().slice(before).sort()).toEqual(["It's 2:05 pm, sir.", "The memo is ready."]);
+    expect(view()).toMatchObject({ activity: "Reading the tasks of Acme", working: true });
+    server.step({ id: "s1", label: "Reading the tasks of Acme", status: "done" });
+    await settle();
+    expect(view().activity).toBeNull();
+  });
+
+  it("does not speak a sentence twice when the connection breaks and comes back", async () => {
+    await ask();
+    await write("One is done. Two is");
+    expect(spoken()).toEqual(["One is done."]);
+    server.cut();
+    server.write(" done. Three is done.");
+    await wait(600);
+    expect(server.follows).toHaveLength(2);
+    expect(spoken()).toEqual(["One is done.", "Two is done."]);
+    await end();
+    expect(spoken()).toEqual(["One is done.", "Two is done.", "Three is done."]);
+    expect(lines()).toEqual(["> Draft the launch memo", "< One is done. Two is done. Three is done."]);
+  });
+
+  it("says once that WispOS does not answer, and carries on when it is back", async () => {
+    await ask();
+    hearEverything();
+    server.down = true;
+    server.cut();
+    await wait(1_600);
+    expect(spoken().filter((line) => line === wisp.unreachable)).toHaveLength(1);
+    await wait(20_000);
+    expect(spoken().filter((line) => line === wisp.unreachable)).toHaveLength(1);
+    server.down = false;
+    server.write("The memo is ready.");
+    await wait(5_000);
+    await end();
+    expect(lastLine()).toBe("The memo is ready.");
+  });
+
+  it("says so when the server no longer knows the answer", async () => {
+    await ask();
+    await write("The memo");
+    server.forget();
+    await wait(600);
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo", `< ${wisp.lost}`]);
+    expect(spoken()).toEqual([wisp.lost]);
+    expect(view().working).toBe(false);
   });
 
   it("reads only the beginning of a long answer", async () => {
     await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    const before = spoken().length;
-    chat.end("run-1", "One is done. Two is done. Three is done. Four is done. Five is done. Six is done. Seven is done.");
-    await wait(2_500);
-    expect(spoken().slice(before)).toEqual(["One is done.", "Two is done.", "Three is done.", "Four is done.", jarvis.restOnScreen]);
+    server.write("One is done. Two is done. Three is done. Four is done. Five is done. Six is done. Seven is done.");
+    await end();
+    expect(spoken()).toEqual(["One is done.", "Two is done.", "Three is done.", "Four is done.", wisp.restOnScreen]);
   });
 
-  it("explains a paused agent, a failed run and a refused message", async () => {
-    setApp({ agent: { id: "agent-1", name: "Friday", paused: true } });
+  it("waits with an answer until the operator has finished speaking", async () => {
     await ask();
-    expect(lastLine()).toBe(jarvis.paused("Friday"));
-    expect(view().phase).not.toBe("idle");
-    hearEverything();
+    view().startListening();
+    server.write("The memo is ready.");
+    await end();
+    expect(lastLine()).toBe("The memo is ready.");
+    expect(spoken()).toEqual([]);
+    view().stopListening();
+    await wait(200);
+    engine({ type: "final", text: "What time is it?", sttMs: 90 });
     await settle();
-    expect(view().phase).toBe("idle");
-
-    setApp({ agent: { id: "agent-1", name: "Friday", paused: false } });
-    await ask("Try again");
-    chat.begin("run-2");
-    await wait(2_500);
-    chat.end("run-2", null, "timed_out");
-    await wait(8_000);
-    expect(lastLine()).toBe("I'm afraid Friday ran into a problem, sir. The run took too long.");
-
-    chat.refuse = new ApiError("No", 403, { error: "You may not write here" });
-    await ask("And again");
-    expect(lastLine()).toBe("I couldn't reach Friday, sir. You may not write here.");
+    expect([...spoken()].sort()).toEqual(["It's 2:05 pm.", "The memo is ready."]);
   });
 
-  it("says so when the agent cannot start until its setup is repaired", async () => {
-    setApp({ agent: { id: "agent-1", name: "Friday", paused: false } });
+  it("shows a late answer to an abandoned request without speaking it", async () => {
     await ask();
-    chat.begin("run-1");
-    chat.live = chat.live.map((run) => ({ ...run, status: "queued" }));
-    await wait(14_000);
-    expect(lastLine()).toBe("Friday has not started yet, sir. Your message is saved, and I'll tell you when there is an answer.");
-    chat.live = chat.live.map((run) => ({ ...run, execution: { cause: "agent_setup_failed" } }) as LiveRunForIssue);
-    await wait(14_000);
-    const line = "Friday cannot start, sir: its setup needs your attention. Your message is saved. Open Friday's page to put it right.";
-    expect(lastLine()).toBe(line);
-    hearEverything();
-    expect(line).toContain(spoken()[spoken().length - 1]);
-  });
-
-  it("asks for a new sign-in when the provider refused it, in either voice", async () => {
-    setApp({ agent: { id: "agent-1", name: "Friday", paused: false } });
-    const refuse = (id: string) => {
-      chat.end(id, null, "failed");
-      chat.runs = chat.runs.map((run) => run.runId === id
-        ? { ...run, adapterType: "claude_local", errorCode: "claude_auth_required", error: "Claude sign-in failed. Sign in again and try again." } : run);
-    };
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    refuse("run-1");
-    await wait(8_000);
-    expect(lastLine()).toBe("Friday was turned away, sir: the Claude sign-in needs renewing. Sign in again from the chat, and the task can carry on.");
-
-    view().submit("switch to ultron");
-    await wait(100);
-    await ask("Try again");
-    chat.begin("run-2");
-    await wait(2_500);
-    refuse("run-2");
-    await wait(8_000);
-    expect(lastLine()).toBe("Friday was refused. The Claude sign-in has lapsed. Sign in again from the chat, and the work resumes.");
-  });
-
-  it("counts an answer as read once it was seen", async () => {
-    const answerRead = vi.fn();
-    setApp({ isWatched: () => true, answerRead });
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    expect(answerRead).not.toHaveBeenCalled();
-    chat.end("run-1", "The memo is ready.");
-    await wait(2_500);
-    hearEverything();
-    await wait(2_500);
-    expect(answerRead).toHaveBeenCalledTimes(1);
-    expect(answerRead).toHaveBeenCalledWith(expect.objectContaining({ companyId: "company-1", agentId: "agent-1" }), "chat-1", "reply-run-1");
-  });
-
-  it("counts an answer nobody looks at as read only when it was heard to its end", async () => {
-    const answerRead = vi.fn();
-    setApp({ isWatched: () => false, answerRead });
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    chat.end("run-1", "The memo is ready. It has two pages.");
-    await wait(2_500);
-    expect(answerRead).not.toHaveBeenCalled();
-    hearEverything();
-    await settle();
-    expect(answerRead).toHaveBeenCalledTimes(1);
-
-    await ask("And the second memo");
-    chat.begin("run-2");
-    await wait(2_500);
-    hearEverything();
-    chat.end("run-2", "The second memo is ready too.");
-    await wait(2_500);
-    startTalking();
     view().silence();
-    await wait(2_500);
-    expect(answerRead).toHaveBeenCalledTimes(1);
-  });
-
-  it("counts an answer as read that was heard while it was written", async () => {
-    const answerRead = vi.fn();
-    setApp({ isWatched: () => false, answerRead });
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    await write("run-1", "The memo is ready. It covers the launch.", { channel: "final", delta: false });
-    hearEverything();
     await settle();
-    expect(spoken().slice(-2)).toEqual(["The memo is ready.", "It covers the launch."]);
-    chat.end("run-1", "The memo is ready. It covers the launch.");
-    await wait(2_500);
-    expect(answerRead).toHaveBeenCalledTimes(1);
-  });
-
-  it("looks after the chat it asked in, so that nothing else announces the same news", async () => {
-    expect(assistant.attends("chat-1")).toBe(false);
-    await ask();
-    expect(assistant.attends("chat-1")).toBe(true);
-    expect(assistant.attends("chat-2")).toBe(false);
-    chat.begin("run-1");
-    await wait(2_500);
-    chat.end("run-1", "The memo is ready.");
-    await wait(2_500);
-    // The same news still arrives for a moment.
-    expect(assistant.attends("chat-1")).toBe(true);
-    await wait(12_000);
-    expect(assistant.attends("chat-1")).toBe(false);
-  });
-
-  it("looks after the chat before the first message has arrived there", async () => {
-    let arrive!: () => void;
-    chat.delay = new Promise((resolve) => { arrive = resolve; });
-    await ask();
-    expect(chat.sent).toEqual([]);
-    expect(assistant.attends("chat-1")).toBe(true);
-    arrive();
-    await settle();
-    expect(chat.sent).toEqual(["Draft the launch memo"]);
-  });
-
-  it("leaves the news to the app while the classic interface is open", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    assistant.stop();
-    expect(assistant.attends("chat-1")).toBe(false);
-    assistant.start(null);
-    expect(assistant.attends("chat-1")).toBe(true);
-  });
-
-  it("stops keeping the operator waiting when it takes long", async () => {
-    await ask();
-    chat.begin("run-1");
-    await wait(2_500);
-    hearEverything();
-    await settle();
-    expect(view().phase).toBe("thinking");
-    await wait(60_000);
     expect(view().phase).toBe("idle");
-    const before = spoken().length;
-    chat.end("run-1", "The memo is ready.");
-    await wait(6_000);
-    expect(spoken().slice(before)).toEqual(["The memo is ready."]);
+    expect(view().working).toBe(true);
+    view().submit("What time is it?");
+    server.write("The memo is ready.");
+    await end();
+    expect(lines()).toContain("< The memo is ready.");
+    expect(spoken()).toEqual(["It's 2:05 pm."]);
+  });
+
+  it("names the question an answer belongs to, also when a later one was asked meanwhile", async () => {
+    await ask("Draft the launch memo");
+    const first = server.latest;
+    await ask("How is Acme doing?");
+    server.end(first, { status: "failed", failure: failure({ message: "WispOS stopped before this answer was complete." }) });
+    await settle();
+    expect(view().turns.at(-1)).toMatchObject({ text: wisp.failed("WispOS stopped before this answer was complete."), question: "Draft the launch memo" });
+    await write("Acme is fine.");
+    await end();
+    expect(view().turns.at(-1)).toMatchObject({ text: "Acme is fine.", question: "How is Acme doing?" });
+  });
+
+  it("names no question for what nobody asked", async () => {
+    updateCommandPreferences({ speakReplies: false });
+    assistant.configure();
+    await ask("What time is it?");
+    view().submit("Hey Wisp");
+    await settle();
+    expect(view().turns.at(-1)).toMatchObject({ text: expect.toBeOneOf([...wisp.attention]), question: "" });
+    microphone.problem = new MicrophoneError("missing", null);
+    view().startListening();
+    await settle();
+    expect(view().turns.at(-1)).toMatchObject({ text: MICROPHONE_COPY.missing, question: "" });
+  });
+
+  it("names the question also when the next one came while a name was looked up", async () => {
+    let found!: (named: { name: string; path: string } | null) => void;
+    setApp({ findNamed: () => new Promise((resolve) => { found = resolve; }) });
+    await ask("Open Ada");
+    await ask("How is Acme doing?");
+    found({ name: "Ada", path: "/agents/ada" });
+    await settle();
+    expect(view().turns.at(-1)).toMatchObject({ text: wisp.opening("Ada"), question: "Open Ada" });
+
+    await ask("Open Bea");
+    await ask("How is Globex doing?");
+    found(null);
+    await settle();
+    // Nothing here goes by that name, so the commander gets the words.
+    expect(server.asked.map(({ text }) => text)).toEqual(["How is Acme doing?", "How is Globex doing?", "Open Bea"]);
+    await write("There is no Bea.");
+    await end();
+    expect(view().turns.at(-1)).toMatchObject({ text: "There is no Bea.", question: "Open Bea" });
+  });
+
+  it("opens the page the commander shows, only while the operator waits for it", async () => {
+    await ask("Show me the blocked tasks of Acme");
+    server.show("/ACM/issues?status=blocked");
+    await settle();
+    expect(app.open).toHaveBeenCalledWith("/ACM/issues?status=blocked");
+    view().silence();
+    server.show("/ACM/agents/all");
+    await settle();
+    expect(app.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on answering and speaking when the organization changes", async () => {
+    await ask();
+    await write("The memo is ready. ");
+    setApp({ company: { id: "company-2", name: "Globex" } });
+    await write("It has two pages.");
+    await end();
+    expect(spoken()).toEqual(["The memo is ready.", "It has two pages."]);
+    expect(lastLine()).toBe("The memo is ready. It has two pages.");
+    await ask("And for Globex?");
+    expect(server.asked[1]?.companyId).toBe("company-2");
+  });
+
+  it("forgets everything when somebody else signs in, and stops nothing", async () => {
+    await ask();
+    setApp({ accountId: "user-2" });
+    await settle();
+    expect(view()).toMatchObject({ turns: [], working: false });
+    await end();
+    expect(view().turns).toEqual([]);
+    expect(server.stopped).toEqual([]);
+  });
+});
+
+describe("what goes wrong", () => {
+  it("offers its page when the program is signed out or missing", async () => {
+    await ask();
+    await end({ status: "failed", failure: failure({ code: "signed_out", message: "Claude is signed out." }) });
+    expect(lastLine()).toBe(wisp.signedOut("Claude"));
+    view().submit("Yes");
+    await settle();
+    expect(app.open).toHaveBeenCalledWith("/commander");
+
+    await ask("Try again");
+    await end({ status: "failed", failure: failure({ code: "not_installed", engine: "codex" }) });
+    expect(lastLine()).toBe(wisp.notInstalled("Codex"));
+  });
+
+  it("says until when the limit holds, and goes on with the other program on a yes", async () => {
+    server.current = { ...server.current, engines: server.current.engines.map((option) => ({ ...option, installed: true })) };
+    await createAssistant();
+    await ask("What needs me?");
+    await end({ status: "failed", failure: failure({ code: "limit_reached", retryAt: new Date(START + 2 * 3_600_000).toISOString() }) });
+    expect(lastLine()).toBe(wisp.limitReached("Claude", "4:05 pm", "Codex"));
+    hearEverything();
+    await settle();
+    // Asked, so the answer needs no name.
+    await handsFree();
+    await overhear("Yes, please");
+    expect(server.changed).toEqual([{ engine: "codex" }]);
+    expect(server.asked.map(({ text }) => text)).toEqual(["What needs me?", "What needs me?"]);
+    expect(new Set(server.asked.map(({ id }) => id)).size).toBe(2);
+    await write("Nothing needs you.");
+    await end();
+    expect(view().turns.at(-1)).toMatchObject({ text: "Nothing needs you.", question: "What needs me?" });
+  });
+
+  it("only says until when the limit holds when there is no other program", async () => {
+    await ask("What needs me?");
+    await end({ status: "failed", failure: failure({ code: "limit_reached", retryAt: new Date(START + 86_400_000).toISOString() }) });
+    expect(lastLine()).toBe(wisp.limitReached("Claude", "tomorrow at 2:05 pm", null));
+    view().submit("Yes");
+    await settle();
+    expect(server.changed).toEqual([]);
+  });
+
+  it("gives the reason of an interrupted or failed answer, and keeps what was written", async () => {
+    await ask();
+    await write("The memo is");
+    await end({ status: "failed", failure: failure({ code: "interrupted", message: "the server stopped before the answer was complete" }) });
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is", "< I'm afraid that didn't work. The server stopped before the answer was complete."]);
+  });
+
+  it("gives the server's reason when it refuses a question", async () => {
+    server.refuse = new ApiError("Five questions wait already.", 429, { error: "Five questions wait already." });
+    await ask();
+    expect(lastLine()).toBe(wisp.failed("Five questions wait already."));
+    expect(view().working).toBe(false);
+  });
+
+  it("only works on the computer WispOS runs on, and local commands still do", async () => {
+    server.current = { ...server.current, unavailable: "not_local" };
+    const prepared = server.prepared.length;
+    await createAssistant();
+    expect(server.prepared).toHaveLength(prepared);
+    await ask();
+    expect(lastLine()).toBe(wisp.notLocal);
+    expect(server.asked).toEqual([]);
+    view().submit("Open the tasks");
+    await settle();
+    expect(app.open).toHaveBeenCalledWith("/issues");
+  });
+});
+
+describe("actions that wait for the operator's word", () => {
+  const raise = async (over: Partial<CommanderConfirmation> = {}, text = "Shall I delete the project Website in Acme?") => {
+    await ask("Delete the Website project");
+    server.confirm(confirmation(over));
+    await write(text);
+    await end();
+  };
+
+  it("shows them without saying more than the commander asked, and agrees by voice to what it asked", async () => {
+    await raise();
+    server.confirm(confirmation({ id: "c0000000-0000-4000-8000-000000000002", action: "Archive the goal Launch in Acme?" }), server.latest);
+    expect(view().confirmations).toEqual([confirmation()]);
+    expect(spoken()).toEqual(["Shall I delete the project Website in Acme?"]);
+    hearEverything();
+    await settle();
+    await handsFree();
+    await overhear("Yes, go ahead");
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true, companyId: "company-1" })]);
+    expect(view().confirmations).toEqual([]);
+    await write("Done: the project Website is deleted.");
+    await end();
+    expect(lastLine()).toBe("Done: the project Website is deleted.");
+    expect(spoken()).toContain("Done: the project Website is deleted.");
+  });
+
+  it("agrees by voice also after only its name", async () => {
+    await raise();
+    hearEverything();
+    await settle();
+    await handsFree();
+    await overhear("Hey Wisp.");
+    await overhear("Yes.");
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true })]);
+    await write("Done.");
+    await end();
+    expect(view().turns.at(-1)).toMatchObject({ text: "Done.", question: "Yes." });
+  });
+
+  it("reads the action out when the answer did not ask it", async () => {
+    await raise({}, "I can do that.");
+    expect(spoken()).toEqual(["I can do that.", "Delete the project Website in Acme?"]);
+  });
+
+  it("takes the answer from the buttons", async () => {
+    await raise();
+    view().decide(true);
+    await settle();
+    expect(lines().slice(-1)).toEqual(["> Yes, do it."]);
+    expect(server.decided[0]).toMatchObject({ agreed: true });
+    expect(view()).toMatchObject({ confirmations: [], working: true });
+  });
+
+  it("says the persona's short line when they are refused", async () => {
+    await raise();
+    view().submit("No");
+    await settle();
+    expect(server.decided[0]).toMatchObject({ agreed: false });
+    expect(lastLine()).toBe(wisp.refused);
+    expect(view()).toMatchObject({ confirmations: [], working: false });
+  });
+
+  it("takes “cancel” and “never mind” for a no, also without the name", async () => {
+    await raise();
+    hearEverything();
+    await settle();
+    await handsFree();
+    await overhear("Never mind.");
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: false })]);
+    expect(lines().slice(-2)).toEqual(["> Never mind.", `< ${wisp.refused}`]);
+    expect(view().confirmations).toEqual([]);
+
+    await raise({ id: "c0000000-0000-4000-8000-000000000003" });
+    view().submit("Cancel that");
+    await settle();
+    expect(server.decided).toHaveLength(2);
+    expect(server.stopped).toEqual([]);
+  });
+
+  it("keeps them while only the voice is stopped", async () => {
+    await raise();
+    startTalking();
+    await settle();
+    view().submit("Stop");
+    await settle();
+    expect(server.decided).toEqual([]);
+    expect(view().confirmations).toEqual([confirmation()]);
+  });
+
+  it("lets them go when something else is asked", async () => {
+    await raise();
+    await ask("What needs me?");
+    expect(server.decided).toEqual([]);
+    expect(view().confirmations).toEqual([]);
+    expect(server.asked.map(({ text }) => text)).toEqual(["Delete the Website project", "What needs me?"]);
+  });
+
+  const archive = confirmation({ id: "c0000000-0000-4000-8000-000000000002", action: "Archive the goal Launch in Acme?", dangerous: false });
+  /** Two questions at once; the first raises an action, the second ends with `second`. */
+  const twoAnswers = async (second: string) => {
+    await ask("Delete the Website project");
+    const first = server.latest;
+    await ask("How much did Acme spend?");
+    const other = server.latest;
+    server.confirm(confirmation(), first);
+    server.write("Shall I delete the project Website in Acme?", first);
+    server.end(first);
+    await settle();
+    server.write(second, other);
+    server.end(other);
+    await settle();
+    expect(view().confirmations).toEqual([confirmation()]);
+  };
+
+  it("hands a yes to the commander when its last question was about something else, and carries nothing out", async () => {
+    await twoAnswers("Acme spent 40 dollars. Do you want the breakdown by agent?");
+    hearEverything();
+    await settle();
+    await handsFree();
+    await overhear("Yes");
+    expect(server.decided).toEqual([]);
+    expect(server.asked.map(({ text }) => text)).toEqual(["Delete the Website project", "How much did Acme spend?", "Yes"]);
+    expect(view().confirmations).toEqual([]);
+  });
+
+  it("agrees to the actions with a yes when the next answer only told something", async () => {
+    await twoAnswers("Acme spent 40 dollars.");
+    view().submit("Yes");
+    await settle();
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true })]);
+    expect(server.asked).toHaveLength(2);
+  });
+
+  it("takes a yes for the page it offered itself, not for the actions that wait", async () => {
+    await raise();
+    setApp({ company: null });
+    view().submit("Open the tasks");
+    await settle();
+    expect(lastLine()).toBe(wisp.noCompany);
+    view().submit("Yes");
+    await settle();
+    expect(app.openSetup).toHaveBeenCalledTimes(1);
+    expect(server.decided).toEqual([]);
+    expect(view().confirmations).toEqual([confirmation()]);
+  });
+
+  it("agrees by voice only to what was asked last, while the buttons decide everything they stand next to", async () => {
+    await ask("Delete the Website project");
+    const first = server.latest;
+    await ask("Archive the Launch goal");
+    const second = server.latest;
+    server.confirm(confirmation(), first);
+    server.write("Shall I delete the project Website in Acme?", first);
+    server.end(first);
+    await settle();
+    server.confirm(archive, second);
+    server.write("Shall I archive the goal Launch in Acme?", second);
+    server.end(second);
+    await settle();
+    expect(view().confirmations).toEqual([confirmation(), archive]);
+
+    view().submit("Yes");
+    await settle();
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [archive.id], agreed: true })]);
+    expect(view().confirmations).toEqual([confirmation()]);
+    await end();
+
+    view().decide(false);
+    await settle();
+    expect(server.decided[1]).toMatchObject({ confirmationIds: [confirmation().id], agreed: false });
+    expect(view().confirmations).toEqual([]);
+  });
+
+  it("asks the commander what a yes means after the interface was switched away and back", async () => {
+    await raise();
+    assistant.stop();
+    assistant.start(null);
+    await settle();
+    expect(view().confirmations).toEqual([confirmation()]);
+    view().submit("Yes");
+    await settle();
+    expect(server.decided).toEqual([]);
+    expect(server.asked.map(({ text }) => text)).toEqual(["Delete the Website project", "Yes"]);
+  });
+
+  it("sends the decision again under the same id after a broken connection", async () => {
+    await raise();
+    const ids: string[] = [];
+    const decide = server.decide;
+    server.decide = vi.fn((input) => {
+      ids.push(input.id);
+      return decide(input);
+    });
+    server.down = true;
+    view().decide(true);
+    await wait(3_000);
+    expect(server.decided).toEqual([]);
+    server.down = false;
+    await wait(5_000);
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true })]);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(new Set(ids).size).toBe(1);
+    await write("Done: the project Website is deleted.");
+    await end();
+    expect(lastLine()).toBe("Done: the project Website is deleted.");
+  });
+
+  it("brings back what still waits when the server refuses the decision, and does not say that nothing was done", async () => {
+    await raise();
+    server.current = { ...server.current, confirmations: [confirmation()] };
+    server.refuseDecision = new ApiError("The decision could not be recorded.", 500, { error: "The decision could not be recorded." });
+    view().decide(true);
+    await settle();
+    expect(lastLine()).toBe(wisp.notDecided("The decision could not be recorded.", true));
+    expect(view()).toMatchObject({ confirmations: [confirmation()], working: false });
+
+    server.refuseDecision = null;
+    view().submit("Yes");
+    await settle();
+    expect(server.decided).toEqual([expect.objectContaining({ confirmationIds: [confirmation().id], agreed: true })]);
+  });
+
+  it("says only that the decision was not taken when nothing waits any more", async () => {
+    await raise();
+    server.refuseDecision = new ApiError("These actions no longer wait for an answer.", 409, { error: "These actions no longer wait for an answer." });
+    view().submit("No");
+    await settle();
+    expect(lines().slice(-2)).toEqual([`< ${wisp.refused}`, `< ${wisp.notDecided("These actions no longer wait for an answer.", false)}`]);
+    expect(view().confirmations).toEqual([]);
   });
 });
 
 describe("its life in the window", () => {
+  it("makes the commander ready for the persona when the command view opens, and again when it changes", async () => {
+    expect(server.prepared).toEqual([{ persona: "wisp" }]);
+    updateCommandPreferences({ persona: "ultron" });
+    assistant.configure();
+    await settle();
+    expect(server.prepared).toEqual([{ persona: "wisp" }, { persona: "ultron" }]);
+    updateCommandPreferences({ interfaceMode: "classic" });
+    assistant.stop();
+    assistant.start(null);
+    await settle();
+    expect(server.prepared).toHaveLength(2);
+  });
+
   it("closes the microphone at once but finishes its last line", async () => {
     await handsFree();
     // The switch unmounts the provider at once, so the line has to be on its way before.
@@ -707,41 +1073,77 @@ describe("its life in the window", () => {
     hearEverything();
     await wait(2_000);
     expect(link.stop).toHaveBeenCalledTimes(1);
-    expect(spoken()).toEqual([jarvis.classicView]);
+    expect(spoken()).toEqual([wisp.classicView]);
   });
 
-  it("keeps the conversation when the interface is switched back", async () => {
+  it("shows an answer that came while it was away, without reading it out", async () => {
+    await ask();
+    assistant.stop();
+    server.write("The memo is ready.");
+    await end();
+    expect(lastLine()).not.toBe("The memo is ready.");
+    assistant.start(null);
+    await settle();
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is ready."]);
+    expect(spoken()).toEqual([]);
+    expect(view().phase).toBe("idle");
+  });
+
+  it("follows what is still open after a reload, and shows it without speaking", async () => {
+    server.add("e0000000-0000-4000-8000-000000000001", "Draft the launch memo");
+    server.write("The memo is");
+    server.current = { ...server.current, open: ["e0000000-0000-4000-8000-000000000001"] };
+    await createAssistant();
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is"]);
+    expect(view()).toMatchObject({ working: true, phase: "idle" });
+    await write(" ready. It has two pages.");
+    await end();
+    expect(lines()).toEqual(["> Draft the launch memo", "< The memo is ready. It has two pages."]);
+    expect(spoken()).toEqual([]);
+  });
+
+  it("shows the actions that still wait after a reload, and takes the word of their buttons", async () => {
+    server.current = { ...server.current, confirmations: [confirmation()] };
+    await createAssistant();
+    expect(view().confirmations).toEqual([confirmation()]);
+    expect(spoken()).toEqual([]);
+    view().decide(false);
+    await settle();
+    expect(server.decided[0]).toMatchObject({ confirmationIds: [confirmation().id], agreed: false });
+  });
+
+  it("asks the commander what a yes means after a reload, since nobody knows what was asked last", async () => {
+    server.current = { ...server.current, confirmations: [confirmation()] };
+    await createAssistant();
+    view().submit("Yes");
+    await settle();
+    expect(server.decided).toEqual([]);
+    expect(server.asked.map(({ text }) => text)).toEqual(["Yes"]);
+  });
+
+  it("does not take up an answer again after the next question cut it short", async () => {
+    await ask();
+    const first = server.latest;
+    await write("The memo is ready. It covers the launch. ");
+    startTalking();
     view().submit("What time is it?");
     await settle();
+    const before = spoken().length;
+    server.write("I also booked the room.", first);
+    server.end(first);
+    await wait(2_500);
+    expect(spoken()).toHaveLength(before);
+    expect(lines()).toContain("< The memo is ready. It covers the launch. I also booked the room.");
+  });
+
+  it("keeps the engine and the conversation when the interface is switched back quickly", async () => {
+    await ask();
+    await write("The memo is ready.");
+    await end();
     assistant.stop();
     assistant.start(null);
     await wait(5_000);
     expect(link.stop).not.toHaveBeenCalled();
-    expect(view().turns).toHaveLength(2);
-  });
-
-  it("shows an answer that came while it was away, without reading it out", async () => {
-    view().submit("Draft the launch memo");
-    await settle();
-    chat.begin("run-1");
-    await wait(2_500);
-    assistant.stop();
-    const before = spoken().length;
-    chat.end("run-1", "The memo is ready.");
-    await wait(60_000);
-    expect(lastLine()).not.toBe("The memo is ready.");
-    assistant.start(null);
-    await wait(1_000);
     expect(lines()).toEqual(["> Draft the launch memo", "< The memo is ready."]);
-    expect(spoken()).toHaveLength(before);
-    expect(view().phase).toBe("idle");
-  });
-
-  it("forgets everything when somebody else signs in", async () => {
-    view().submit("What time is it?");
-    await settle();
-    setApp({ accountId: "user-2" });
-    await settle();
-    expect(view().turns).toEqual([]);
   });
 });

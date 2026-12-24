@@ -17,7 +17,7 @@ let container: HTMLElement;
 
 const render = (props: Partial<CommandCoreProps> = {}) => act(() => root.render(
   <StrictMode>
-    <CommandCore persona="jarvis" state="idle" agents={AGENTS} getLevels={() => levels} quality="high" {...props} />
+    <CommandCore persona="wisp" state="idle" agents={AGENTS} getLevels={() => levels} quality="high" {...props} />
   </StrictMode>,
 ));
 const buttons = () => Array.from(container.querySelectorAll("button"));
@@ -98,7 +98,7 @@ describe("renderer", () => {
     show(true);
     expect(FakeWorker.all).toHaveLength(1);
     const [worker] = FakeWorker.all;
-    expect(worker.last("init")).toMatchObject({ size: { width: 800, height: 600 }, look: { persona: "jarvis", state: "idle" } });
+    expect(worker.last("init")).toMatchObject({ size: { width: 800, height: 600 }, look: { persona: "wisp", state: "idle" } });
     expect(worker.last("run")?.running).toBe(true);
     show(false);
     expect(worker.last("run")?.running).toBe(false);

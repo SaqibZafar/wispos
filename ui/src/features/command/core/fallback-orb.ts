@@ -6,7 +6,7 @@ import { ANCHOR_STRIDE, type CoreLook, type CoreSize, type RendererAgent } from 
 type Rgb = readonly [number, number, number];
 interface Ink { base: Rgb; hot: Rgb; accent: Rgb; alarm: Rgb }
 
-const JARVIS: Ink = { base: [48, 156, 255], hot: [168, 230, 255], accent: [255, 198, 116], alarm: [255, 74, 58] };
+const WISP: Ink = { base: [48, 156, 255], hot: [168, 230, 255], accent: [255, 198, 116], alarm: [255, 74, 58] };
 const ULTRON: Ink = { base: [226, 34, 30], hot: [255, 146, 66], accent: [255, 198, 116], alarm: [255, 226, 190] };
 const FAILED: Rgb = [255, 66, 58];
 const WHITE: Rgb = [255, 255, 255];
@@ -121,8 +121,8 @@ export class FallbackOrb implements CoreRenderer {
   private draw() {
     const { context: c, blender: { value: look, ease }, size } = this;
     const unit = size.height / (2 * this.halfHeight);
-    const base = blend(JARVIS.base, ULTRON.base, ease), hot = blend(JARVIS.hot, ULTRON.hot, ease);
-    const accent = blend(JARVIS.accent, ULTRON.accent, ease), alarm = blend(JARVIS.alarm, ULTRON.alarm, ease);
+    const base = blend(WISP.base, ULTRON.base, ease), hot = blend(WISP.hot, ULTRON.hot, ease);
+    const accent = blend(WISP.accent, ULTRON.accent, ease), alarm = blend(WISP.alarm, ULTRON.alarm, ease);
     const warn = blend(base, alarm, look.alert);
     const power = 0.25 + 0.6 * Math.min(1.2, look.energy);
     const pulse = look.beat * (0.5 - 0.5 * Math.cos(this.beat * TAU));
@@ -216,14 +216,6 @@ export class FallbackOrb implements CoreRenderer {
       const x = node.x * scale, y = -node.y * scale;
       const color = node.error > 0.5 ? FAILED : node.running > 0.5 ? accent : base;
       const light = (0.6 + 0.4 * Math.max(node.running, node.error, node.hover)) * node.presence;
-      const reach = (1.12 * unit) / Math.hypot(x, y);
-      c.strokeStyle = css(color, light * 0.4);
-      c.setLineDash(node.paused > 0.5 ? [2, 6] : []);
-      c.beginPath();
-      c.moveTo(x * reach, y * reach);
-      c.lineTo(x * 0.98, y * 0.98);
-      c.stroke();
-      c.setLineDash([]);
       c.strokeStyle = css(blend(color, hot, 0.3), light);
       c.beginPath();
       c.arc(x, y, 7, 0, TAU);

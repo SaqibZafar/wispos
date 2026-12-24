@@ -1,7 +1,7 @@
 import type { EngineEvent, EngineRequest, PersonaId } from "../contract";
 import { MicrophoneError, type Microphone, type MicrophoneEvents } from "./audio/microphone";
 import type { MicrophoneProblem } from "./copy";
-import { decideUtterance, FOLLOW_UP_MS, levelsOverEcho, LOUD_LEVEL, readPartial, VOICE_LEVEL } from "./logic/listening";
+import { decideUtterance, FOLLOW_UP_MS, isStopPhrase, levelsOverEcho, LOUD_LEVEL, readPartial, VOICE_LEVEL } from "./logic/listening";
 import { tidySentence } from "./logic/words";
 import type { SpeechOutput } from "./speech-output";
 
@@ -11,10 +11,13 @@ export interface HearingHost {
   persona: () => PersonaId;
   /** A reply is being spoken or awaited. */
   busy: () => boolean;
+  /** The assistant's last words were a question, which a mere "yes" or "no" answers. */
+  expectsAnswer: () => boolean;
   micLevel: () => number;
   /** `listening`, `micOn` or `partial` may have changed. */
   onChange: () => void;
-  onCommand: (text: string) => void;
+  /** `named`: false when only the moment suggests that the words were meant for the assistant. */
+  onCommand: (text: string, named: boolean) => void;
   /** `heard`: the words as recognised, which say what is to stop. */
   onStop: (heard: string) => void;
   /** Only the persona's name was said. */
@@ -30,6 +33,8 @@ const RELEASE_TAIL_MS = 160;
 const TRANSCRIPTION_LIMIT_MS = 8_000;
 /** A shorter press is a slip, and not worth a word. */
 const MEANT_TO_SPEAK_MS = 900;
+/** Many people pause after the name and then go on. Only when they do not is the call answered with a word. */
+const GOES_ON_MS = 400;
 const BARGE_IN = { sampleMs: 40, settleMs: 150, giveUpMs: 1_500 };
 
 interface Utterance {
@@ -66,6 +71,9 @@ export class Hearing {
   private conversationUntil = 0;
   private conversationEnd: ReturnType<typeof setTimeout> | undefined;
   private expectsAnswer = false;
+  /** Only the name was said, and nothing came of it yet. */
+  private called = false;
+  private answering: ReturnType<typeof setTimeout> | undefined;
   private bargeIn: ReturnType<typeof setInterval> | undefined;
   /** How loud the microphone has been over a reply without anybody going on to talk. */
   private echoLevel = 0;
@@ -96,9 +104,9 @@ export class Hearing {
     return !this.held && (this.tail !== undefined || this.awaiting !== undefined);
   }
 
-  /** The operator is in the middle of saying something to the assistant. */
+  /** The operator is in the middle of saying something to the assistant, or has only said its name so far. */
   get attending(): boolean {
-    return this.held || this.transcribing || this.addressed || this.utterance?.inConversation === true;
+    return this.held || this.transcribing || this.addressed || this.called || this.utterance?.inConversation === true;
   }
 
   setConnected(connected: boolean): void {
@@ -171,8 +179,8 @@ export class Hearing {
   }
 
   /** The operator may answer without saying the name for a while. */
-  openConversation(expectsAnswer: boolean): void {
-    this.expectsAnswer = expectsAnswer;
+  openConversation(): void {
+    this.expectsAnswer = this.host.expectsAnswer();
     this.conversationUntil = performance.now() + FOLLOW_UP_MS;
     clearTimeout(this.conversationEnd);
     this.conversationEnd = setTimeout(() => this.host.onChange(), FOLLOW_UP_MS + 20);
@@ -183,6 +191,7 @@ export class Hearing {
     this.conversationUntil = 0;
     this.expectsAnswer = false;
     clearTimeout(this.conversationEnd);
+    this.endCall();
   }
 
   /** Drops whatever is being said right now. */
@@ -206,6 +215,7 @@ export class Hearing {
         break;
       case "no-speech":
         this.endUtterance();
+        this.answerCall();
         this.host.onChange();
         break;
       case "final":
@@ -260,6 +270,7 @@ export class Hearing {
   private beginUtterance(): Utterance {
     const now = performance.now();
     const overSpeech = this.host.speech.audible;
+    clearTimeout(this.answering);
     this.utterance = { startedAt: now, overSpeech, inConversation: !overSpeech && now < this.conversationUntil, loud: false };
     if (overSpeech) this.watchBargeIn(this.utterance);
     this.host.speech.prepare();
@@ -284,13 +295,44 @@ export class Hearing {
       busy: this.host.busy(), spokenMeanwhile: this.host.speech.heardSince(startedAt),
     });
     this.endUtterance();
-    if (decision.kind !== "ignore") this.act(decision, text);
+    if (decision.kind === "attention") this.call();
+    else if (decision.kind !== "ignore") this.act(decision, text);
+    // "Never mind" takes the call back.
+    else if (isStopPhrase(text)) this.closeConversation();
+    else this.answerCall();
     this.host.onChange();
   }
 
+  /** Hands-free, only the name was said: what comes next is the request, so nothing is said over it. */
+  private call() {
+    this.host.speech.cancel();
+    this.openConversation();
+    this.called = true;
+    clearTimeout(this.answering);
+    this.answering = setTimeout(() => this.answerCall(), GOES_ON_MS);
+  }
+
+  private answerCall() {
+    // After a long noise nobody waits for a word any more.
+    if (this.endCall() && performance.now() < this.conversationUntil) this.host.onAttention();
+  }
+
+  /** Returns whether the name was still without an answer. */
+  private endCall(): boolean {
+    clearTimeout(this.answering);
+    if (!this.called) return false;
+    this.called = false;
+    // What was held back for the operator's words may be said now.
+    this.host.onChange();
+    return true;
+  }
+
   private act(decision: Exclude<ReturnType<typeof decideUtterance>, { kind: "ignore" }>, heard: string) {
-    this.closeConversation();
-    if (decision.kind === "command") this.host.onCommand(decision.text);
+    // What follows the name after a pause is for it, too.
+    const named = decision.kind !== "command" || decision.named || this.called;
+    // Words that were meant for somebody else do not end the time for an answer.
+    if (named) this.closeConversation();
+    if (decision.kind === "command") this.host.onCommand(decision.text, named);
     else if (decision.kind === "stop") this.host.onStop(heard);
     else this.host.onAttention();
   }
@@ -357,6 +399,7 @@ export class Hearing {
     this.tail = undefined;
     this.awaiting = undefined;
     this.collected = "";
+    this.endCall();
     this.endUtterance();
   }
 

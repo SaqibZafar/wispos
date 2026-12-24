@@ -17,7 +17,7 @@ const mode = window.localStorage.getItem("wispos.mockVoice");
 
 const SCRIPT = [
   "Status report", "What needs me", "Open tasks", "Go home", "What time is it", "Switch to Ultron",
-  "Summarise what the team finished today and tell me what to look at first", "Switch to Jarvis",
+  "Summarise what the team finished today and tell me what to look at first", "Switch to Wisp",
 ];
 const SAMPLE_RATE = 24_000;
 const HANDS_FREE_PAUSE_MS = 12_000;

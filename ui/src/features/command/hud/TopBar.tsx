@@ -16,13 +16,14 @@ import { useCompanyOrder } from "@/hooks/useCompanyOrder";
 import { useCoordinatorAttentionCount } from "@/hooks/useCoordinatorAttentionCount";
 import { useConnectivity, useConnectivityStore } from "@/lib/connectivity";
 import { Link, useLocation, useNavigate } from "@/lib/router";
-import { PERSONA_IDS, PERSONAS, type PersonaId } from "../contract";
+import { commanderPath } from "../commander/path";
 import { DESTINATIONS, type Destination } from "../menu/destinations";
 import { closeCommandMenu, openCommandMenu, useCommandMenu } from "../menu/menu-store";
-import { getCommandPreferences, updateCommandPreferences, useCommandPreferences } from "../preferences";
+import { getCommandPreferences } from "../preferences";
 import { BarAnswer, BarAsk } from "./BarAsk";
 import { BarCore } from "./BarCore";
 import { Clock } from "./clock";
+import { FullScreenButton } from "./FullScreenButton";
 import { INTERFACE_SHORTCUT, setInterfaceMode } from "./interface-switch";
 import { useCorePulse } from "./use-core-pulse";
 
@@ -66,8 +67,6 @@ function useEntrance() {
   }, []);
   return enter;
 }
-
-const setPersona = (persona: string) => updateCommandPreferences({ persona: persona as PersonaId });
 
 function MenuButton() {
   const open = useCommandMenu() !== null;
@@ -191,18 +190,6 @@ function Connection({ companyId }: { companyId: string | null }) {
   return <span className="cmd-link" data-status={live ? "live" : "online"} role="status" title={title} aria-label={label}><i aria-hidden="true" /><span>{label}</span></span>;
 }
 
-function PersonaToggle({ persona }: { persona: PersonaId }) {
-  return (
-    <div className="cmd-personas" role="group" aria-label="Assistant">
-      {PERSONA_IDS.map((id) => (
-        <button key={id} type="button" aria-pressed={id === persona} title={PERSONAS[id].tagline} onClick={() => setPersona(id)}>
-          {PERSONAS[id].name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function SettingsButton({ company }: { company: Company | null }) {
   const open = useCommandMenu() === "settings";
   const label = "Settings";
@@ -236,7 +223,7 @@ function Assistant({ company }: { company: Company | null }) {
         <BarAsk />
       </div>
       {/* After the anchor, so that its box is known when the answer is placed. */}
-      <BarAnswer anchor={anchor} />
+      <BarAnswer anchor={anchor} conversation={commanderPath(company !== null)} />
     </>
   );
 }
@@ -246,7 +233,6 @@ function Assistant({ company }: { company: Company | null }) {
  * above every other page the small core and a field to talk to the assistant.
  */
 export function TopBar({ company, place = "screen" }: { company: Company | null; place?: "screen" | "page" }) {
-  const { persona } = useCommandPreferences();
   const enter = useEntrance();
 
   return (
@@ -265,15 +251,15 @@ export function TopBar({ company, place = "screen" }: { company: Company | null;
 
       <div className="cmd-top__end">
         <Connection companyId={company?.id ?? null} />
-        <PersonaToggle persona={persona} />
+        <FullScreenButton />
         <button
           type="button"
-          className="cmd-classic"
+          className="cmd-icon cmd-top__classic"
           aria-label="Classic view"
-          title={`Go back to the original interface (${INTERFACE_SHORTCUT})`}
+          title={`Classic view (${INTERFACE_SHORTCUT})`}
           onClick={() => setInterfaceMode("classic")}
         >
-          <PanelsTopLeft aria-hidden="true" /> <span>Classic view</span>
+          <PanelsTopLeft aria-hidden="true" />
         </button>
         <SettingsButton company={company} />
       </div>

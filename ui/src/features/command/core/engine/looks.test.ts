@@ -7,8 +7,8 @@ const run = (blender: LookBlender, seconds: number, fps = 60) => {
 };
 
 describe("LookBlender", () => {
-  it.each<[PersonaId, CoreState]>([["jarvis", "thinking"], ["ultron", "alert"]])("arrives at %s %s", (persona, state) => {
-    const blender = new LookBlender("jarvis", "idle");
+  it.each<[PersonaId, CoreState]>([["wisp", "thinking"], ["ultron", "alert"]])("arrives at %s %s", (persona, state) => {
+    const blender = new LookBlender("wisp", "idle");
     blender.set(persona, state);
     run(blender, 3);
     expect(blender.settling).toBe(false);
@@ -19,8 +19,8 @@ describe("LookBlender", () => {
 
   it("can be interrupted at any moment without a jump", () => {
     const dt = 1 / 144;
-    const blender = new LookBlender("jarvis", "idle");
-    const wishes: [PersonaId, CoreState][] = [["jarvis", "alert"], ["ultron", "listening"], ["jarvis", "offline"], ["ultron", "thinking"], ["jarvis", "idle"]];
+    const blender = new LookBlender("wisp", "idle");
+    const wishes: [PersonaId, CoreState][] = [["wisp", "alert"], ["ultron", "listening"], ["wisp", "offline"], ["ultron", "thinking"], ["wisp", "idle"]];
     let before = { ...blender.value };
     let morph = blender.morph;
     for (let i = 0; i < 400; i++) {
@@ -39,7 +39,7 @@ describe("LookBlender", () => {
   });
 
   it("changes persona in the agreed time", () => {
-    const blender = new LookBlender("jarvis", "idle");
+    const blender = new LookBlender("wisp", "idle");
     blender.set("ultron", "idle");
     run(blender, PERSONA_MORPH_SECONDS / 2);
     expect(blender.ease).toBeCloseTo(0.5, 1);
@@ -49,8 +49,8 @@ describe("LookBlender", () => {
 
   it("looks the same at 60 and 144 frames per second", () => {
     const [slow, fast] = [60, 144].map((fps) => {
-      const blender = new LookBlender("jarvis", "idle");
-      blender.set("jarvis", "thinking");
+      const blender = new LookBlender("wisp", "idle");
+      blender.set("wisp", "thinking");
       run(blender, 0.25, fps);
       return blender.value;
     });

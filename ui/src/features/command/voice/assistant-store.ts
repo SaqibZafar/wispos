@@ -1,7 +1,7 @@
 import type { VoiceAssistant } from "../contract";
 
 export type AssistantActions = Pick<VoiceAssistant,
-  "getLevels" | "install" | "startListening" | "stopListening" | "submit" | "preview" | "interrupt" | "silence" | "stopWork">;
+  "getLevels" | "install" | "startListening" | "stopListening" | "submit" | "decide" | "preview" | "interrupt" | "silence" | "stopWork">;
 export type AssistantState = Omit<VoiceAssistant, keyof AssistantActions>;
 
 /** A single value that React can follow. */

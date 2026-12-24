@@ -59,8 +59,8 @@ afterEach(() => {
 describe("the way back from classic", () => {
   it("is named after the chosen persona, with the shortcut in its tooltip", () => {
     render(<ClassicReturn />);
-    expect(returnButton()?.textContent).toBe("Jarvis view");
-    expect(returnButton()?.title).toBe("Jarvis view (Ctrl+Shift+K)");
+    expect(returnButton()?.textContent).toBe("Wisp view");
+    expect(returnButton()?.title).toBe("Wisp view (Ctrl+Shift+K)");
     act(() => updateCommandPreferences({ persona: "ultron" }));
     expect(returnButton()?.textContent).toBe("Ultron view");
   });
@@ -81,7 +81,7 @@ describe("the way back from classic", () => {
   it("floats where a page has no toolbar", () => {
     render(<ClassicReturn floating />);
     expect(container.querySelector(".cmd-return")?.hasAttribute("data-floating")).toBe(true);
-    expect(returnButton()?.textContent).toBe("Jarvis view");
+    expect(returnButton()?.textContent).toBe("Wisp view");
   });
 });
 
@@ -89,7 +89,7 @@ describe("the note on the first visit to classic", () => {
   it("says how to come back, once, and is remembered", () => {
     updateCommandPreferences({ classicNoteSeen: false });
     render(<ClassicReturn />);
-    expect(note()?.textContent).toContain("Back to Jarvis: here, or Ctrl+Shift+K");
+    expect(note()?.textContent).toContain("Back to Wisp: here, or Ctrl+Shift+K");
     expect(returnButton()?.getAttribute("aria-describedby")).toBe(note()?.id);
     expect(getCommandPreferences().classicNoteSeen).toBe(true);
 
@@ -147,18 +147,18 @@ describe("on every classic toolbar", () => {
 
   it.each(variants)("shows it on %s", (_name, crumbs, props = {}) => {
     render(<BreadcrumbProvider><Seed crumbs={crumbs} /><BreadcrumbBar {...props} /></BreadcrumbProvider>);
-    expect(returnButton()?.textContent).toBe("Jarvis view");
+    expect(returnButton()?.textContent).toBe("Wisp view");
   });
 
   it.each(variants)("shows it on %s in the other shell", (_name, crumbs) => {
     render(<BreadcrumbProvider><Seed crumbs={crumbs} /><ProductionBreadcrumbBar /></BreadcrumbProvider>);
-    expect(returnButton()?.textContent).toBe("Jarvis view");
+    expect(returnButton()?.textContent).toBe("Wisp view");
   });
 
   it("shows it on phones, also beside a page's own toolbar", () => {
     shell.isMobile = true;
     render(<BreadcrumbProvider><Seed crumbs={[{ label: "Chat" }]} mobileToolbar={<span>Own toolbar</span>} /><BreadcrumbBar /></BreadcrumbProvider>);
     expect(container.textContent).toContain("Own toolbar");
-    expect(returnButton()?.textContent).toBe("Jarvis view");
+    expect(returnButton()?.textContent).toBe("Wisp view");
   });
 });

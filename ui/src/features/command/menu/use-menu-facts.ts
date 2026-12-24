@@ -23,7 +23,8 @@ import { taskPinKey } from "@/lib/navigation-pin-keys";
 import { queryKeys } from "@/lib/queryKeys";
 import { userProfilePath } from "@/lib/userProfileLinks";
 import { usePluginSlots } from "@/plugins/slots";
-import { useCommandPreferences } from "../preferences";
+import { useHasDrafts } from "../commander/drafts";
+import { useCommanderEntry } from "../commander/use-commander";
 import { workingAgentIds } from "../hud/core-state";
 import type { MenuFacts } from "./menu-entries";
 
@@ -44,8 +45,10 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
   const { selectedCompany, companies } = useCompany();
   const company = selectedCompany ?? null;
   const companyId = company?.id ?? null;
-  const { persona } = useCommandPreferences();
   const { preference: theme } = useTheme();
+  const commanderName = useCommanderEntry();
+  const unsaved = useHasDrafts();
+  const commander = commanderName === null ? null : { name: commanderName, unsaved };
 
   const session = useQuery(accountSessionQueryOptions);
   const user = session.data?.user ?? null;
@@ -105,6 +108,7 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
   const liveRuns = (runs ?? []).filter((run) => !isWaitingToStart(run)).length;
 
   return {
+    commander,
     company: company && { id: company.id, name: company.name, issuePrefix: company.issuePrefix },
     companies: orderedCompanies,
     flags: {
@@ -118,7 +122,6 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
     hosted,
     // On one's own PC there is a session but no account to leave: the server has no sign-out there.
     signedIn: health.data?.deploymentMode === "authenticated",
-    persona,
     theme,
     counts: {
       unreadChats: chats.data?.filter((chat) => chat.isUnreadForMe).length ?? 0,

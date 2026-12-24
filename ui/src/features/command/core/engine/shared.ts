@@ -19,15 +19,15 @@ export function createUniforms() {
      * factors that make the wrap a whole number of turns or periods.
      * Seconds and pulses wrap at 1000, inflow at 8, spin at 20 turns.
      */
-    uClock: { value: 0 }, uPulse: { value: 0 }, uTravel: { value: 0 }, uInflow: { value: 0 }, uSpin: { value: 0 },
+    uClock: { value: 0 }, uPulse: { value: 0 }, uInflow: { value: 0 }, uSpin: { value: 0 },
     uEnergy: { value: 1 }, uFold: { value: 1 }, uScale: { value: 1 }, uOpen: { value: 0 }, uVortex: { value: 0 },
     uScan: { value: 0 }, uStrands: { value: 0 }, uLattice: { value: 0 }, uNucleus: { value: 0 }, uGlow: { value: 0 },
     uAccentShare: { value: 0 }, uAlert: { value: 0 }, uBeat: { value: 0 }, uShake: { value: 0 },
-    uShell: { value: 0 }, uHeat: { value: 0 }, uLinks: { value: 0 },
+    uShell: { value: 0 }, uHeat: { value: 0 }, uCrewAccent: { value: 0 },
     uMic: { value: 0 }, uVoice: { value: 0 },
     /** x: microphone, y: voice, newest first, one entry per 1/60 s. */
     uHist: { value: Array.from({ length: HISTORY }, () => new Vector2()) },
-    /** Deep, base, hot and accent colour: Jarvis, then Ultron. */
+    /** Deep, base, hot and accent colour: Wisp, then Ultron. */
     uInk: { value: Array.from({ length: 8 }, () => new Vector3()) },
     /** How far from the centre Ultron's colours have spread. */
     uFront: { value: 0 },
@@ -51,9 +51,9 @@ precision highp float;
 precision highp int;
 #define PI 3.14159265
 #define TAU 6.28318531
-uniform float uMorph, uEase, uClock, uSpin, uInflow, uPulse, uTravel;
+uniform float uMorph, uEase, uClock, uSpin, uInflow, uPulse;
 uniform float uEnergy, uFold, uScale, uOpen, uVortex, uScan, uStrands, uLattice, uNucleus, uGlow;
-uniform float uAccentShare, uAlert, uBeat, uShake, uShell, uHeat, uLinks, uMic, uVoice, uDist, uCalm;
+uniform float uAccentShare, uAlert, uBeat, uShake, uShell, uHeat, uCrewAccent, uMic, uVoice, uDist, uCalm;
 uniform vec3 uPh0, uPh1, uPh2, uPh3;
 uniform vec3 uInk[8], uAlarm;
 uniform float uFront;
@@ -90,13 +90,13 @@ vec2 history(float x) {
   return mix(uHist[i], uHist[i + 1], fract(f));
 }
 
-// Sine for Jarvis, triangle for Ultron: the same folds, silk or crystal.
+// Sine for Wisp, triangle for Ultron: the same folds, silk or crystal.
 vec3 wave(vec3 x, float angular) {
   vec3 s = sin(x);
   return mix(s, asin(s * .9995) * .72, angular);
 }
 
-// Jarvis folds around turning axes, which keeps the body point-symmetric and calm.
+// Wisp folds around turning axes, which keeps the body point-symmetric and calm.
 // Ultron slides the phases instead, so its mass is never evenly spread.
 vec3 folds(vec3 n, float amp, float k, float m) {
   vec3 q = n, x = n.yzx;
@@ -120,7 +120,7 @@ vec3 sheet(vec3 n, float k, float m, out float crease) {
   return q / stretch * shell * mix(1., stretch, mix(.03 + .06 * k, .62, m)) * mix(1., .93, m);
 }
 
-// A sphere for Jarvis; a leaning, tapered crystal for Ultron.
+// A sphere for Wisp; a leaning, tapered crystal for Ultron.
 vec3 silhouette(vec3 p, float m) {
   vec3 d = normalize(p + 1e-5);
   float facet = 1. / (abs(d.x) + abs(d.y) * .74 + abs(d.z));

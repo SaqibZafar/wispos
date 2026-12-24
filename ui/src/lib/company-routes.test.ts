@@ -60,6 +60,14 @@ describe("company routes", () => {
     expect(toCompanyRelativePath("/PAP/command")).toBe("/command");
   });
 
+  it("gives the commander's page an organization's prefix, and leaves its address without one alone", () => {
+    expect(isBoardPathWithoutPrefix("/commander")).toBe(true);
+    expect(extractCompanyPrefixFromPath("/commander")).toBeNull();
+    expect(applyCompanyPrefix("/commander#soul", "acm")).toBe("/ACM/commander#soul");
+    expect(toCompanyRelativePath("/ACM/commander")).toBe("/commander");
+    expect(applyCompanyPrefix("/instance/commander", "acm")).toBe("/instance/commander");
+  });
+
   it("treats /search as a board route that needs a company prefix", () => {
     expect(isBoardPathWithoutPrefix("/search")).toBe(true);
     expect(extractCompanyPrefixFromPath("/search")).toBeNull();

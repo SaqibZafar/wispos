@@ -8,14 +8,11 @@
    animated shadows: they would cost on long, scrolling pages. */
 
 :root[data-command] [data-command-frame] {
-  --cmd-light: var(--command-accent);
-  --cmd-lit: color-mix(in srgb, var(--cmd-light) 72%, transparent);
-  --cmd-line: color-mix(in srgb, var(--command-accent) 15%, transparent);
   --cmd-grid: color-mix(in srgb, var(--command-accent) 4.5%, transparent);
   --cmd-frame-gutter: var(--cmd-gutter, 20px);
 
   background:
-    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--cmd-light) 4%, transparent), transparent),
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--command-accent) 4%, transparent), transparent),
     linear-gradient(var(--cmd-grid) 1px, transparent 1px) 0 0 / 48px 48px,
     linear-gradient(90deg, var(--cmd-grid) 1px, transparent 1px) 0 0 / 48px 48px,
     var(--command-void);
@@ -60,18 +57,8 @@
   flex-direction: column;
   width: 15rem;
   min-height: 0;
+  border-right: 1px solid var(--command-line);
   background: linear-gradient(color-mix(in srgb, var(--command-raised) 70%, transparent), color-mix(in srgb, var(--command-void) 80%, transparent));
-}
-/* The lit edge between the column and the page. */
-.cmd-side::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  background: linear-gradient(var(--cmd-lit), var(--cmd-line) 38%, color-mix(in srgb, var(--cmd-line) 50%, transparent));
-  pointer-events: none;
 }
 .cmd-side__body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .cmd-side[data-folded] { width: 2.75rem; }
@@ -101,33 +88,15 @@
 
 /* ---------------------------------------------------------------- the look */
 
-/* The page's header row: lit from the left, where the page's name is. */
-:root[data-command] [data-command-frame] .app-breadcrumb { position: relative; }
-:root[data-command] [data-command-frame] .app-breadcrumb::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--cmd-lit), var(--cmd-line) 34%, transparent);
-  pointer-events: none;
-}
-
-/* Cards are cut glass: a lit top edge and light falling into the panel. */
+/* Cards are glass: an even edge and light falling into the panel. */
 :root[data-command] [data-slot="card"] {
   border-color: var(--command-line);
   background-image: linear-gradient(color-mix(in srgb, var(--command-accent) 5%, transparent), transparent 46%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--command-accent) 34%, transparent);
 }
 
-/* The current entry carries the lamp: in a side column, in tabs. */
-:root[data-command] .cmd-side a[aria-current="page"] {
-  box-shadow: inset 2px 0 0 var(--command-accent), inset 26px 0 26px -24px var(--command-accent);
-}
-/* One mark for every kind of tab, so the line variant's own underline steps aside. */
+/* Where you are is a quiet ground, as in the bar and the menu, for every kind of tab: the line variant's underline steps aside. */
 :root[data-command] [data-slot="tabs-trigger"]::after { display: none; }
-:root[data-command] [data-slot="tabs-trigger"][data-state="active"] { box-shadow: inset 0 -2px 0 var(--command-accent); }
+:root[data-command] [data-slot="tabs-trigger"][data-state="active"] { background: var(--selected); }
 
 /* Machine values in the mono face, figures that line up. */
 :root[data-command] :is(table, [data-slot="task-row-identifier"], [data-slot="task-row-timestamp"], [data-slot="task-preview-id"]) {

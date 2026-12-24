@@ -264,7 +264,7 @@ describe.each([
   beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
-    document.documentElement.dataset.command = "jarvis";
+    document.documentElement.dataset.command = "wisp";
     mockSidebarState.sidebarOpen = true;
     mockSidebarState.isMobile = false;
     mockUsePluginSlots.mockReturnValue({ slots: [] });

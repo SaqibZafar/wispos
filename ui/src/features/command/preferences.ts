@@ -22,7 +22,7 @@ export interface CommandPreferences {
 
 export const DEFAULT_COMMAND_PREFERENCES: CommandPreferences = {
   interfaceMode: "command",
-  persona: "jarvis",
+  persona: "wisp",
   speakReplies: true,
   handsFree: false,
   volume: 0.9,

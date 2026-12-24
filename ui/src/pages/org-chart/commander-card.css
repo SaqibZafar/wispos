@@ -1,0 +1,16 @@
+/* The commander above the organization: a small card of its own kind, marked as the machine's. */
+.org-chart-agent-card.org-commander-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 3);
+  overflow: hidden;
+  border-color: var(--primary);
+}
+.org-commander-mark {
+  width: calc(var(--spacing) * 6);
+  height: calc(var(--spacing) * 6);
+  flex-shrink: 0;
+  color: var(--primary);
+}

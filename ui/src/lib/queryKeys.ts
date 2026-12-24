@@ -694,6 +694,14 @@ export const queryKeys = {
     experimentalSettings: ["instance", "experimental-settings"] as const,
   },
   health: ["health"] as const,
+  commander: {
+    all: ["commander"] as const,
+    state: ["commander", "state"] as const,
+    files: ["commander", "files"] as const,
+    versions: (file: string) => ["commander", "versions", file] as const,
+    version: (file: string, version: string) => ["commander", "versions", file, version] as const,
+    conversation: ["commander", "conversation"] as const,
+  },
   cloud: {
     stacks: ["cloud", "stacks"] as const,
   },

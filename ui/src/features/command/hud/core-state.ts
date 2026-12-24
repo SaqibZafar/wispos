@@ -1,3 +1,4 @@
+import type { Company } from "@paperclipai/shared";
 import type { CoreAgent, CoreState, VoiceAssistant } from "../contract";
 
 /** How long a failure or a new blocking request colours the core. */
@@ -8,6 +9,10 @@ export interface CoreSignals {
   connected: boolean;
   /** Null while no voice assistant is mounted. */
   voicePhase: VoiceAssistant["phase"] | null;
+  /** The commander is carrying out a step of a request. */
+  stepRunning: boolean;
+  /** An action waits for the operator's word. */
+  confirming: boolean;
   /** Agents with a run in progress right now. */
   running: number;
   /** When the latest failure or blocking request appeared. */
@@ -15,10 +20,16 @@ export interface CoreSignals {
   now: number;
 }
 
-/** Outage first, then the conversation, then news, then work in progress. */
-export function coreState({ connected, voicePhase, running, alertAt, now }: CoreSignals): CoreState {
+/**
+ * Outage first, then the conversation: listening and speaking, a question for
+ * the operator, a step of the request, thinking. Then news, then work in progress.
+ */
+export function coreState({ connected, voicePhase, stepRunning, confirming, running, alertAt, now }: CoreSignals): CoreState {
   if (!connected) return "offline";
-  if (voicePhase && voicePhase !== "idle") return voicePhase;
+  if (voicePhase === "listening" || voicePhase === "speaking") return voicePhase;
+  if (confirming) return "alert";
+  if (stepRunning) return "working";
+  if (voicePhase === "thinking") return voicePhase;
   if (alertRemaining(alertAt, now) > 0) return "alert";
   return running > 0 ? "working" : "idle";
 }
@@ -32,6 +43,12 @@ export function alertRemaining(alertAt: number | null, now: number): number {
 /** True for blocking requests that arrived since the last look. The first look only sets the baseline. */
 export function hasNewBlocking(known: ReadonlySet<string> | null, blocking: readonly string[]): boolean {
   return known !== null && blocking.some((id) => !known.has(id));
+}
+
+/** Why nothing new starts in an organization, in a sentence; null while it may work. Its agents only look idle otherwise. */
+export function standstill({ name, status, pauseReason }: Pick<Company, "name" | "status" | "pauseReason">): string | null {
+  if (status !== "paused") return null;
+  return pauseReason === "budget" ? `${name} has used up its budget, so nothing new starts.` : `${name} is stopped. Nothing new starts until you let it work again.`;
 }
 
 interface AgentLike {

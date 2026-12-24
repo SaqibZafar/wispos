@@ -6,22 +6,13 @@ const expectAll = (sentences: readonly string[], intent: LocalIntent | null) => 
 };
 
 describe("matchIntent", () => {
-  it("answers status questions", () => {
+  it("leaves questions about the organizations to the commander, also those that sound like a page", () => {
     expectAll([
-      "Status report.", "status", "Give me a status report, please.", "Can you give me the full status?", "What's the status?", "Sitrep",
-      "How are we doing?", "How's the company doing?", "What's going on right now?", "Brief me.",
-    ], { kind: "status", focus: "all" });
-    expectAll(["How many agents are running?", "Which agents are running right now?", "Who's working?"], { kind: "status", focus: "agents" });
-    expectAll(["How many tasks are open?", "How many blocked tasks are there?"], { kind: "status", focus: "tasks" });
-    expectAll(["How much have we spent this month?", "What's our spend?"], { kind: "status", focus: "spend" });
-    expectAll(["Any pending approvals?", "How many approvals are pending?"], { kind: "status", focus: "approvals" });
-  });
-
-  it("knows what is waiting for the operator", () => {
-    expectAll([
-      "What needs me?", "What needs my attention?", "Does anything need me?", "What requires my approval?", "What's waiting for me?",
-      "What do I need to decide?", "Anything for me?",
-    ], { kind: "attention" });
+      "Status report.", "status", "What's the status?", "How are we doing?", "What's going on right now?", "Brief me.",
+      "How many agents are running?", "How much have we spent this month?", "Any pending approvals?",
+      "What needs me?", "What needs my attention?", "Does anything need me?", "What's waiting for me?", "Anything for me?",
+      "Who are you?", "What is your name?",
+    ], null);
   });
 
   it("opens pages", () => {
@@ -43,17 +34,18 @@ describe("matchIntent", () => {
 
   it("switches persona and interface", () => {
     expectAll(["Switch to Ultron", "Please switch over to Altron.", "Ultron mode", "I want to talk to Ultron", "Use the Ultron voice"], { kind: "persona", persona: "ultron" });
-    expectAll(["Switch back to Jarvis", "Bring back Jarvis"], { kind: "persona", persona: "jarvis" });
+    expectAll(["Switch back to Wisp", "Bring back Wisp"], { kind: "persona", persona: "wisp" });
     expectAll(["Change your voice", "Switch persona"], { kind: "persona", persona: null });
+    // Opening the name is the commander's own page, not a change of persona.
+    expectAll(["Open Ultron", "Show me Wisp", "Open your soul", "Show me your instructions", "Open your memory"], { kind: "open", page: "commander" });
     expectAll(["Classic view", "Switch to the classic view.", "Go back to the classic interface", "Switch to classic", "Exit command mode"], { kind: "interface", mode: "classic" });
     expectAll(["Command view", "Switch to the command interface"], { kind: "interface", mode: "command" });
   });
 
   it("knows what the engine's recogniser makes of short commands", () => {
     expectAll(["Opened tasks."], { kind: "open", page: "tasks" });
-    expectAll(["Switched to Javis.", "Switch the jarvis"], { kind: "persona", persona: "jarvis" });
+    expectAll(["Switched to Whisp.", "Switch the wisp"], { kind: "persona", persona: "wisp" });
     expectAll(["Switched to Altrin."], { kind: "persona", persona: "ultron" });
-    expectAll(["Status repawn."], { kind: "status", focus: "all" });
     expectAll(["Mute yourself, huh?"], { kind: "speak-replies", on: false });
     expectAll(["Switched to the new design", "Switch the design to dark"], null);
   });
@@ -72,25 +64,24 @@ describe("matchIntent", () => {
     expectAll(["Speak up", "A bit louder please"], { kind: "volume", direction: "up" });
     expectAll(["Speak more slowly"], { kind: "pace", direction: "down" });
     expectAll(["What can you do?", "Help"], { kind: "help" });
-    expectAll(["Who are you?"], { kind: "identity" });
     expectAll(["Good morning", "Are you there?"], { kind: "greeting" });
     expectAll(["Thank you very much", "Okay, thanks."], { kind: "thanks" });
   });
 
-  it("leaves real requests to the agent", () => {
+  it("leaves real requests to the commander", () => {
     expectAll([
       "Open a task for fixing the login bug", "Open tasks for the launch", "Show me the agents that failed last night",
       "Show me the blocked tasks and reassign them", "What's the status of the login task?", "Report the bug to Ana",
       "What needs to be done before the launch?", "Time to ship it", "Stop the deployment", "Cancel the meeting with Ana",
       "The settings page is broken", "Go to the customer and ask about the invoice", "Switch to the new design",
       "Switch the agent to a cheaper model", "Set a goal for this week", "Thanks, now write the summary", "Hire a designer",
-      "Create a company profile for Acme", "How many agents should we hire?", "What time is the meeting?", "What did Jarvis say?",
+      "Create a company profile for Acme", "How many agents should we hire?", "What time is the meeting?", "What did Wisp say?",
       "Give me a summary", "Back up the database", "Date the document", "Open tasks. Then create one for the login bug.",
       "Ultron", "", "?",
     ], null);
   });
 
-  it("treats one word as an answer when the agent asked something", () => {
+  it("treats one word as an answer when the commander asked something", () => {
     expect(matchIntent("Settings", { answering: true })).toBeNull();
     expect(matchIntent("Org chart", { answering: true })).toBeNull();
     expect(matchIntent("Open settings", { answering: true })).toEqual({ kind: "open", page: "settings" });

@@ -6,7 +6,7 @@ type Rgb = readonly [number, number, number];
 interface Palette { deep: Rgb; base: Rgb; hot: Rgb; accent: Rgb; alarm: Rgb; bleed: Rgb }
 
 /** Linear light, so these look darker here than on screen. */
-const JARVIS: Palette = {
+const WISP: Palette = {
   deep: [0.008, 0.07, 0.30],
   base: [0.035, 0.40, 1.0],
   hot: [0.20, 0.78, 1.0],
@@ -40,13 +40,13 @@ export function createPalette(uniforms: CoreUniforms) {
     update(morph: number, ease: number, look: Look) {
       const ink = uniforms.uInk.value;
       for (let i = 0; i < INKS.length; i++) {
-        faded(ink[i], JARVIS[INKS[i]], look.grey);
+        faded(ink[i], WISP[INKS[i]], look.grey);
         faded(ink[i + 4], ULTRON[INKS[i]], look.grey);
       }
       // Reaches the surface of the core after 0.5 s and the agents after 0.9 s.
       uniforms.uFront.value = -0.3 + 3.8 * morph ** 1.2;
-      mix(uniforms.uAlarm.value, JARVIS.alarm, ULTRON.alarm, ease);
-      mix(uniforms.uBleed.value, JARVIS.bleed, ULTRON.bleed, ease);
+      mix(uniforms.uAlarm.value, WISP.alarm, ULTRON.alarm, ease);
+      mix(uniforms.uBleed.value, WISP.bleed, ULTRON.bleed, ease);
     },
   };
 }

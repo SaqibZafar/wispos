@@ -25,7 +25,7 @@ export const plainText = (text: string): string => plainWords(text).join(" ");
 export function tidySentence(text: string): string {
   const trimmed = text
     .replace(/\s+/g, " ")
-    // The apostrophe is what is left of "Jarvis' status report".
+    // The apostrophe is what is left of "Wisp' status report".
     .replace(/^(?:['’](?=\s)|[\s,.;:!?…—–-])+/, "")
     .replace(/[\s,;:—–-]+$/, "");
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);

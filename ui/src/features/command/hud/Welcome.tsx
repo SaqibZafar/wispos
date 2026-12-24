@@ -3,7 +3,6 @@ import { Link } from "@/lib/router";
 import { PERSONAS } from "../contract";
 import { useCommandPreferences } from "../preferences";
 import { Panel } from "./Panel";
-import { PersonaPicker } from "./PersonaPicker";
 import { useVoiceStatus } from "./voice-store";
 
 /** What each step of the existing setup asks for, in its own order. */
@@ -37,18 +36,18 @@ export function SetupPanel() {
 
 export function AssistantPanel({ settings }: { settings: string }) {
   const status = useVoiceStatus();
-  const { name, wakeWords } = PERSONAS[useCommandPreferences().persona];
+  const { name, call } = PERSONAS[useCommandPreferences().persona];
   return (
     <Panel id="assistant" title="Your assistant" side="right" order={0}>
-      <PersonaPicker />
       <p className="cmd-voice-note">
-        {status === "ready" ? <>Speech is ready. Hold the microphone and talk to {name}, or turn on hands-free and say “{wakeWords[0]!.replace(/^./, (letter) => letter.toUpperCase())}”.</>
-          : status === "unsupported" ? "Speech works in the WispOS desktop app. Here you can type to your assistant."
+        {name} answers you about all your organizations, also before the first one exists.{" "}
+        {status === "ready" ? <>Speech is ready. Hold the microphone and talk to {name}, or turn on hands-free and say “{call}”.</>
+          : status === "unsupported" ? `Speech works in the WispOS desktop app. Here you can type to ${name}.`
             : status === "starting" ? "Speech is starting."
-              : status === "failed" ? "Your assistant could not start. Reload WispOS to try again."
-                : "Speech runs on this computer and has to be installed once. Your voice never leaves it."}{" "}
-        <Link to={settings}>Voice settings</Link>
+              : status === "failed" ? `${name} could not start. Reload WispOS to try again.`
+                : "Speech runs on this computer and has to be installed once. Your voice never leaves it."}
       </p>
+      <p className="cmd-voice-note">Choose between Wisp and Ultron, and set up voice, in <Link to={settings}>Interface &amp; voice</Link>.</p>
     </Panel>
   );
 }

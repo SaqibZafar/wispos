@@ -1,3 +1,4 @@
+import { commanderPath } from "../../commander/path";
 import type { PersonaId } from "../../contract";
 import { DESTINATIONS, type Destination } from "../../menu/destinations";
 import type { InterfaceMode } from "../../preferences";
@@ -31,13 +32,13 @@ const SPOKEN: Record<string, string> = {
   commentary: "the commentary", settings: "the settings", interface: "the interface settings", profile: "your profile",
   members: "the members", secrets: "the secrets", environments: "the environments", connections: "the AI connections",
   access: "the access settings", export: "the export", import: "the import", experimental: "the experimental settings",
-  "system-plugins": "the system plugins", adapters: "the adapters",
+  "system-plugins": "the system plugins", adapters: "the adapters", commander: "my own page",
 };
 const spoken = (destination: Destination) => SPOKEN[destination.id]
   ?? `the ${destination.label.toLowerCase().replace(/&/g, "and").replace(/organiz/g, "organis")}`;
 
 /** Where a page lives while there is no organization. */
-const WITHOUT_COMPANY: Record<string, string> = { interface: "/instance/settings/interface" };
+const WITHOUT_COMPANY: Record<string, string> = { interface: "/instance/settings/interface", commander: commanderPath(false) };
 
 /** Names people used before the menu had them, so that none of them stops working. */
 const MORE_NAMES: Record<string, readonly string[]> = {
@@ -56,6 +57,7 @@ const MORE_NAMES: Record<string, readonly string[]> = {
   apps: ["app connections"],
   connections: ["connection", "connections settings", "ai connection settings", "model connections", "provider connections"],
   "system-plugins": ["system plugin settings"],
+  commander: ["your page", "your own page", "your files"],
 };
 
 /**
@@ -78,8 +80,8 @@ const SETTLED: Record<string, string> = {
 
 /** Names that are not page names, because something else answers to them first. */
 export const NOT_PAGE_NAMES: Readonly<Record<string, string>> = {
-  jarvis: "Said alone, the name is how the assistant is addressed; with a verb, it is a change of persona.",
-  ultron: "Said alone, the name is how the assistant is addressed; with a verb, it is a change of persona.",
+  wisp: "Said alone, the name is how the assistant is addressed; after “switch to” it asks for that persona, after “open” for the commander's page.",
+  ultron: "Said alone, the name is how the assistant is addressed; after “switch to” it asks for that persona, after “open” for the commander's page.",
   "command screen": "The order to use the command view, which opens this same screen.",
 };
 
@@ -111,11 +113,8 @@ function buildPages(): Record<string, Page> {
 export const PAGES: Readonly<Record<string, Page>> = buildPages();
 
 export type PageId = string;
-export type StatusFocus = "all" | "agents" | "tasks" | "spend" | "approvals";
 
 export type LocalIntent =
-  | { kind: "status"; focus: StatusFocus }
-  | { kind: "attention" }
   | { kind: "open"; page: PageId }
   | { kind: "back" }
   /** `null`: the other one. */
@@ -129,7 +128,6 @@ export type LocalIntent =
   | { kind: "volume"; direction: "up" | "down" }
   | { kind: "pace"; direction: "up" | "down" }
   | { kind: "help" }
-  | { kind: "identity" }
   | { kind: "greeting" }
   | { kind: "thanks" }
   /** The full menu of the command interface, at its top or at the settings. */
@@ -145,7 +143,7 @@ export type LocalIntent =
   /**
    * Something by name that only the app's lists can tell: an agent, a project
    * or an organization. `explicit`: the kind was said ("open project Apollo"),
-   * so an unknown name is not a request for the agent.
+   * so an unknown name is not a request for the commander.
    */
   | { kind: "named"; name: string; type: "agent" | "project" | "any" | "organization"; explicit: boolean };
 
@@ -191,42 +189,12 @@ function personaNamed(sentence: string): PersonaId | null {
 
 const SWITCH = "[switch to|switch back to|go to|go back to|change to|change back to|return to|open|show|show me|use|enable|turn on|take me back to]";
 
+/** Questions for the commander, which knows every organization, that would otherwise open a page of the same name, such as "what needs me". */
+const FOR_THE_COMMANDER = sentences(
+  "(what|does anything|does something|is there anything that|anything that|anything) (need|needs|require|requires) [my] (me|attention|input|approval|decision|review) [today]",
+);
+
 const RULES: ReadonlyArray<readonly [LocalIntent, RegExp]> = [
-  [{ kind: "status", focus: "all" }, sentences(
-    "[give me|get me|read me|show me] [a|the|my|our|your] [quick|full|complete|current|latest|short|brief|company] (status|status rep\\w+|status update|sitrep|situation report|report|briefing) [on the company|of the company|on the business|of the business]",
-    "(whats|what is) (the|our|my) [current] (status|situation)",
-    "how are (we|things) [doing|going|looking]",
-    "(hows|how is) (everything|the company|the business) [doing|going|looking]",
-    "(whats|what is) (going on|happening)",
-    "where do we stand", "brief me", "update me",
-  )],
-  [{ kind: "status", focus: "agents" }, sentences(
-    "(how many|which|what) agents (are|do we have) [currently] [running|working|active|busy]",
-    "(is|are) (anyone|anybody|any agents) (running|working|active)",
-    "(whos|who is) (running|working|active)",
-  )],
-  [{ kind: "status", focus: "tasks" }, sentences(
-    "how many [open|blocked] tasks (are|do we have|are there) [currently] [open|blocked|left|in progress]",
-    "how many (open|blocked) tasks",
-  )],
-  [{ kind: "status", focus: "spend" }, sentences(
-    "how much (have we spent|did we spend|are we spending|has been spent) [so far] [this month]",
-    "(whats|what is) (the|our) [current] (spend|spending|budget|cost) [this month|for the month|for this month]",
-  )],
-  [{ kind: "status", focus: "approvals" }, sentences(
-    "[are there] any [pending] approvals [pending|waiting]",
-    "how many [pending] approvals [are|are there] [pending|waiting]",
-  )],
-
-  [{ kind: "attention" }, sentences(
-    "(what|does anything|does something|is there anything that|anything that|anything) (need|needs|require|requires) [my] (me|attention|input|approval|decision|review) [today]",
-    "what do i (need|have) to (decide|approve|look at|review|answer)",
-    "what should i look at [first|next]",
-    "(whats|what is|is anything|anything) waiting (on|for) me",
-    "[is there] anything for me",
-    "(whats|what is) on my (desk|plate)",
-  )],
-
   [{ kind: "open", page: "home" }, sentences(
     "(go|take me|bring me|get me|return|back|go back|take me back) home",
     "return to [the] (home|main|command) (page|screen|centre|center)",
@@ -320,9 +288,6 @@ const RULES: ReadonlyArray<readonly [LocalIntent, RegExp]> = [
     "help [me]", "what can (you do|i say|i ask|i ask you)", "what commands (are there|do you know|do you have)",
     "(list|show|show me) [the|your] commands",
   )],
-  [{ kind: "identity" }, sentences(
-    "(who|what) are you", "(whats|what is) your name", "introduce yourself", "who am i (talking|speaking) to",
-  )],
   [{ kind: "greeting" }, sentences(
     "(hello|hi|hey|greetings|good morning|good afternoon|good evening|good day) [there]", "[are] you (there|awake|online|with me|ready)",
     "can you hear me", "do you (hear|read) me", "how are you [doing] [today]", "wake up",
@@ -373,10 +338,10 @@ const RUN_TOGETHER = /^(open|show|switch|turn)ed /;
 
 /**
  * Finds a command this computer can answer by itself, or null for anything
- * that belongs to the agent. Only a whole sentence matches: "open tasks" is a
+ * that belongs to the commander. Only a whole sentence matches: "open tasks" is a
  * page, "open tasks for the launch" is a request.
  *
- * `answering`: the agent just asked something, so a bare noun such as
+ * `answering`: the commander just asked something, so a bare noun such as
  * "settings" is an answer to it and not a command.
  */
 export function matchIntent(text: string, options: { answering?: boolean } = {}): LocalIntent | null {
@@ -386,11 +351,14 @@ export function matchIntent(text: string, options: { answering?: boolean } = {})
     if (!sentence || (answering && !sentence.includes(" "))) continue;
     const persona = personaNamed(sentence);
     if (persona) return { kind: "persona", persona };
+    if (says(FOR_THE_COMMANDER, sentence)) return null;
     const rule = RULES.find(([, pattern]) => says(pattern, sentence));
     if (rule) return rule[0];
     const found = findOrSearch(sentence);
     if (found) return found;
     const opened = sentence.replace(OPEN, "");
+    // "Open Ultron": the commander's own page, whichever persona speaks.
+    if (opened !== sentence && personaCalled(opened)) return { kind: "open", page: "commander" };
     const page = answering && opened === sentence ? null : pageNamed(opened);
     if (page) return { kind: "open", page };
   }

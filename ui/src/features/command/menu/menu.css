@@ -1,6 +1,6 @@
-/* The full menu of the command view: one panel of cut glass over the page,
-   lit from the top where it opens. Colours and sizes come from command-theme.css
-   and hud.css. */
+/* The full menu of the command view: one panel over the page, with a plain
+   hairline around it. Colours and sizes come from command-theme.css and
+   hud.css. */
 
 :root {
   --cmd-menu-row: 28px;
@@ -9,8 +9,6 @@
 }
 
 .cmd-menu-layer {
-  --cmd-light: var(--command-accent);
-  --cmd-lit: color-mix(in srgb, var(--cmd-light) 72%, transparent);
   --cmd-line: color-mix(in srgb, var(--command-accent) 15%, transparent);
 
   position: fixed;
@@ -38,32 +36,11 @@
   max-height: calc(100dvh - 2 * var(--cmd-menu-inset));
   border-radius: var(--cmd-radius);
   background:
-    radial-gradient(ellipse 620px 260px at 50% 0, color-mix(in srgb, var(--cmd-light) 10%, transparent), transparent 74%),
+    radial-gradient(ellipse 620px 260px at 50% 0, color-mix(in srgb, var(--command-accent) 10%, transparent), transparent 74%),
     linear-gradient(var(--command-raised), var(--command-page));
-  box-shadow: var(--shadow-dialog);
+  box-shadow: inset 0 0 0 1px var(--command-line), var(--shadow-dialog);
   transform: translateX(-50%);
   animation: cmd-menu-open var(--cmd-quick) var(--cmd-ease);
-}
-/* The lit edge, brightest where the light comes in. */
-.cmd-menu-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: radial-gradient(ellipse 700px 300px at 50% 0, var(--cmd-lit), var(--cmd-line) 62%, color-mix(in srgb, var(--cmd-line) 60%, transparent));
-  mask: linear-gradient(#000 0 0) exclude, linear-gradient(#000 0 0) content-box;
-  pointer-events: none;
-}
-.cmd-menu-panel__lamp {
-  position: absolute;
-  top: -3px;
-  left: calc(50% - 3px);
-  width: 7px;
-  height: 7px;
-  background: var(--cmd-light);
-  opacity: 0.8;
-  transform: rotate(45deg);
 }
 
 .cmd-menu-panel :is(a, button, input) { outline: none; }
@@ -170,11 +147,8 @@
 .cmd-menu-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmd-menu-row__out { flex-shrink: 0; width: 12px; height: 12px; color: var(--command-ink-muted); }
 
-/* Where you are: the one lit edge of the menu. */
-.cmd-menu-row[aria-current="page"] {
-  background: color-mix(in srgb, var(--command-accent) 11%, transparent);
-  box-shadow: inset 2px 0 0 var(--command-accent);
-}
+/* Where you are. */
+.cmd-menu-row[aria-current="page"] { background: color-mix(in srgb, var(--command-accent) 14%, transparent); }
 .cmd-menu-row[aria-current="page"] .cmd-menu-row__icon { color: var(--command-accent); }
 /* What Enter opens. */
 .cmd-menu-row[data-best] { background: color-mix(in srgb, var(--command-accent) 15%, transparent); box-shadow: inset 0 0 0 1px var(--command-line-strong); }
@@ -270,7 +244,6 @@
 @media (width < 720px), (pointer: coarse) {
   :root { --cmd-menu-row: var(--cmd-touch); --cmd-menu-inset: 0px; }
   .cmd-menu-panel { height: 100dvh; max-height: none; border-radius: 0; }
-  .cmd-menu-panel__lamp { display: none; }
   .cmd-menu-head { flex-wrap: wrap; padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
   .cmd-menu-filter { flex: 1 1 200px; height: var(--cmd-touch); }
   .cmd-menu-filter input { font-size: 16px; }

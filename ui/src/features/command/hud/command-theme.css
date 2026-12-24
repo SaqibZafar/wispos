@@ -1,11 +1,11 @@
-/* The command interface as a theme: <html data-command="jarvis|ultron"> re-points
+/* The command interface as a theme: <html data-command="wisp|ultron"> re-points
    the existing design tokens. Nothing here applies in the classic interface. */
 
 @import "./frame.css";
 
 /* Persona palettes. `accent` marks the machine and what is live, `operator`
    marks you and what waits for you. */
-:root[data-command="jarvis"] {
+:root[data-command="wisp"] {
   --command-void: #03070b;
   --command-page: #070d13;
   --command-raised: #0c161e;
