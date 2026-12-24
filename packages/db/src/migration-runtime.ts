@@ -4,7 +4,7 @@ import path from "node:path";
 import { ensurePostgresDatabase, getPostgresDataDirectory } from "./client.js";
 import { createEmbeddedPostgresLogBuffer, formatEmbeddedPostgresError } from "./embedded-postgres-error.js";
 import { prepareEmbeddedPostgresNativeRuntime } from "./embedded-postgres-native.js";
-import { readRunningPostmasterPid, stopInOrderOnWindows } from "./embedded-postgres-windows.js";
+import { adaptToWindows, endAbandonedPostgresProcesses, readRunningPostmasterPid } from "./embedded-postgres-windows.js";
 import { resolveDatabaseTarget } from "./runtime-config.js";
 
 type EmbeddedPostgresInstance = {
@@ -83,10 +83,11 @@ async function ensureEmbeddedPostgresConnection(
 ): Promise<MigrationConnection> {
   const EmbeddedPostgres = await loadEmbeddedPostgresCtor();
   await prepareEmbeddedPostgresNativeRuntime();
-  const selectedPort = await findAvailablePort(preferredPort);
   const postmasterPidFile = path.resolve(dataDir, "postmaster.pid");
   const pgVersionFile = path.resolve(dataDir, "PG_VERSION");
   const runningPid = readRunningPostmasterPid(postmasterPidFile);
+  if (!runningPid && (existsSync(postmasterPidFile) || (await isPortInUse(preferredPort)))) await endAbandonedPostgresProcesses();
+  const selectedPort = await findAvailablePort(preferredPort);
   const runningPort = readPidFilePort(postmasterPidFile);
   const preferredAdminConnectionString = `postgres://paperclip:paperclip@127.0.0.1:${preferredPort}/postgres`;
   const logBuffer = createEmbeddedPostgresLogBuffer();
@@ -125,7 +126,7 @@ async function ensureEmbeddedPostgresConnection(
     };
   }
 
-  const instance = stopInOrderOnWindows(new EmbeddedPostgres({
+  const instance = adaptToWindows(new EmbeddedPostgres({
     databaseDir: dataDir,
     user: "paperclip",
     password: "paperclip",

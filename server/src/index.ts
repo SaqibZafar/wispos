@@ -141,10 +141,12 @@ import {
   inspectMigrations,
   applyPendingMigrations,
   createEmbeddedPostgresLogBuffer,
+  adaptToWindows,
+  endAbandonedPostgresProcesses,
   prepareEmbeddedPostgresNativeRuntime,
   readRunningPostmasterPid,
   reconcilePendingMigrationHistory,
-  stopInOrderOnWindows,
+  stopPostgresLeftRunning,
   authUsers,
   companies,
   companyMemberships,
@@ -654,7 +656,11 @@ async function startServerWithDatabaseTeardown(
     const postmasterPidFile = resolve(dataDir, "postmaster.pid");
     const getRunningPid = () => readRunningPostmasterPid(postmasterPidFile);
   
-    const runningPid = getRunningPid();
+    let runningPid = getRunningPid();
+    if (runningPid && (await stopPostgresLeftRunning(runningPid, dataDir))) {
+      logger.warn(`Stopped the embedded PostgreSQL that an ended server left running (pid=${runningPid})`);
+      runningPid = null;
+    }
     if (runningPid) {
       port = embeddedPostgresOwnerPort(readFileSync(postmasterPidFile, "utf8"), dataDir, runningPid);
       const actualDataDir = await getPostgresDataDirectory(`postgres://paperclip:paperclip@127.0.0.1:${port}/postgres`);
@@ -663,6 +669,11 @@ async function startServerWithDatabaseTeardown(
       }
       logger.warn(`Embedded PostgreSQL already running; reusing existing process (pid=${runningPid}, port=${port})`);
     } else {
+      // Before anything connects to the port: one that an ended PostgreSQL still holds never answers.
+      if (existsSync(postmasterPidFile) || (await detectPort(configuredPort)) !== configuredPort) {
+        const ended = await endAbandonedPostgresProcesses();
+        if (ended > 0) logger.warn(`Ended what an earlier embedded PostgreSQL left behind (processes=${ended})`);
+      }
       const configuredAdminConnectionString = `postgres://paperclip:paperclip@127.0.0.1:${configuredPort}/postgres`;
       try {
         const actualDataDir = await getPostgresDataDirectory(configuredAdminConnectionString);
@@ -683,7 +694,7 @@ async function startServerWithDatabaseTeardown(
         }
         port = detectedPort;
         logger.info(`Using embedded PostgreSQL because no DATABASE_URL set (dataDir=${dataDir}, port=${port})`);
-        const createEmbeddedPostgres = () => stopInOrderOnWindows(new EmbeddedPostgres({
+        const createEmbeddedPostgres = () => adaptToWindows(new EmbeddedPostgres({
           databaseDir: dataDir,
           user: "paperclip",
           password: "paperclip",
@@ -726,11 +737,12 @@ async function startServerWithDatabaseTeardown(
         embeddedPostgresSupervisor = createEmbeddedPostgresSupervisor({
           initialInstance: embeddedPostgres,
           createInstance: createEmbeddedPostgres,
-          beforeRestart: () => {
+          beforeRestart: async () => {
             const runningPostgresPid = getRunningPid();
             if (runningPostgresPid) {
               throw new Error(`Refusing embedded PostgreSQL recovery because the data directory reports a live process (pid=${runningPostgresPid})`);
             }
+            await endAbandonedPostgresProcesses();
             if (existsSync(postmasterPidFile)) rmSync(postmasterPidFile, { force: true });
           },
           onUnexpectedExit: (code, signal) => logger.error(
