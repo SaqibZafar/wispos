@@ -6,7 +6,8 @@ const { BrowserWindow } = require("electron");
 
 /** Under /api, which the interface's service worker leaves alone. The app itself answers it. */
 const PAGE = "/api/desktop/settings-move";
-const TIMEOUT_MS = 20_000;
+/** For the files in drafts, which can be large. The settings come along without them, too. */
+const FILES_TIMEOUT_MS = 20_000;
 
 /** Runs in a page of the old address, inside a page of the new one, and hands over what the old address has. */
 async function send(to) {
@@ -44,7 +45,7 @@ async function send(to) {
  * Runs in a page of the new address and stores what the old one has. An address with settings keeps them: they are newer.
  * They are written last, so an address where a move was ended halfway has none, and the next start begins again.
  */
-async function receive(from, page) {
+async function receive(from, page, filesTimeout) {
   if (localStorage.length > 0) return { count: 0, problem: null };
   const done = request => new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -56,7 +57,7 @@ async function receive(from, page) {
     frame.src = from + page;
     document.body.append(frame);
   });
-  try {
+  const copyFiles = async () => {
     for (const { name, version, stores } of databases) {
       await done(indexedDB.deleteDatabase(name));
       const opening = indexedDB.open(name, version);
@@ -78,6 +79,12 @@ async function receive(from, page) {
       }
       database.close();
     }
+  };
+  const tooLong = new Promise((_resolve, reject) => {
+    setTimeout(reject, filesTimeout, `not done within ${filesTimeout / 1000} seconds`);
+  });
+  try {
+    await Promise.race([copyFiles(), tooLong]);
   } catch (err) {
     problem = String(err);
   }
@@ -90,7 +97,7 @@ async function receive(from, page) {
  * of settings and what went wrong with the files in drafts, if anything. The old address keeps its copy. Only for the
  * time before a page of the app is open: until it is done, no other page of this session can load.
  */
-async function moveSettings(session, from, to) {
+async function moveSettings(session, from, to, filesTimeout = FILES_TIMEOUT_MS) {
   const page = script => new Response(`<!doctype html><meta charset="utf-8"><body><script>${script}</script>`, {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -104,11 +111,12 @@ async function moveSettings(session, from, to) {
   let timer;
   try {
     const moved = win.loadURL(to + PAGE)
-      .then(() => win.webContents.executeJavaScript(`(${receive})(${JSON.stringify(from)}, ${JSON.stringify(PAGE)})`));
-    const tooLong = new Promise((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error(`no answer within ${TIMEOUT_MS / 1000} seconds`)), TIMEOUT_MS);
+      .then(() => win.webContents.executeJavaScript(`(${receive})(...${JSON.stringify([from, PAGE, filesTimeout])})`));
+    const timeout = filesTimeout + 10_000;
+    const noAnswer = new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer within ${timeout / 1000} seconds`)), timeout);
     });
-    return await Promise.race([moved, tooLong]);
+    return await Promise.race([moved, noAnswer]);
   } finally {
     clearTimeout(timer);
     win.destroy();

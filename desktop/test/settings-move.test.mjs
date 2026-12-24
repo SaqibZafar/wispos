@@ -35,7 +35,8 @@ async function fromNode() {
     const { stdout } = await promisify(execFile)(electron, [fileURLToPath(import.meta.url), `--user-data-dir=${profile}`], { timeout: 30_000 });
     const line = stdout.split(/\r?\n/).find(text => text.startsWith(RESULT));
     assert.ok(line, stdout);
-    const { moved, there, stillHere, visitsToTheOtherProgram, movedAgain, thereAfterwards } = JSON.parse(line.slice(RESULT.length));
+    const { moved, there, stillHere, visitsToTheOtherProgram, movedAgain, thereAfterwards, movedWithoutFiles, settingsThere } =
+      JSON.parse(line.slice(RESULT.length));
 
     const everything = { settings: SETTINGS, version: 3, draft: DRAFT, people: [{ name: "Ada", id: 1 }] };
     assert.deepEqual(moved, { count: 2, problem: null });
@@ -44,6 +45,8 @@ async function fromNode() {
     assert.equal(visitsToTheOtherProgram, 0, "whoever uses the old port now is not asked, nor can its page add anything");
     assert.deepEqual(movedAgain, { count: 0, problem: null });
     assert.deepEqual(thereAfterwards, everything, "an address with settings keeps them");
+    assert.deepEqual(movedWithoutFiles, { count: 2, problem: "not done within 0.3 seconds" });
+    assert.deepEqual(settingsThere, SETTINGS, "files that take too long do not hold the settings back");
   });
 }
 
@@ -93,7 +96,21 @@ async function insideElectron() {
     await at(another, fill, [["wispos.command-interface", "older"]], { ...DRAFT, id: "older" });
     const movedAgain = await moveSettings(session.defaultSession, another, next);
     const thereAfterwards = await at(next, read);
-    console.log(RESULT + JSON.stringify({ moved, there, stillHere, visitsToTheOtherProgram, movedAgain, thereAfterwards }));
+
+    // The copy has to wait for whoever has the database open: here for good, as with files that are far too large.
+    const busy = await listen(() => "<!doctype html>");
+    const holder = new BrowserWindow({ show: false });
+    await holder.loadURL(busy);
+    await holder.webContents.executeJavaScript(`(${fill})([], ${JSON.stringify(DRAFT)}).then(() => new Promise(resolve => {
+      const opening = indexedDB.open("drafts");
+      opening.onsuccess = () => { window.held = opening.result; resolve(); };
+    }))`);
+    const movedWithoutFiles = await moveSettings(session.defaultSession, old, busy, 300);
+    holder.destroy();
+    const settingsThere = await at(busy, () => Object.entries(localStorage).sort());
+    console.log(RESULT + JSON.stringify({
+      moved, there, stillHere, visitsToTheOtherProgram, movedAgain, thereAfterwards, movedWithoutFiles, settingsThere,
+    }));
     app.exit(0);
   } catch (err) {
     console.error(err);
