@@ -1,4 +1,4 @@
-import { COMMANDER_PERSONA_NAMES, type CommanderConfirmation, type CommanderExchange } from "@paperclipai/shared";
+import { COMMANDER_PERSONA_NAMES, type CommanderConfirmation, type CommanderExchange, type CommanderPersona } from "@paperclipai/shared";
 import { NOT_FOR_ME } from "./overheard.js";
 
 /** The system prompt: each file under its own name, so that the model can tell the soul from the instructions. */
@@ -56,7 +56,15 @@ function historyLines(exchanges: CommanderExchange[]): string {
   }).join("\n\n");
 }
 
+/** Without this a model introduces itself with the name that it reads in the answers before its own. */
+function takingOver(exchanges: CommanderExchange[], persona: CommanderPersona): string {
+  const other = exchanges.find((exchange) => exchange.persona !== persona);
+  return other ? `. The answers of ${COMMANDER_PERSONA_NAMES[other.persona]} are not yours: you are ${COMMANDER_PERSONA_NAMES[persona]}.` : "";
+}
+
 export interface MessageFrame {
+  /** Who answers. */
+  persona: CommanderPersona;
   now: Date;
   timeZone?: string;
   /** Only in the first message of a session: what was said before it. */
@@ -82,7 +90,9 @@ const ONLY_LOOK = "On words like these you may look things up and stop work, but
 /** One message to the model. Small and in the same order every time, with the operator's words last and marked as theirs. */
 export function messageFrame(frame: MessageFrame): string {
   const blocks: string[] = [];
-  if (frame.history.length) blocks.push(`[What was said before, earlier in this conversation]\n${historyLines(frame.history)}\n[End of what was said before]`);
+  if (frame.history.length) {
+    blocks.push(`[What was said before, earlier in this conversation]\n${historyLines(frame.history)}\n[End of what was said before${takingOver(frame.history, frame.persona)}]`);
+  }
   const header = [`[${spokenTime(frame.now, frame.timeZone)}]`];
   if (frame.onScreen) header.push(`[On screen: ${frame.onScreen}]`);
   if (frame.situation) header.push(`[Situation of all organizations]\n${frame.situation.trim()}`);

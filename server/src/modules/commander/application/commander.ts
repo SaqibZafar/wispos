@@ -577,7 +577,7 @@ export class Commander {
     live.outcomes ??= this.unheard.splice(0);
     session.introduced = true;
     return messageFrame({
-      now: this.ports.now(), history, onScreen: screen, situation: changed, outcomes: live.outcomes,
+      persona: exchange.persona, now: this.ports.now(), history, onScreen: screen, situation: changed, outcomes: live.outcomes,
       words: exchange.question, doubtful: live.doubt !== null, agreed: live.mayChange, carriedOut: live.carriedOut,
     });
   }
