@@ -1,14 +1,14 @@
 // Turns plain words into the British phonemes Kokoro was trained on. The rules
 // for endings, little words and stress follow misaki, Kokoro's own front end
-// (Apache-2.0); data/pronunciation-by-role.json is extracted from its lexicon.
+// (Apache-2.0); pronunciation-by-role.json is extracted from its lexicon.
 import { readFileSync } from "node:fs";
 
-const BY_ROLE = new Map(Object.entries(JSON.parse(readFileSync(new URL("data/pronunciation-by-role.json", import.meta.url), "utf8"))));
+const BY_ROLE = new Map(Object.entries(JSON.parse(readFileSync(new URL("pronunciation-by-role.json", import.meta.url), "utf8"))));
 const set = (text) => new Set(text.split(" "));
 
 /** Names and terms the lexicon lacks or says differently. */
 const OWN_WORDS = new Map(Object.entries({
-  jarvis: "ʤˈɑːvɪs", ultron: "ˈʌltɹɒn", wispos: "wˈɪsp ˌQˈɛs",
+  wisp: "wˈɪsp", ultron: "ˈʌltɹɒn", wispos: "wˈɪsp ˌQˈɛs",
   openai: "ˈQpᵊn ˌAˈI", chatgpt: "ʧˈat ʤˌiːpˌiːtˈiː", github: "ɡˈɪthʌb", deepseek: "dˈiːpsiːk",
   kubernetes: "kˌuːbənˈɛtiːz", postgres: "pˈQstɡɹɛs", postgresql: "pˈQstɡɹɛs kjˌuːˈɛl", mysql: "mˌI ˌɛskjˌuːˈɛl", sqlite: "sˈiːkwᵊl lˌIt",
   redis: "ɹˈɛdɪs", nginx: "ˈɛnʤɪn ˈɛks", oauth: "ˈQɔːθ", vite: "vˈiːt", vitest: "vˈiːtɛst", macos: "mˈak ˌQˈɛs", ios: "ˌIˌQˈɛs",

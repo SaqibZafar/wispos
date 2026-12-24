@@ -1,22 +1,28 @@
 // WispOS desktop: starts the local server from a WispOS checkout and shows the
 // UI in an app window. Quitting the app shuts the server down in order.
-const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell, Menu } = require("electron");
 const { fork, execFileSync } = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const http = require("node:http");
 const { VoiceEngine, serveVoice } = require("./voice/engine.js");
 const { writeAgentShims, withPathFirst } = require("./agent-shims.js");
+const { windowSettings, isFullScreenKey } = require("./window-state.js");
+const { restartLimit, probeHealth, portOwner } = require("./server-watch.js");
 
 const PORT = Number(process.env.PORT || 3100);
 const APP_URL = `http://localhost:${PORT}`;
 const APP_ORIGINS = [APP_URL, `http://127.0.0.1:${PORT}`];
 const STARTUP_TIMEOUT_MS = 6 * 60 * 1000; // first start runs migrations
 const SHUTDOWN_TIMEOUT_MS = 20 * 1000;
+/** A server that is still starting stops once it has started. */
+const STARTING_SHUTDOWN_TIMEOUT_MS = 90 * 1000;
 const MIN_NODE = [24, 11];
 const BACKGROUND = "#111111";
 /** The first moments belong to the window; the voice engine loads after that. */
 const VOICE_DELAY_MS = 1000;
+/** Another one for each start of the app. The page leaves the classic view when it changes (ui/index.html). */
+const START_ID = crypto.randomUUID();
 
 // Electron grants everything to every page. The UI keeps what it uses, and pages
 // embedded in it keep the harmless part. The microphone has its own rule.
@@ -28,11 +34,16 @@ const APP_PERMISSIONS = new Set([
 const EMBEDDED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
 let mainWindow = null;
+/** The main window and the windows its pages opened; the splash is not one of them. */
+const appWindows = new Set();
+let settings = null;
 let splashWindow = null;
 let voice = null;
 let serverProcess = null; // null when attached to a server started elsewhere
+let serverIsReady = false;
 let quitting = false;
-let serverExited = false; // the exit handler already reported it
+let failed = false; // a message about it is open, and its buttons decide what happens next
+const mayRestartServer = restartLimit();
 let logStream = null;
 
 function appRoot() {
@@ -79,24 +90,6 @@ function findNode() {
   return null;
 }
 
-function probeHealth() {
-  return new Promise(resolve => {
-    const req = http.get(`${APP_URL}/api/health`, { timeout: 3000 }, res => {
-      let body = "";
-      res.on("data", chunk => { body += chunk; });
-      res.on("end", () => {
-        try {
-          resolve(res.statusCode === 200 ? JSON.parse(body) : null);
-        } catch {
-          resolve(null);
-        }
-      });
-    });
-    req.on("error", () => resolve(null));
-    req.on("timeout", () => { req.destroy(); resolve(null); });
-  });
-}
-
 function setSplashStatus(text) {
   if (splashWindow && !splashWindow.isDestroyed()) {
     splashWindow.webContents.executeJavaScript(`window.setStatus(${JSON.stringify(text)})`).catch(() => {});
@@ -135,20 +128,104 @@ function limitPermissions(session) {
     isAllowed(permission, origin, details.isMainFrame, [details.mediaType]));
 }
 
+const windowState = (win, fullScreen = win.isFullScreen()) => ({ fullScreen, opensFullScreen: settings.get().opensFullScreen });
+
+function tellWindow(win, fullScreen) {
+  if (!win.isDestroyed()) win.webContents.send("window:state-changed", windowState(win, fullScreen));
+}
+
+/** `window.wisposDesktop.window` in preload.js. Only the app's own pages may use it, as with the voice. */
+function serveWindow() {
+  const appWindowOf = ({ sender, senderFrame }) => {
+    const win = BrowserWindow.fromWebContents(sender);
+    return win && appWindows.has(win) && senderFrame?.parent === null && APP_ORIGINS.includes(senderFrame.origin) ? win : null;
+  };
+  ipcMain.handle("window:state", event => {
+    const win = appWindowOf(event);
+    if (!win) throw new Error("This page may not use the window.");
+    return windowState(win);
+  });
+  ipcMain.on("window:set-full-screen", (event, on) => {
+    const win = appWindowOf(event);
+    if (win && typeof on === "boolean") win.setFullScreen(on);
+  });
+  ipcMain.on("window:set-opens-full-screen", (event, on) => {
+    if (!appWindowOf(event) || typeof on !== "boolean") return;
+    settings.set({ opensFullScreen: on });
+    for (const win of appWindows) tellWindow(win);
+  });
+}
+
+/** What every window of the app gets, the main one and those its pages open. */
+function prepareAppWindow(win) {
+  appWindows.add(win);
+  win.on("closed", () => appWindows.delete(win));
+  const page = win.webContents;
+
+  // Links outside the app open in the default browser.
+  page.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url)) return { action: "allow" };
+    if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  page.on("will-navigate", (event, url) => {
+    if (!isAppUrl(url)) {
+      event.preventDefault();
+      if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
+    }
+  });
+  page.on("did-create-window", prepareAppWindow);
+
+  // A page with unsaved text keeps its window open, and Electron says nothing about it: ask, as a browser does.
+  page.on("will-prevent-unload", event => {
+    const leave = dialog.showMessageBoxSync(win, {
+      type: "question",
+      title: "WispOS",
+      message: "Leave without saving?",
+      detail: "Something you wrote here is not saved yet. It is lost if you leave now.",
+      buttons: ["Stay", "Leave without saving"],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    }) === 1;
+    if (leave) event.preventDefault(); // Electron then ignores the page's objection.
+  });
+
+  // F11 is handled here, before the page sees it: it works whatever has the focus and whatever state the page is in.
+  page.on("before-input-event", (event, input) => {
+    if (!isFullScreenKey(input)) return;
+    event.preventDefault();
+    if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
+  });
+  win.on("enter-full-screen", () => tellWindow(win, true));
+  win.on("leave-full-screen", () => tellWindow(win, false));
+  // A renderer that is gone may not get keys any more; without Windows' title bar the window would have no way out.
+  page.on("render-process-gone", (_event, { reason }) => {
+    if (reason !== "clean-exit" && !win.isDestroyed() && win.isFullScreen()) win.setFullScreen(false);
+  });
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
     minWidth: 900,
     minHeight: 600,
+    // Set here, not after the window shows, so that the small window never flashes first.
+    fullscreen: settings.get().opensFullScreen,
     show: false,
     icon: iconPath(),
     autoHideMenuBar: true,
     title: "WispOS",
     backgroundColor: BACKGROUND,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") },
+    // Windows opened by its pages inherit these, the start id with them.
+    webPreferences: {
+      contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js"),
+      additionalArguments: [`--wispos-start-id=${START_ID}`],
+    },
   });
   limitPermissions(mainWindow.webContents.session);
+  prepareAppWindow(mainWindow);
 
   voice = new VoiceEngine({
     directory: path.join(app.getPath("userData"), "voice-models"),
@@ -156,19 +233,6 @@ function createMainWindow() {
     log,
   });
   serveVoice(voice, mainWindow, APP_ORIGINS);
-
-  // Links outside the app open in the default browser.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAppUrl(url)) return { action: "allow" };
-    if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
-    return { action: "deny" };
-  });
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!isAppUrl(url)) {
-      event.preventDefault();
-      if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
-    }
-  });
 
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
@@ -180,19 +244,42 @@ function createMainWindow() {
 
 async function fail(title, message) {
   log(`ERROR ${title}: ${message}`);
+  // Whoever closes the app has no use for a message about it.
+  if (failed || quitting) return;
+  failed = true;
   if (splashWindow && !splashWindow.isDestroyed()) splashWindow.hide();
   const { response } = await dialog.showMessageBox({
     type: "error",
     title: `WispOS: ${title}`,
     message: title,
     detail: `${message}\n\nLogs: ${logsDir()}`,
-    buttons: ["Quit", "Open logs folder"],
+    buttons: ["Try again", "Quit", "Open logs folder"],
     defaultId: 0,
+    cancelId: 1,
+    noLink: true,
   });
-  if (response === 1) await shell.openPath(logsDir());
+  if (response === 2) await shell.openPath(logsDir());
   quitting = true;
   await stopServer();
+  if (response === 0) app.relaunch();
   app.exit(1);
+}
+
+function serverReady(port) {
+  serverIsReady = true;
+  // The server takes the next free port when its own is taken, but the window would then show the program that has it.
+  if (port !== PORT) {
+    fail(
+      "Another program is in the way",
+      `${portOwner(PORT) ?? "Another program"} uses port ${PORT}, which WispOS needs. ` +
+        "Often it is the development server of another project. Close it, then try again.",
+    );
+    return;
+  }
+  // A page that was reloaded while the server was away shows an error now.
+  for (const win of appWindows) {
+    if (win.webContents.mainFrame.url.startsWith("chrome-error:")) win.webContents.reload();
+  }
 }
 
 function startServer(root, node) {
@@ -210,6 +297,7 @@ function startServer(root, node) {
   } catch (err) {
     log(`could not write the paperclipai command for agents to ${shimDir}: ${err.message}`);
   }
+  serverIsReady = false;
   serverProcess = fork(hostScript, [entry, root], {
     cwd: path.join(root, "server"),
     execPath: node.path,
@@ -231,22 +319,27 @@ function startServer(root, node) {
   serverProcess.stderr.pipe(serverLog, { end: false });
   serverProcess.on("message", message => {
     if (message?.type === "failed") log(`server reported failure: ${message.message}`);
+    if (message?.type === "ready") serverReady(message.port);
   });
   serverProcess.on("exit", (code, signal) => {
     log(`server exited code=${code} signal=${signal}`);
     serverProcess = null;
-    serverExited = true;
-    if (!quitting) {
-      fail("The WispOS server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
+    if (quitting || failed) return;
+    // The open pages wait and go on by themselves once it answers again.
+    if (mainWindow && mayRestartServer()) {
+      log("starting the server again");
+      startServer(root, node);
+      return;
     }
+    fail("The WispOS server stopped", `It exited with code ${code ?? signal}. See server.log for details.`);
   });
 }
 
 async function waitForServer() {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (quitting || serverExited) return false;
-    const health = await probeHealth();
+    if (quitting || failed) return false;
+    const health = await probeHealth(PORT);
     if (health) {
       setSplashStatus(health.status === "ok" ? "Opening WispOS…" : "Finishing startup…");
       if (health.status !== "error") return true;
@@ -266,7 +359,7 @@ function stopServer() {
         execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true });
       } catch {}
       resolve();
-    }, SHUTDOWN_TIMEOUT_MS);
+    }, serverIsReady ? SHUTDOWN_TIMEOUT_MS : STARTING_SHUTDOWN_TIMEOUT_MS);
     child.once("exit", () => {
       clearTimeout(timer);
       resolve();
@@ -283,10 +376,11 @@ async function boot() {
   logStream = fs.createWriteStream(path.join(logsDir(), "desktop.log"), { flags: "a" });
   const root = appRoot();
   log(`starting; app root ${root}`);
+  settings = windowSettings(path.join(app.getPath("userData"), "settings.json"), log);
+  serveWindow();
   createSplash();
 
-  const existing = await probeHealth();
-  if (existing) {
+  if (await probeHealth(PORT)) {
     log("a WispOS server is already running; attaching to it");
     setSplashStatus("Connecting to the running server…");
     createMainWindow();
@@ -314,16 +408,22 @@ async function boot() {
   startServer(root, node);
   if (await waitForServer()) {
     createMainWindow();
-  } else if (!quitting && !serverExited) {
+  } else if (!quitting) {
     fail("The WispOS server did not start", "It did not become ready in time. See server.log for details.");
   }
 }
+
+// The window's address stays localhost, where the interface keeps its settings. localhost can also mean ::1, where the
+// development server of another project may use the same port. The WispOS server listens on 127.0.0.1.
+app.commandLine.appendSwitch("host-resolver-rules", `MAP localhost:${PORT} 127.0.0.1`);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (mainWindow) {
+    // Opened again while it still closes: start once that is done.
+    if (quitting) app.relaunch();
+    else if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }

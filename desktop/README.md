@@ -8,6 +8,13 @@ the UI. Closing the window shuts the server and its embedded PostgreSQL down
 in order. If a WispOS server is already running on port 3100, the app
 connects to that one and leaves it running when you quit.
 
+A server that stops while the app is open, for example because another tool
+ended whatever used its port, is started again up to three times in ten
+minutes, and the open pages go on once it answers. When another program has
+taken port 3100, the app names it and offers to try again. A program that has
+only the port's IPv6 address, as some development servers do, is not in the way:
+the window reaches its own server at 127.0.0.1.
+
 The installer contains only the app shell and the voice engine. The server, UI
 build and database stay in the checkout that the installer was built for
 (recorded in `app-root.json`). The speech models are downloaded on first use.
@@ -38,6 +45,27 @@ Logs are written to `%APPDATA%\WispOS\logs` (`desktop.log`, `server.log`).
 Node.js 24.11+ must be installed; the server runs on the system Node, not on
 Electron's.
 
+## Window
+
+Every start opens the command screen of the last organization, with Wisp or
+Ultron as chosen in Settings → Interface & voice, however the app was left. The
+classic view lasts as long as the app is open: a reload, or another window of
+the same start, keeps it. Each start has its own id (`wisposDesktop.startId`),
+and a script in `ui/index.html` compares it with the last one before the page
+is drawn.
+
+F11 fills the screen with WispOS and brings the window back, in every page and
+view, also while a text field has the focus. The full screen button in the top
+bar of the command view does the same; the classic view has no such button, so
+a short note there says how to leave. Esc never leaves full screen. Full screen
+fills the monitor the window is on, and afterwards the window has its old size
+and place again.
+
+"Open in full screen" in Settings → Interface & voice makes every start open
+that way. The main process keeps it in `%APPDATA%\WispOS\settings.json`
+(`{ "opensFullScreen": true }`); a missing or broken file means a normal
+window. Leaving full screen does not change the setting.
+
 ## Agents
 
 Setup uses the Claude Code and Codex sign-ins that are already on this
@@ -62,8 +90,8 @@ release with `npx`.
 
 ## Voice
 
-The command interface can listen and talk. Both happen on this computer: no
-sound and no text leaves it for that.
+The command interface can listen and talk, as Wisp or Ultron. Both happen on
+this computer: no sound and no text leaves it for that.
 
 | Model | Does | Size | Licence |
 | --- | --- | --- | --- |
@@ -97,9 +125,10 @@ What the page and the engine say to each other is defined in
 `ui/src/features/command/contract.ts`. Sound goes from one to the other directly,
 past the main process.
 
-`npm run voice-check` lets both personas say a sentence and has it recognised
-again, with timings. It fails when something was not understood. It uses the
-installed models (add `-- --install` to download them) and never the microphone.
+`npm run voice-check` lets Wisp and Ultron each say a sentence and has it
+recognised again, with timings. It fails when something was not understood. It
+uses the installed models (add `-- --install` to download them) and never the
+microphone.
 After `npm run dist:dir`, `npm run voice-check -- release/win-unpacked` checks
 the packaged engine. Child processes and native libraries cannot be read from
 `app.asar`, so a new native package has to be added to `asarUnpack` in

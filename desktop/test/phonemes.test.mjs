@@ -62,7 +62,7 @@ const SAID = {
     ["WebSocket, follow-up, changelog", "wˌɛbsˈɒkɪt, fˈɒlQˌʌp, ʧˈAnʤlˌɒɡ"],
   ],
   "names it was taught": [
-    ["Jarvis and Ultron", "ʤˈɑːvɪs and ˈʌltɹɒn"],
+    ["Wisp and Ultron", "wˈɪsp and ˈʌltɹɒn"],
   ],
   "words nobody knows": [
     ["Zylka, café", "<Zylka>, <cafe>"],

@@ -144,8 +144,8 @@ test("starts with in-memory secrets when the .env cannot be written", { timeout:
   assert.ok(!result.stderr.includes(result.seen.jwt) && !result.stderr.includes(result.seen.tool), "secrets must never be logged");
 });
 
-
-test("stops the server when the app dies while the server is still starting", { timeout: 60_000 }, async t => {
+/** A stand-in server that takes a while to start; `leave` is what the app does meanwhile. Returns what the server wrote down. */
+async function leaveWhileStarting(t, leave) {
   const dir = scratch(t);
   const entry = path.join(dir, "slow-server.mjs");
   const log = path.join(dir, "log.txt");
@@ -153,20 +153,38 @@ test("stops the server when the app dies while the server is still starting", { 
 import fs from "node:fs";
 export async function startServer() {
   setInterval(() => {}, 1000); // a real server holds the process open
-  process.send("starting");
-  await new Promise(resolve => setTimeout(resolve, 1500));
-  return { listenPort: 4321, shutdown: async () => fs.writeFileSync(${JSON.stringify(log)}, "stopped") };
+  fs.appendFileSync(${JSON.stringify(log)}, "started ");
+  process.send("starting", () => {});
+  await new Promise(resolve => setTimeout(resolve, 500));
+  // As embedded-postgres does through its exit hook: Node hands it what nobody has taken yet.
+  process.on("message", () => {});
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  return { listenPort: 4321, shutdown: async () => fs.appendFileSync(${JSON.stringify(log)}, "stopped") };
 }
 `);
   const child = fork(hostScript, [entry, root], { cwd: path.join(root, "server"), execArgv: ["--import", "tsx"], env: baseEnv(dir), silent: true });
   t.after(() => child.kill());
   child.stdout.resume();
   child.stderr.resume();
-  child.on("message", message => { if (message === "starting") child.disconnect(); });
+  leave(child);
   const ended = await Promise.race([
     new Promise(resolve => child.on("exit", () => resolve(true))),
     new Promise(resolve => setTimeout(() => resolve(false), 30_000).unref()),
   ]);
   assert.equal(ended, true, "the server must not outlive the app");
-  assert.equal(fs.readFileSync(log, "utf8"), "stopped");
-});
+  return fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
+}
+
+for (const [event, leave] of [
+  ["dies", child => child.disconnect()],
+  ["quits", child => child.send({ type: "shutdown" })],
+]) {
+  test(`stops the server when the app ${event} while the server is still starting`, { timeout: 60_000 }, async t => {
+    const log = await leaveWhileStarting(t, child => child.on("message", message => { if (message === "starting") leave(child); }));
+    assert.equal(log, "started stopped");
+  });
+
+  test(`does not start the server any more when the app ${event} before that`, { timeout: 60_000 }, async t => {
+    assert.equal(await leaveWhileStarting(t, leave), "");
+  });
+}

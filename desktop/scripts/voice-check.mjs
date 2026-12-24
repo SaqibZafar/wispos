@@ -13,7 +13,7 @@ import { app, BrowserWindow } from "electron";
 
 const TIME_LIMIT_MS = 3 * 60_000;
 const SENTENCES = {
-  jarvis: "Good evening, sir. The build finished, and every test has passed.",
+  wisp: "Good evening, sir. The build finished, and every test has passed.",
   ultron: "Three agents are working. One of them needs your approval.",
 };
 /** Of all words said, this many have to be understood. */
@@ -111,7 +111,7 @@ async function converse({ sentences, wantsInstall }) {
   }
 
   events = [];
-  port.postMessage({ type: "speak", id: "long", text: `${sentences.jarvis} `.repeat(6), persona: "jarvis", speed: 1, last: true });
+  port.postMessage({ type: "speak", id: "long", text: `${sentences.wisp} `.repeat(6), persona: "wisp", speed: 1, last: true });
   await eventually(({ type }) => type === "audio");
   const cancelled = performance.now();
   port.postMessage({ type: "cancel-speech" });

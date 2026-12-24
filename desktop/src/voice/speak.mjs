@@ -7,9 +7,9 @@ import { Phonemizer } from "./phonemes.mjs";
 import { Speller } from "./speller.mjs";
 import { finished, readable, sentences } from "./text.mjs";
 
-/** `gain` makes both voices equally loud. bm_lewis hurries by nature; at this `pace` Ultron is a little slower than Jarvis. */
+/** `gain` makes both voices equally loud. bm_lewis hurries by nature; at this `pace` Ultron is a little slower than Wisp. */
 const PERSONAS = {
-  jarvis: { voice: "bm_george", pace: 1, gain: 1.3 },
+  wisp: { voice: "bm_george", pace: 1, gain: 1.3 },
   ultron: { voice: "bm_lewis", pace: 0.85, gain: 1.5 },
 };
 const SPEEDS = [0.5, 2];
@@ -111,7 +111,7 @@ function receive(engine, request) {
   const [ready, rest] = last ? [text, ""] : finished(text);
   reply.waiting = rest;
   for (const sentence of sentences(readable(ready))) {
-    queue.push({ epoch, id, sentence: /[.!?,;:]$/.test(sentence) ? sentence : `${sentence}.`, persona: persona in PERSONAS ? persona : "jarvis", speed });
+    queue.push({ epoch, id, sentence: /[.!?,;:]$/.test(sentence) ? sentence : `${sentence}.`, persona: persona in PERSONAS ? persona : "wisp", speed });
   }
   if (last) queue.push({ epoch, id, done: true });
   void work(engine);
@@ -123,7 +123,7 @@ async function load() {
   const kokoro = await Kokoro.load(directory, device, Object.values(PERSONAS).map(({ voice }) => voice));
   // The first run compiles the graph, and shows whether this graphics card can be trusted with it.
   let loudest = 0;
-  for await (const piece of kokoro.speak(phonemizer.convert("Good evening, sir."), PERSONAS.jarvis.voice, 1)) {
+  for await (const piece of kokoro.speak(phonemizer.convert("Good evening, sir."), PERSONAS.wisp.voice, 1)) {
     for (const sample of piece) loudest = Math.max(loudest, Math.abs(sample));
   }
   if (loudest < 0.05) throw new Error("The voice model stayed silent.");

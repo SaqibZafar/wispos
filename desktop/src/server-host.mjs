@@ -11,6 +11,37 @@ if (!entry || !root) {
   process.exit(2);
 }
 
+let started = null;
+/** The app wants the server to stop, or is gone. It may be, even before this script runs. */
+let unwanted = Boolean(process.send) && !process.connected;
+let stopping = false;
+
+async function stop() {
+  unwanted = true;
+  // What is still starting stops as soon as it has started.
+  if (!started || stopping) return;
+  stopping = true;
+  try {
+    await started.shutdown("SIGTERM");
+  } finally {
+    process.exit(0);
+  }
+}
+
+// Listening comes first: embedded-postgres listens, too, once it is loaded, and
+// Node hands a message that nobody has taken yet to the first one who does.
+process.on("message", message => {
+  if (message?.type === "shutdown") void stop();
+});
+// Parent gone (app crashed or was killed): shut down instead of orphaning.
+process.on("disconnect", () => void stop());
+
+/** Whether to go on starting. Loading modules leaves no time to read what the app has sent, so that comes first. */
+async function isWanted() {
+  await new Promise(resolve => setImmediate(resolve));
+  return !unwanted;
+}
+
 // The CLI's onboarding creates these and the desktop app never runs it. Without
 // the JWT secret agents get no PAPERCLIP_API_KEY and every call is a 401. The
 // CLI's own helpers resolve the same instance .env as the server (same process,
@@ -41,8 +72,9 @@ async function ensureAgentSecrets() {
 }
 
 await ensureAgentSecrets();
+if (!await isWanted()) process.exit(0);
 const { startServer } = await import(pathToFileURL(entry).href);
-let started;
+if (!await isWanted()) process.exit(0);
 try {
   started = await startServer();
   // The app may be gone by now. Without the callback that is an uncaught error, which skips the shutdown below.
@@ -52,22 +84,4 @@ try {
   process.send?.({ type: "failed", message: String(err?.message ?? err) });
   process.exit(1);
 }
-
-let stopping = false;
-async function stop() {
-  if (stopping) return;
-  stopping = true;
-  try {
-    await started.shutdown("SIGTERM");
-  } finally {
-    process.exit(0);
-  }
-}
-
-process.on("message", message => {
-  if (message?.type === "shutdown") void stop();
-});
-// Parent gone (app crashed or was killed): shut down instead of orphaning.
-process.on("disconnect", () => void stop());
-// It may have gone while the server was still starting, before anyone listened.
-if (process.send && !process.connected) void stop();
+if (unwanted) void stop();
