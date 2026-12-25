@@ -43,7 +43,7 @@ export function PaperclipLoading({ className }: { className?: string }) {
       role="status"
       className={cn("flex min-h-dvh w-full items-center justify-center", className)}
     >
-      <AnimatedPaperclipIcon className="h-24 w-24 text-muted-foreground" />
+      <AnimatedPaperclipIcon className="h-14 w-14 text-muted-foreground" />
       <span className="sr-only">Loading…</span>
     </div>
   );
