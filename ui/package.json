@@ -16,12 +16,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:preview": "vite build --config vite.preview.config.mjs",
     "storybook": "storybook dev -p 6006 -c storybook/.storybook",
     "build-storybook": "storybook build -c storybook/.storybook -o storybook-static",
     "preview": "vite preview",
     "typecheck": "node ../scripts/storybook-catalog.mjs && node ../scripts/run-tsc.mjs -b",
-    "clean": "shx rm -rf dist dist-preview storybook-static tsconfig.tsbuildinfo",
+    "clean": "shx rm -rf dist storybook-static tsconfig.tsbuildinfo",
     "prepack": "shx rm -f package.dev.json && shx cp package.json package.dev.json && node ../scripts/generate-ui-package-json.mjs",
     "postpack": "node -e \"const fs=require('fs');if(fs.existsSync('package.dev.json'))fs.renameSync('package.dev.json','package.json')\""
   },

@@ -888,6 +888,7 @@ export type {
   RequestDecisionViewInteraction,
   ConnectionIntentInteraction,
   SuggestRoutineInteraction,
+  RecommendRoutineTemplateInteraction,
   ProposeResponsibilityBarInteraction,
   ProposeAutomationInteraction,
   ProposeDashboardChangesInteraction,
@@ -1253,3 +1254,4 @@ export {
   CONNECTION_GRANT_MEMBER_SUBJECT_TYPES,
 } from "./tool-access.js";
 export * from "./records.js";
+export * from "./routine-templates.js";
