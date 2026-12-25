@@ -1,621 +1,190 @@
 <p align="center">
-  <img src="doc/assets/banner.jpg" alt="WispOS is the app people use to manage AI agents for work." width="720" />
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="doc/assets/wispos/opening-still.webp" />
+    <img src="doc/assets/wispos/opening.webp" width="100%" alt="WispOS. Run companies of AI agents with your voice. Someone asks: “Hey Wisp, what needs me today?” Wisp answers: “One purchase waits for your yes. Everything else is running.”" />
+  </picture>
 </p>
 
 <p align="center">
-  <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
-  <a href="https://docs.paperclip.ing"><strong>Docs</strong></a> &middot;
-  <a href="https://github.com/paperclipai/paperclip"><strong>GitHub</strong></a> &middot;
-  <a href="https://discord.gg/paperclipai"><strong>Discord</strong></a> &middot;
-  <a href="https://x.com/papercliping"><strong>Twitter</strong></a> &middot;
-  <a href="https://paperclip.ing"><strong>Website</strong></a>
+  <a href="#install-on-windows"><strong>Install</strong></a> &nbsp;·&nbsp;
+  <a href="#your-first-minutes"><strong>First minutes</strong></a> &nbsp;·&nbsp;
+  <a href="#keys"><strong>Keys</strong></a> &nbsp;·&nbsp;
+  <a href="#what-leaves-your-pc"><strong>What leaves your PC</strong></a> &nbsp;·&nbsp;
+  <a href="#limits"><strong>Limits</strong></a>
 </p>
+
+# WispOS
+
+WispOS is a Windows app for running companies whose staff are AI agents. You talk to one commander, **Wisp** or **Ultron**, who stands above all your companies. It knows what every agent is doing, hands out the work, and leaves the decisions that are yours to you. It hears and speaks on your own PC.
+
+It is built on [Paperclip](https://github.com/paperclipai/paperclip), the open-source app for managing AI agents. Paperclip runs the companies. WispOS adds the command view, the commander, the voice and the Windows app.
 
 <p align="center">
-  <a href="https://github.com/paperclipai/paperclip/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
-  <a href="https://github.com/paperclipai/paperclip/stargazers"><img src="https://img.shields.io/github/stars/paperclipai/paperclip?style=flat" alt="Stars" /></a>
-  <a href="https://discord.gg/paperclipai"><img src="https://img.shields.io/badge/discord-join-7289da" alt="Discord" /></a>
-  <a href="https://superagent.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=dark&accent=teal&variant=scanned" /><img src="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=light&accent=teal&variant=scanned" alt="Security posture verified by Superagent" /></picture></a>
+  <img src="doc/assets/wispos/wisp.webp" width="100%" alt="The command view: a ball of light in the middle with six agents around it, three of them glowing gold. At the left the overview, the agents and the active tasks. At the right one approval that waits, and the latest activity. Below, a field to type in and a microphone." />
+  <br />
+  <sub>The command view. Acme Studio is made up.</sub>
 </p>
+
+## What it does
+
+- **Shows everything on one screen.** Your agents circle the light in the middle, and the ones at work glow gold. Around it you see what is running, what it costs, what just happened and what needs you.
+- **Listens and answers.** Hold <kbd>Space</kbd> and speak, or turn on hands-free and say “Hey Wisp”. You hear the answer and see it on the screen.
+- **Hands out the work.** Say what you want done. The commander writes the task, picks the agent and gets it started.
+- **Waits for your yes.** Tasks, comments and routines happen at once. Hiring, approving, deleting, spending limits and access wait until you agree.
+- **Has every option.** All pages and settings are in one menu, for the mouse, the keyboard and your voice. The classic view with its lists and charts is one key away.
 
 <p align="center">
-  <a href="https://www.star-history.com/paperclipai/paperclip"><img src="https://api.star-history.com/badge?repo=paperclipai/paperclip" alt="Star History Rank" /></a>
+  <img src="doc/assets/wispos/menu.webp" width="49%" alt="The menu of the command view, with every page and setting in groups." />
+  <img src="doc/assets/wispos/classic.webp" width="49%" alt="The classic view: a light page with agents, figures, charts and lists." />
+  <br />
+  <sub>The menu, and the classic view.</sub>
 </p>
 
-<br/>
+## What you can say
 
-<div align="center">
-  <video src="https://github.com/user-attachments/assets/773bdfb2-6d1e-4e30-8c5f-3487d5b70c8f" width="600" controls></video>
-</div>
+| You say | What happens |
+| --- | --- |
+| “What needs me today?” | You hear which approvals, questions and stuck tasks are waiting, in all your companies. |
+| “Have the newsletter written.” | It writes the task, gives it to the right agent, and the agent starts. |
+| “Hire a translator.” | It prepares the new agent and asks for your yes. |
+| “Stop everything.” | All work stops, and nothing new starts until you say so. |
+| “Open the budgets.” “New task.” “A bit louder.” | Done at once on your PC, without asking the commander. |
+
+You can type all of this as well.
+
+## One commander, two characters
 
 <p align="center">
-  <a href="https://paperclip.ing/waitlist/"><strong>Sign up for the Paperclip Cloud waitlist →</strong></a>
+  <img src="doc/assets/wispos/ultron.webp" width="49%" alt="The command view as Ultron: the same screen in red, with a harder core." />
+  <img src="doc/assets/wispos/commander.webp" width="49%" alt="The commander's page: tabs for its soul, instructions, memory, thinking and conversation, with the text of Wisp's soul open to edit." />
+  <br />
+  <sub>Ultron, and the page where the commander's texts are.</sub>
 </p>
 
-<br/>
+Wisp is calm and precise. Ultron is deep and metallic. Both are British, and both are the same commander: they share one memory and one conversation. You choose between them in **Settings → Interface & voice**.
 
-# WispOS is the app people use to manage AI agents for work.
+The commander is not one of your agents and is in no org chart. Its character, its instructions and its memory are plain texts that you can read and change on its own page. It cannot be deleted, and the original texts can always be restored.
 
-> WispOS is based on the open-source [Paperclip](https://github.com/paperclipai/paperclip) project. Links to docs.paperclip.ing and Paperclip Cloud point to the original project. Command names such as `paperclipai`, `PAPERCLIP_*` settings and the `~/.paperclip` data folder keep their original names.
+It thinks with the Claude Code or Codex account that is signed in on your PC, at one of three levels: quick, balanced or thorough.
 
-Open-source orchestration for teams of AI agents.
+## Install on Windows
 
-**If OpenClaw is an _employee_, WispOS is the _company_.**
+You need:
 
-WispOS is a Node.js server and React UI that orchestrates a team of AI agents to run a business. Bring your own agents, assign goals, and track work and costs from one dashboard. Choose models and harnesses per agent while keeping your team's tasks, skills, permissions, and history in one place.
+- **Windows 11** and an Intel or AMD processor. Windows 10 and Windows on Arm have not been tried.
+- **[Node.js](https://nodejs.org) 24.11** or newer, and **[Git](https://git-scm.com/downloads/win)**.
+- **A Claude or ChatGPT account.** The agents and the commander think with it. If Claude Code or Codex is not signed in on your PC yet, the setup signs it in through your browser.
+- **About 5 GB of free space**, and 1.1 GB more for the voice.
 
-It looks like a task manager. Under the hood: org charts, budgets, governance, goal alignment, and agent coordination.
+A graphics card is not needed. With one, the picture moves more smoothly and the voice answers faster.
 
-**Manage business goals, not pull requests.**
+Open the Command Prompt in the folder where WispOS may live, and run:
 
-|        | Step            | Example                                                            |
-| ------ | --------------- | ------------------------------------------------------------------ |
-| **01** | Define the goal | _"Build the #1 AI note-taking app to $1M MRR."_                    |
-| **02** | Hire the team   | CEO, CTO, engineers, designers, marketers — any bot, any provider. |
-| **03** | Approve and run | Review strategy. Set budgets. Hit go. Monitor from the dashboard.  |
-
-<br/>
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center" rowspan="2"><strong>Works<br/>with</strong></td>
-    <td align="center" valign="top"><img src="doc/assets/logos/openclaw.svg" width="32" height="32" alt="OpenClaw" /><br/><sub>OpenClaw</sub></td>
-    <td align="center" valign="top"><img src="doc/assets/logos/claude.svg" width="32" height="32" alt="Claude Code" /><br/><sub>Claude Code</sub></td>
-    <td align="center" valign="top"><img src="ui/public/brands/codex-color.svg" width="32" height="32" alt="Codex" /><br/><sub>Codex</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/adapters/cursor-dark.svg" /><img src="ui/public/brands/adapters/cursor.svg" width="32" height="32" alt="Cursor and Cursor Cloud" /></picture><br/><sub>Cursor<br/>+ Cloud</sub></td>
-    <td align="center" valign="top"><img src="ui/public/brands/adapters/gemini-color.svg" width="32" height="32" alt="Gemini CLI" /><br/><sub>Gemini CLI</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/opencode-logo-dark-square.svg" /><img src="ui/public/brands/opencode-logo-light-square.svg" width="32" height="32" alt="OpenCode" /></picture><br/><sub>OpenCode</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/adapters/pi-dark.svg" /><img src="ui/public/brands/adapters/pi.svg" width="32" height="32" alt="Pi" /></picture><br/><sub>Pi</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/adapters/hermesagent-dark.svg" /><img src="ui/public/brands/adapters/hermesagent.svg" width="32" height="32" alt="Hermes and Hermes Gateway" /></picture><br/><sub>Hermes<br/>+ Gateway</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/adapters/grok-dark.svg" /><img src="ui/public/brands/adapters/grok.svg" width="32" height="32" alt="Grok Build" /></picture><br/><sub>Grok Build</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/adapters/kimi-color.svg" /><img src="ui/public/brands/adapters/kimi-color-light.svg" width="32" height="32" alt="Kimi Code" /></picture><br/><sub>Kimi Code</sub></td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="ui/public/brands/apps/github-copilot-dark.svg" /><img src="ui/public/brands/apps/github-copilot.svg" width="32" height="32" alt="GitHub Copilot" /></picture><br/><sub>GitHub<br/>Copilot</sub></td>
-    <td align="center" valign="top"><img src="ui/public/brands/apps/antigravity.svg" width="32" height="32" alt="Google Antigravity" /><br/><sub>Google<br/>Antigravity</sub></td>
-  </tr>
-</table>
-
-<em>If it can receive a heartbeat, it's hired.</em>
-
-</div>
-
-Custom processes, HTTP endpoints, and external adapter packages extend the roster. See the [adapter overview](https://docs.paperclip.ing/reference/adapters/overview/) for setup and capabilities.
-
-<br/>
-
-## WispOS is right for you if
-
-- ✅ You want to build **autonomous AI organizations**
-- ✅ You **coordinate many different agents** (OpenClaw, Codex, Claude, Cursor) toward a common goal
-- ✅ You have **20 simultaneous Claude Code terminals** open and lose track of what everyone is doing
-- ✅ You want agents running **autonomously 24/7**, but still want to audit work and chime in when needed
-- ✅ You want to **monitor costs** and enforce budgets
-- ✅ You want a process for managing agents that **feels like using a task manager**
-- ✅ You want to manage your autonomous businesses **from your phone**
-
-<br/>
-
-## The four pillars
-
-Four things have to work for an organization of AI agents to actually produce: the tasks, the org, the training, and the infrastructure. WispOS is built around exactly those four pillars.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png">
-  <img src="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png" alt="The four pillars of WispOS">
-</picture>
-
-| Pillar | Built for | What it covers |
-| --- | --- | --- |
-| **Agentic Task Manager** — Declare intent. Agents work. You verify the output. | Everyone, daily | Tasks, approvals & review gates · proactive agent coworkers · auditable routines & workflows · verify from diffs, screenshots & tests |
-| **Org Chart for Agents** — Roles, permissions & boundaries for humans and agents. | Managers | Mixed human + agent org chart · responsibilities, delegation, specialization · governance: who can do what · scoped secrets & company boundaries · connection permissions & responsible-user identities |
-| **Agent Employee Training** — Design, train & evaluate your AI employees. | Enablers | Skill Studio & shared org-wide skills · evals & saved test runs · active learning loops & quality metrics · performance reviews for agents · saved test inputs · skill version history & restore · reusable team templates |
-| **Agentic OS** — The infrastructure that makes the work run. | IT & platform | Cross-provider runtime: any model, any agent · sandboxing, integrations & MCP servers · SSO, GRC, RBAC & cost controls · data privacy, internal trace collection, compounding data value · personal & shared app connections · run history & opt-in tracing |
-
-<br/>
-
-## Features
-
-<table>
-<tr>
-<td align="center" width="33%">
-<h3>🔌 Bring Your Own Agent</h3>
-Any agent, any runtime, one org chart. If it can receive a heartbeat, it's hired.
-</td>
-<td align="center" width="33%">
-<h3>🎯 Goal Alignment</h3>
-Link tasks and projects to your organization goals. Agents receive the goal context behind their work.
-</td>
-<td align="center" width="33%">
-<h3>💓 Heartbeats</h3>
-Agents wake for assigned work, follow-up messages, or configured schedules. Delegation flows up and down the org chart.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>💰 Cost Control</h3>
-Company, agent, and project <a href="https://docs.paperclip.ing/guides/day-to-day/costs/">budgets</a>. Track reported spend, get threshold alerts, and pause work at configured limits.
-</td>
-<td align="center">
-<h3>🏢 Multi-Organization</h3>
-One deployment, many organizations. Separate tasks, agents, permissions, and activity histories for each.
-</td>
-<td align="center">
-<h3>🎫 Task Threads</h3>
-Keep conversations, plans, blockers, files, and run history attached to the work. Assign tasks to agents or people.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>🛡️ Governance</h3>
-Configure <a href="https://docs.paperclip.ing/guides/day-to-day/approvals/">review and approval stages</a>, approve hires, and pause, reassign, or stop work when needed.
-</td>
-<td align="center">
-<h3>📊 Org Chart</h3>
-Hierarchies, roles, reporting lines. Your agents have a boss, a title, and a job description.
-</td>
-<td align="center">
-<h3>📱 Mobile Ready</h3>
-Monitor and manage your autonomous businesses from anywhere.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>🔗 Apps & Connections</h3>
-<a href="https://docs.paperclip.ing/connectors/">Connect services</a> such as GitHub, Notion, and Railway, or your own MCP server. Set gateway actions to Allowed, Ask first, or Off.
-</td>
-<td align="center">
-<h3>👥 Shared Agents, Personal Accounts</h3>
-Choose <a href="https://docs.paperclip.ing/connectors/access-model/">who can use a connection and which agents can access it</a>. Managed GitHub operations can use the account of the person directing the work.
-</td>
-<td align="center">
-<h3>🧠 Skills & Skill Studio</h3>
-Install or write <a href="https://docs.paperclip.ing/guides/org/skills/">shared skills</a>, test them with saved inputs, inspect results, and restore earlier versions.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>📅 Scheduled Routines</h3>
-Run <a href="https://docs.paperclip.ing/guides/projects-workflow/routines/">recurring work</a> on a schedule or trigger it through an API or webhook. Each run has a task, an owner, and a history.
-</td>
-<td align="center">
-<h3>📎 Artifacts & Feedback</h3>
-Find the <a href="https://docs.paperclip.ing/guides/day-to-day/artifacts/">files and documents agents produce</a>. Preview supported formats and leave comments on specific passages in documents.
-</td>
-<td align="center">
-<h3>📦 Ready-Made Teams</h3>
-Preview and install <a href="https://docs.paperclip.ing/guides/org/team-catalog/">teams</a> with roles, skills, projects, and routines. Choose their runtimes and make the setup your own.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>💬 Agent Chat</h3>
-Talk a goal through with any agent in <a href="https://docs.paperclip.ing/experimental/agent-chat/">Agent Chat</a>, including leadership. The agent clarifies the work, hands execution to linked tasks, and reports results back in the conversation.
-</td>
-<td align="center">
-<h3>🔒 Private Tasks & Projects</h3>
-Keep sensitive work limited to named people and agents. Privacy follows child tasks, and private projects have their own member lists.
-</td>
-<td align="center">
-<h3>🗂️ Databases & Records</h3>
-Give agents structured company state with typed columns, relations, table and board views, and a Markdown page for every record. <em>Experimental.</em>
-</td>
-</tr>
-</table>
-
-**Agent Chat** adds persistent conversations with any agent, including leadership, and hands substantial work off to linked tasks. Experimental chat and email connectors add conversations through configured services such as Slack, Discord, Telegram, and AgentMail. Experimental **Databases & Records** adds structured company tables behind an instance setting.
-
-<br/>
-
-## Problems WispOS solves
-
-| Without WispOS                                                                                                                     | With WispOS                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| ❌ You have 20 Claude Code tabs open and can't track which one does what. On reboot you lose everything.                              | ✅ Tasks are ticket-based, conversations are threaded, sessions persist across reboots.                                                |
-| ❌ You manually gather context from several places to remind your bot what you're actually doing.                                     | ✅ Context flows from the task up through the project and company goals — your agent always knows what to do and why.                  |
-| ❌ Folders of agent configs are disorganized and you're re-inventing task management, communication, and coordination between agents. | ✅ WispOS gives you org charts, ticketing, delegation, and governance out of the box — so you run a company, not a pile of scripts. |
-| ❌ Runaway loops waste hundreds of dollars of tokens and max your quota before you even know what happened.                           | ✅ Spend tracking, budget alerts, and automatic pauses help you control the cost of ongoing work.                                       |
-| ❌ You have recurring jobs (customer support, social, reports) and have to remember to manually kick them off.                        | ✅ Routines create assigned tasks on a schedule, with outputs and run history you can inspect.                                         |
-| ❌ You have an idea, you have to find your repo, fire up Claude Code, keep a tab open, and babysit it.                                | ✅ Add a task in WispOS. Your coding agent works on it until it's done. Management reviews their work.                              |
-
-<br/>
-
-## Why WispOS is special
-
-WispOS handles the hard orchestration details correctly.
-
-|                                   |                                                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Atomic task checkout.**         | A single assignee and execution locks prevent competing runs from claiming the same task.                    |
-| **Persistent work context.**      | Tasks, comments, and documents stay in WispOS. Supporting adapters resume saved sessions across runs.       |
-| **Runtime skill injection.**      | Agents can learn WispOS workflows and project context at runtime, without retraining.                      |
-| **Governance with rollback.**     | Approval gates are enforced, config changes are revisioned, and bad changes can be rolled back safely.        |
-| **Accountable connections.**      | Human access, agent eligibility, and gateway action permissions are separate controls. Approve a call once or save a revocable rule. |
-| **Goal-aware execution.**         | Linked tasks and projects carry goal ancestry so agents see the "why," not just a title.                      |
-| **Portable company templates.**   | Export/import orgs, agents, and skills with secret scrubbing and collision handling.                          |
-| **Organization boundaries.**      | Company-scoped access checks keep each organization's work, agents, and activity separate within one deployment. |
-
-<br/>
-
-## What's Under the Hood
-
-WispOS is a full control plane, not a wrapper. Before you build any of this yourself, know that it already exists:
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                       PAPERCLIP SERVER                       │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │Identity & │  │  Work &   │  │ Heartbeat │  │Governance │  │
-│  │  Access   │  │   Tasks   │  │ Execution │  │& Approvals│  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │ Org Chart │  │Workspaces │  │  Plugins  │  │  Budget   │  │
-│  │ & Agents  │  │ & Runtime │  │           │  │ & Costs   │  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │ Routines  │  │ Secrets & │  │ Activity  │  │  Company  │  │
-│  │& Schedules│  │  Storage  │  │ & Events  │  │Portability│  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-└──────────────────────────────────────────────────────────────┘
-         ▲              ▲              ▲              ▲
-   ┌─────┴─────┐  ┌─────┴─────┐  ┌─────┴─────┐  ┌─────┴─────┐
-   │  Claude   │  │   Codex   │  │   CLI     │  │ HTTP/web  │
-   │   Code    │  │           │  │  agents   │  │   bots    │
-   └───────────┘  └───────────┘  └───────────┘  └───────────┘
-```
-
-### The Systems
-
-<table>
-<tr>
-<td width="50%">
-
-**Identity & Access** — Two deployment modes (trusted local or authenticated), human roles and permissions, agent API keys, short-lived run JWTs, company memberships, and invite flows. Responsible-user attribution follows work through delegation and supported managed connections.
-
-</td>
-<td width="50%">
-
-**Org Chart & Agents** — Agents have roles, titles, reporting lines, permissions, and budgets. Adapter examples match the diagram: Claude Code, Codex, CLI agents such as Cursor, Gemini, Copilot, and Antigravity, HTTP/webhook bots such as OpenClaw, and external adapter plugins. If it can receive a heartbeat, it's hired.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Work & Task System** — Issues carry company/project/goal/parent links, atomic checkout with execution locks, first-class blocker dependencies, comments, documents, attachments, work products, labels, and inbox state. Search across work, review document revisions, and leave anchored feedback.
-
-</td>
-<td>
-
-**Heartbeat Execution** — DB-backed wakeup queue with coalescing, budget checks, workspace resolution, secret injection, skill loading, and adapter invocation. Runs produce logs, usage records, and adapter-specific session state. Bounded recovery handles supported failures and surfaces cases that need human action.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Workspaces & Runtime** — Project repositories and workspaces, optional isolated execution workspaces (git worktrees, operator branches), and runtime services (dev servers, preview URLs). Sandbox providers extend execution beyond the local host; availability depends on the configured environment and adapter.
-
-</td>
-<td>
-
-**Governance & Approvals** — Approval workflows, execution policies with review/approval stages, decision tracking, budget hard-stops, and agent pause/resume/terminate. Configured task reviews govern completion; connection action approvals govern calls through the tool gateway.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Budget & Cost Control** — Token and cost tracking by company, agent, project, goal, issue, provider, and model. Scoped budget policies with warning thresholds and hard stops. Enforcement uses recorded spend; usage reporting and in-flight work can delay a stop.
-
-</td>
-<td>
-
-**Routines & Schedules** — Recurring tasks with cron, webhook, and API triggers. Concurrency and catch-up policies. Each routine execution creates a tracked issue and wakes the assigned agent — no manual kick-offs needed.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**[Plugins](https://docs.paperclip.ing/administration/plugins/)** — Instance-wide plugin system with out-of-process workers, capability-gated host services, job scheduling, tool exposure, and UI contributions. Extend WispOS without forking it.
-
-</td>
-<td>
-
-**Secrets & Storage** — Company secrets and per-person secret values, encrypted credential storage, local or S3-compatible file storage, attachments, and work products. Secret references supply credentials to authorized runs without copying values into ordinary agent configuration.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Activity & Events** — Mutating actions, heartbeat state changes, cost events, approvals, comments, and work products are recorded as durable activity so operators can audit what happened and why.
-
-</td>
-<td>
-
-**[Company Portability](https://docs.paperclip.ing/guides/power/export-import/)** — Preview, export, and import organization packages with agents, skills, and optional projects, routines, tasks, and attachments. Referenced secret values are omitted; review packages before sharing because plain environment values and local paths can remain. Packages share an operating setup; full-instance recovery uses backups.
-
-</td>
-</tr>
-</table>
-
-<br/>
-
-## What WispOS is not
-
-|                              |                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Not just a chatbot.**      | Conversations stay attached to tasks, plans, decisions, and outputs. Agent Chat can hand work off to assigned tasks.    |
-| **Not an agent framework.**  | We don't tell you how to build agents. We tell you how to run a company made of them.                                |
-| **Not just a workflow builder.** | Routines operate within an organization, with roles, goals, budgets, and governance.                  |
-| **Not a prompt manager.**    | Agents bring their own prompts, models, and runtimes. WispOS manages the organization they work in.               |
-| **Not limited to one agent.** | Start with one agent and grow into a team with shared skills, delegation, and review.                                              |
-| **Not only for code review.** | Coding and PR review fit alongside research, operations, content, and other work.                                                  |
-
-<br/>
-
-## Quickstart
-
-Open source. Self-hosted. No WispOS account required. Follow the [guided quickstart](https://docs.paperclip.ing/guides/getting-started/five-minute-path/) to set up your first agent.
-
-### Just ask your agent to install WispOS
-
-Share the [installation guide](https://docs.paperclip.ing/reference/cli/installation/) with your agent.
-
-### Or install it yourself
-
-With **Node.js 24.11 or newer** installed:
-
-```bash
-npx paperclipai@latest onboard --yes
-```
-
-The CLI runs from npm's cache; your instance configuration and data persist locally.
-
-See the [installation guide](https://docs.paperclip.ing/reference/cli/installation/) for managed installs, pinned versions, canary and git-ref installs, updates, rollback, service management, and uninstalling.
-
-For an isolated manual test instance that is already initialized with a CEO
-agent, use `test-drive`. It stays in the foreground, never installs a service
-or creates a first task, and opens the browser only after setup succeeds:
-
-```bash
-ANTHROPIC_API_KEY=... npx paperclipai test-drive
-OPENAI_API_KEY=... npx paperclipai test-drive --harness codex
-OPENROUTER_API_KEY=... npx paperclipai test-drive \
-  --harness opencode \
-  --model openrouter/anthropic/claude-sonnet-4.5
-```
-
-Each run without `--data-dir` gets a unique, retained temporary directory; its
-absolute path is printed at startup. Pass `--data-dir` to reuse one, or
-`--no-browser` to leave the initialized instance unopened. When invoked from a
-linked Git worktree, `test-drive` also enables task execution in that worktree.
-See the [test-drive guide](https://docs.paperclip.ing/reference/cli/test-drive/) for credential and
-reuse behavior.
-
-> **Troubleshooting: private npm registry `.npmrc`**
->
-> If this fails with an `E404` for `paperclipai` (or similar) and you use a private npm registry (for example GitHub Packages) via a global `~/.npmrc`, `npx` may be resolving `paperclipai` against that private registry instead of the public npm registry.
->
-> Diagnostic:
->
-> ```bash
-> npm config get registry
-> ```
->
-> Workaround (cross-platform; force the public npm registry for this command):
->
-> ```bash
-> npx --registry https://registry.npmjs.org paperclipai@latest onboard --yes
-> ```
-
-That quickstart path now defaults to trusted local loopback mode for the fastest first run. To start in authenticated/private mode instead, choose a bind preset explicitly:
-
-```bash
-npx paperclipai@latest onboard --yes --bind lan
-# or:
-npx paperclipai@latest onboard --yes --bind tailnet
-```
-
-If you already have WispOS configured, rerunning `onboard` keeps the existing config in place. Use `npx paperclipai configure` to edit settings.
-
-Or manually:
-
-```bash
-git clone https://github.com/paperclipai/paperclip.git
-cd paperclip
+```bat
+npm install -g pnpm@9.15.4
+git clone --depth 1 https://github.com/SaqibZafar/wispos.git
+cd wispos
 pnpm install
-pnpm dev
+node scripts/agent-preflight.mjs --deps-only
+pnpm --filter @paperclipai/ui build
+cd desktop
+npm install
+npm run dist
 ```
 
-This starts the UI and API at `http://localhost:3100`. An embedded PostgreSQL database is created automatically — no setup required.
+Then open `desktop\release\WispOS Setup <version>.exe`. To try WispOS without installing it, run `npm start` instead of the last line.
 
-> **Requirements:** Node.js 24.11+, pnpm 9.15+
+There is no finished installer to download. Yours is made for the folder you cloned: WispOS runs its server from there, so keep that folder where it is.
 
-Local Claude and Codex subscription sign-in also needs Python 3 and the
-corresponding provider CLI on the WispOS host. The Docker image includes them.
+In PowerShell the same lines work, if it is allowed to run scripts. If it says that running scripts is disabled, use the Command Prompt.
 
-Source development also builds the native WispOS Runner when enabled (the self-hosted default). Install a Rust toolchain, or set `PAPERCLIP_RUNNER_BINARY` to a compatible prebuilt runner.
+## Your first minutes
 
-<br/>
+1. Start WispOS. The first start prepares the database, which can take a few minutes.
+2. Press **Start setup**, name your company and create its first agent.
+3. Open **Settings → Interface & voice** and press **Install** next to the speech engine. Choose Wisp or Ultron on the same page.
+4. Hold <kbd>Space</kbd>, ask “What needs me today?”, and let go.
 
-## FAQ
+## Keys
 
-**Q: Is this project maintained or just slop?**
+| Key | What it does |
+| --- | --- |
+| Hold <kbd>Space</kbd> | Talk. While you are typing, hold <kbd>Ctrl</kbd> <kbd>Space</kbd>. |
+| <kbd>Esc</kbd> | Stop the answer |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | Quick search |
+| <kbd>[</kbd> | Menu |
+| <kbd>C</kbd> | New task |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> | Change between the command view and the classic view |
+| <kbd>F11</kbd> | Full screen |
 
-**A:** WispOS is built on [Paperclip](https://github.com/paperclipai/paperclip), the open-source project maintained by the [Paperclip team](https://paperclip.ing), who have merged [over 7,500 pull requests](https://github.com/paperclipai/paperclip/pulls?q=is%3Apr+is%3Amerged).
+WispOS can also open in full screen every time. That is in **Settings → Interface & voice** too, like hands-free, the volume and the speed of the voice.
 
-<br/>
+## What leaves your PC
 
-**Q: What does a typical setup look like?**
+| Where | What |
+| --- | --- |
+| **Stays here** | The sound of your voice, the database with your companies, the commander's texts and conversation, logs and backups |
+| **Goes to Anthropic or OpenAI** | What the agents and the commander need for thinking, which includes the words you said to them. It goes through your own account. |
+| **Goes to the apps you connect** | What your agents do there. Nothing is connected until you do it. |
+| **Goes to Paperclip Labs** | Anonymous figures on how the app is used, without prompts, task texts or file paths. This is on by default, as in Paperclip. |
+| **Comes from the internet** | The speech models, once, from Hugging Face; news about Paperclip; and what the commander looks up on the web |
 
-**A:** Locally, a single Node.js process manages an embedded Postgres and local file storage. For production, point it at your own Postgres and deploy however you like. Configure projects, agents, and goals — the agents take care of the rest.
+To switch off the figures and the news, run this once and start WispOS again:
 
-For remote access, use authenticated mode with a private-network bind such as Tailscale, or deploy the persistent server with Docker. See [deployment modes](https://docs.paperclip.ing/reference/deploy/deployment-modes/) and the [Docker guide](https://docs.paperclip.ing/reference/deploy/docker/).
+```bat
+setx PAPERCLIP_TELEMETRY_DISABLED 1
+setx PAPERCLIP_ANNOUNCEMENTS_ENABLED false
+```
 
-<br/>
+## Limits
 
-**Q: Can I run multiple companies?**
+- The app is for Windows. While it is open, a browser on the same PC can use WispOS too, at http://localhost:9477, but without the voice.
+- The voice understands and speaks English only.
+- The commander speaks when it is spoken to. When work is done you see it on the screen, but it does not say so by itself.
+- WispOS asks for no password. Other computers cannot reach it, but every program on your PC can.
 
-**A:** Yes. A single deployment can host multiple organizations with company-scoped data and access checks.
+## What comes from Paperclip
 
-<br/>
+Everything about the companies themselves: agents with roles, skills and budgets; tasks, projects, goals and routines; approvals; spending limits that stop the work; a log of every change; connections to other apps. Agents can run on Claude Code, Codex, Cursor, Gemini CLI, Grok Build, Kimi Code, OpenCode, Pi, Hermes or OpenClaw, or on a program of your own.
 
-**Q: How is WispOS different from agents like OpenClaw or Claude Code?**
+[Paperclip's documentation](https://docs.paperclip.ing) explains these parts, and it is right for WispOS as well. Some names are still the original ones: the command `paperclipai`, the settings that begin with `PAPERCLIP_`, and the folder `~/.paperclip`, where your data is.
 
-**A:** WispOS _uses_ those agents. It orchestrates them into a company — with org charts, budgets, goals, governance, and accountability.
+## Update
 
-<br/>
+Close WispOS. Then, in the folder you cloned:
 
-**Q: Why should I use WispOS instead of just pointing my OpenClaw to Asana or Trello?**
+```bat
+git pull
+pnpm install
+node scripts/agent-preflight.mjs --deps-only
+pnpm --filter @paperclipai/ui build
+```
 
-**A:** Agent orchestration has subtleties in how you coordinate who has work checked out, how to maintain sessions, monitoring costs, establishing governance - WispOS does this for you.
-
-(Bring-your-own-ticket-system is on the Roadmap)
-
-<br/>
-
-**Q: Do agents run continuously?**
-
-**A:** Agents wake for assigned work and follow-up messages. Optional timer heartbeats let them check for work periodically; routines create recurring tasks on their own schedules. You can also connect externally running agents such as OpenClaw. A mention alone does not assign work or wake another agent.
-
-<br/>
+Start WispOS again. If something in `desktop/` changed, make and run the installer again too.
 
 ## Development
 
-```bash
-pnpm dev              # Full dev (API + UI, watch mode)
-pnpm dev:once         # Full dev without file watching
-pnpm dev:server       # Server only
-pnpm dev:mobile       # Serve prebuilt UI on :3101 for phones/tablets (proxies /api → :3100)
-pnpm dev:both         # Run `pnpm dev` and `pnpm dev:mobile` together
-pnpm build            # Build all
-pnpm typecheck        # Type checking
-pnpm test             # Cheap default test run (Vitest only)
-pnpm test:watch       # Vitest watch mode
-pnpm test:e2e         # Playwright browser suite
-pnpm db:generate      # Generate DB migration
-pnpm db:migrate       # Apply migrations
+```sh
+pnpm dev        # server and interface with live reload, http://localhost:3100
+pnpm verify     # the tests that your change can affect
+npm test        # in desktop/: the tests of the Windows app
 ```
 
-`pnpm test` does not run Playwright. Browser suites stay separate and are typically run only when working on those flows or in CI.
+The first `pnpm dev` builds a part that is written in Rust, so it also needs [Rust](https://rustup.rs) and Microsoft's C++ build tools. The Windows app does not.
 
-See [doc/DEVELOPING.md](doc/DEVELOPING.md) for the full development guide.
+What WispOS adds is in four folders:
 
-<br/>
+- [`ui/src/features/command`](ui/src/features/command): the command view, with the light, the panels, the menu and the page's side of the voice.
+- [`server/src/modules/commander`](server/src/modules/commander): the commander, how it thinks, what it may do at once and what waits for your yes.
+- [`desktop`](desktop): the Windows app and the speech engine.
+- [`brand`](brand): the sign, one drawing from which every logo and icon is made.
 
-## Roadmap
+Everything else is Paperclip's code, changed as little as possible, so that its newest changes can be taken over regularly. The guides are [`doc/DEVELOPING.md`](doc/DEVELOPING.md) for the server and interface, [`desktop/README.md`](desktop/README.md) for the Windows app, and [`DESIGN.md`](DESIGN.md) for how things should look.
 
-- ✅ Plugin system (e.g. add a knowledge base, custom tracing, queues, etc)
-- ✅ Get OpenClaw / claw-style agent employees
-- ✅ companies.sh - import and export entire organizations
-- ✅ Easy AGENTS.md configurations
-- ✅ Skills Manager, Skill Studio & Skills Store
-- ✅ Scheduled Routines
-- ✅ Better Budgeting
-- ✅ Agent Reviews and Approvals
-- ✅ Multiple Human Users
-- ✅ Private tasks and projects
-- ✅ Cloud / Sandbox agents (e2b, Cloudflare, Daytona, Modal, Novita, boxd, exe.dev, self-hosted Kubernetes)
-- ✅ Artifacts & Work Products
-- ✅ Deep Planning (planning mode, revisioned plans, plan approvals)
-- ✅ Enforced Outcomes (watchdogs, recovery actions, review gates)
-- ✅ MCP Tool Gateway & Apps (governed tool access)
-- ✅ Secrets Manager with per-agent access
-- ✅ Activity log & action attribution
-- ✅ Self-healing runs & automatic recovery
-- ✅ Agent evals & feedback
-- ✅ Connected Apps
-- ✅ Personal & Shared AI Accounts
-- ✅ Shared Agents Use Personal GitHub Identities
-- ✅ Skill Version History & Restore
-- ✅ Document Comments & Revision History
-- ✅ Company-Wide Search
-- ✅ Multi-Model & Multi-Harness Teams
-- 🟡 Memory / Knowledge
-- 🟡 Databases & Records
-- 🟡 Voice calls (Speko)
-- ⚪ MAXIMIZER MODE
-- ⚪ Work Queues
-- ⚪ Self-Organization
-- ⚪ Automatic Organizational Learning
-- ✅ Agent Chat (including CEO Chat)
-- 🟡 Cloud deployments
-- ⚪ Desktop App
-- ⚪ Bring-your-own-ticket-system (Asana / Linear / Jira as on-ramps)
+## Licence
 
-This is the short roadmap preview. See the full roadmap in [ROADMAP.md](ROADMAP.md).
+[MIT](LICENSE). Paperclip is made by [Paperclip Labs](https://paperclip.ing).
 
-<br/>
+The speech models have licences of their own: [Nemotron 3.5 ASR](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) (OpenMDW-1.1), [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) (BSD-2-Clause) and a [model for the pronunciation of unknown words](https://huggingface.co/PeterReid/graphemes_to_phonemes_en_gb) (Apache-2.0).
 
-## Community & Plugins
-
-Find Plugins and more at [awesome-paperclip](https://github.com/gsxdsm/awesome-paperclip)
-
-## Observability
-
-WispOS ships with opt-in OpenTelemetry auto-instrumentation for the server (traces only). It activates when `OTEL_EXPORTER_OTLP_ENDPOINT` is set and supports `grpc`, `http/protobuf`, and `http/json` via the standard `OTEL_EXPORTER_OTLP_PROTOCOL` env var. `@opentelemetry/api` is a normal server dependency; the SDK, auto-instrumentation, and exporter packages are optional peer dependencies — install them only if you want tracing. See [doc/observability.md](doc/observability.md) for install commands and the full env-var reference.
-
-WispOS also ships with opt-in Sentry error monitoring for the server and the browser. Set `SENTRY_DSN_FRONTEND` to activate it for the browser and `SENTRY_DSN_BACKEND` to activate it for the server — each variable is optional, and the legacy `SENTRY_DSN` variable still works as a fallback for either component. The supported server SDK version is `@sentry/node@10.71.0`; it is an optional peer dependency for the server, so install it only if you want error monitoring. The browser SDK, `@sentry/browser`, is pinned to the same exact version. See [doc/observability.md](doc/observability.md#sentry-error-monitoring) for the install command, the privacy settings, and the full default capture set.
-
-## Telemetry
-
-WispOS sends anonymous usage telemetry to Paperclip Labs, the company behind the original project, to help it understand how the product is used and improve it. No personal information, issue content, prompts, file paths, or secrets are ever collected. Private repository references are hashed with a per-install salt before being sent.
-
-Contributors changing emitted telemetry events should follow the [Telemetry Data Contract](packages/shared/src/telemetry/README.md).
-For proposed first-party events that are not in the generated contract yet, follow [Telemetry Workflow](doc/TELEMETRY_WORKFLOW.md).
-
-Telemetry is **enabled by default** and can be disabled with any of the following:
-
-| Method               | How                                                     |
-| -------------------- | ------------------------------------------------------- |
-| Environment variable | `PAPERCLIP_TELEMETRY_DISABLED=1`                        |
-| Standard convention  | `DO_NOT_TRACK=1`                                        |
-| CI environments      | Automatically disabled when `CI=true`                   |
-| Config file          | Set `telemetry.enabled: false` in your WispOS config |
-
-## Contributing
-
-We welcome contributions. See the [contributing guide](CONTRIBUTING.md) for details.
-
-**[We're hiring](https://paperclip.ing/about/#careers)**
-
-<br/>
-
-## Community
-
-- [Discord](https://discord.gg/paperclipai) — Join the community
-- [Twitter / X](https://x.com/papercliping) — Follow updates and announcements
-- [GitHub Issues](https://github.com/paperclipai/paperclip/issues) — bugs and feature requests
-- [GitHub Discussions](https://github.com/paperclipai/paperclip/discussions) — ideas and RFC
-
-<br/>
-
-## License
-
-MIT &copy; 2026 [Paperclip Labs, Inc](https://paperclip.ing)
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=paperclipai%2Fpaperclip&type=date&legend=top-left">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&theme=dark&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" />
-    <img src="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" alt="Star History Chart" />
-  </picture>
-</a>
-
-<br/>
-
----
-
-<p align="center">
-  <sub>Open source under MIT. Built for people who want to get work done, not babysit agents.</sub>
-</p>
+WispOS is an independent project. It does not belong to Paperclip Labs, Anthropic, OpenAI, NVIDIA or Marvel.

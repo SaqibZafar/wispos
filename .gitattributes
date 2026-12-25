@@ -8,3 +8,7 @@
 adapter-plugin.md -text
 
 patches/*.patch whitespace=-space-before-tab
+
+# The front page is WispOS's own: a merge of the parent project keeps ours.
+# Needs `git config merge.ours.driver true` once in every checkout.
+/README.md merge=ours
