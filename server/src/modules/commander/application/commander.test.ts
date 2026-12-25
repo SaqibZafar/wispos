@@ -753,7 +753,7 @@ describe("the operator's word", () => {
     const following = await c.follow(decided.exchange!.id);
     await following.ended;
     expect(lastExchange(following.events)).toMatchObject({ status: "done", answer: "The Website project is gone, sir." });
-    expect((await c.log.find(c.asked.id))!.confirmations[0]!.decision).toBe("agreed");
+    await vi.waitFor(async () => expect((await c.log.find(c.asked.id))!.confirmations[0]!.decision).toBe("agreed"));
     expect((await c.commander.state()).confirmations).toEqual([]);
   });
 
