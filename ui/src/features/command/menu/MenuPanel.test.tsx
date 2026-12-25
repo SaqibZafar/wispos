@@ -12,12 +12,12 @@ const COMPANY = { id: "company-1", name: "Acme", issuePrefix: "ACM" };
 const dialogs = vi.hoisted(() => ({ openNewIssue: vi.fn(), openNewAgent: vi.fn(), openNewProject: vi.fn(), openOnboarding: vi.fn(), setTheme: vi.fn() }));
 const togglePin = vi.hoisted(() => vi.fn());
 
-const FACTS: MenuFacts & { userId: string; togglePin: typeof togglePin; pinError: null } = {
+const FACTS: MenuFacts & { userId: string; togglePin: typeof togglePin; pinError: string | null; retryPins: (() => void) | null } = {
   commander: { name: "Wisp", unsaved: false }, company: COMPANY, companies: [COMPANY], flags: {}, hidden: new Set(), hiddenLoaded: true, hosted: false, signedIn: true,
   counts: { unreadChats: 0, decisions: 0, inbox: 0, failedRuns: 0, approvals: 0, joinRequests: 0, liveRuns: 0 },
   agents: [], projects: [], recentTasks: [], pins: [], pinnedTasks: [], canPin: true,
   pluginSettingsPages: [], systemPlugins: [], profilePath: "/u/me",
-  userId: "user-1", togglePin, pinError: null,
+  userId: "user-1", togglePin, pinError: null, retryPins: null,
 };
 
 vi.mock("./use-menu-facts", () => ({ useMenuFacts: () => FACTS }));
@@ -185,6 +185,21 @@ describe("MenuPanel", () => {
     const pin = container.querySelector<HTMLButtonElement>('button[aria-label="Pin Projects"]')!;
     act(() => pin.click());
     expect(togglePin).toHaveBeenCalledWith("/projects");
+  });
+
+  it("says when the pins could not be read and reads them again on request", () => {
+    const retryPins = vi.fn();
+    Object.assign(FACTS, { pinError: "Couldn’t load pinned items.", retryPins });
+    try {
+      open();
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toContain("Couldn’t load pinned items.");
+      act(() => alert.querySelector("button")!.click());
+      expect(retryPins).toHaveBeenCalledOnce();
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(FACTS, { pinError: null, retryPins: null });
+    }
   });
 
   it("sets the classic view's appearance and stays open", () => {

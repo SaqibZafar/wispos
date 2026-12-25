@@ -41,7 +41,9 @@ const isSandboxProviderOnly = (plugin: PluginRecord) => {
  * query keys, so whatever another page loaded is there at once and the rest
  * fills in as it arrives. Mounted only while the menu is open.
  */
-export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: (key: string) => void; pinError: string | null } {
+export function useMenuFacts(): MenuFacts & {
+  userId: string | null; togglePin: (key: string) => void; pinError: string | null; retryPins: (() => void) | null;
+} {
   const { selectedCompany, companies } = useCompany();
   const company = selectedCompany ?? null;
   const companyId = company?.id ?? null;
@@ -69,7 +71,7 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
   const memberships = useResourceMemberships(companyId);
   const projectsQuery = useQuery({ ...companyProjectsQuery(companyId ?? ""), enabled: companyId !== null });
 
-  const pinned = usePinnedNavigation(userId);
+  const pinned = usePinnedNavigation(companyId, userId);
   const pinnedTaskIds = useMemo(() => {
     if (!companyId) return [];
     const prefix = taskPinKey(companyId, "");
@@ -151,5 +153,6 @@ export function useMenuFacts(): MenuFacts & { userId: string | null; togglePin: 
     userId,
     togglePin: pinned.toggle,
     pinError: pinned.error,
+    retryPins: pinned.retry,
   };
 }

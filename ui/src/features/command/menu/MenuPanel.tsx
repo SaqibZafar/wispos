@@ -330,7 +330,12 @@ export default function MenuPanel({ part, initialQuery, onClose }: { part: MenuP
             </p>
           ) : null}
         </div>
-        {facts.pinError ? <p role="alert" className="cmd-menu-error">{facts.pinError}</p> : null}
+        {facts.pinError ? (
+          <p role="alert" className="cmd-menu-error">
+            {facts.pinError}
+            {facts.retryPins ? <button type="button" onClick={facts.retryPins}>Try again</button> : null}
+          </p>
+        ) : null}
       </div>
     </div>
   );

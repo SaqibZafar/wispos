@@ -256,6 +256,8 @@ function client(scenario: Scenario) {
   queryClient.setQueryData(queryKeys.agents.list(COMPANY_ID), AGENTS);
   queryClient.setQueryData(queryKeys.projects.list(COMPANY_ID, { includeArchived: true }), PROJECTS);
   queryClient.setQueryData(queryKeys.plugins.all, scenario.plugins ? SYSTEM_PLUGINS : []);
+  // Pins are kept on the server; before the first one is saved the list there is null.
+  queryClient.setQueryData(queryKeys.sidebarPreferences.pinnedNavigation(COMPANY_ID, USER_ID), { pins: null, updatedAt: null });
   queryClient.setQueryData(queryKeys.access.currentBoardAccess, { source: "local_implicit", isInstanceAdmin: true, memberships: [] });
   return queryClient;
 }

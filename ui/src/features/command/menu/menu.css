@@ -220,6 +220,7 @@
 .cmd-menu-foot { padding: 12px 8px 0; color: var(--command-ink-muted); font-size: var(--cmd-text-small); }
 .cmd-menu-foot b { color: var(--command-ink); font-weight: 550; }
 .cmd-menu-error { padding: 0 22px 12px; color: var(--command-problem); font-size: var(--cmd-text-small); }
+.cmd-menu-error > button { margin-left: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 @keyframes cmd-menu-open { from { opacity: 0; transform: translateX(-50%) translateY(-6px); } }
 
