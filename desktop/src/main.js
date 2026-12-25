@@ -21,7 +21,7 @@ const SHUTDOWN_TIMEOUT_MS = 20 * 1000;
 /** A server that is still starting stops once it has started. */
 const STARTING_SHUTDOWN_TIMEOUT_MS = 90 * 1000;
 const MIN_NODE = [24, 11];
-const BACKGROUND = "#111111";
+const BACKGROUND = "#070d13"; // the page colour of the command view, and of the start picture
 /** The first moments belong to the window; the voice engine loads after that. */
 const VOICE_DELAY_MS = 1000;
 /** Another one for each start of the app. The page leaves the classic view when it changes (ui/index.html). */
@@ -70,7 +70,7 @@ function log(line) {
 }
 
 function iconPath() {
-  return path.join(__dirname, "icon.png");
+  return path.join(__dirname, "icon.ico");
 }
 
 // System Node runs the server: its native modules are built for Node's ABI,

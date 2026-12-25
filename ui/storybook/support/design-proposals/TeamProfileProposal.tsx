@@ -7,7 +7,7 @@ import {
   Globe,
   Lock,
   MessageSquare,
-  Paperclip,
+  CircleCheck,
   PlayCircle,
   ReceiptText,
   ShieldAlert,
@@ -261,7 +261,7 @@ function ProposalContent({
                 size="sm"
                 onClick={() => setStatusNotice(`Creating a new task for ${agent.name}.`)}
               >
-                <Paperclip className="size-3.5" aria-hidden="true" />
+                <CircleCheck className="size-3.5" aria-hidden="true" />
                 New task
               </Button>
             </div>

@@ -1,5 +1,6 @@
-import { Boxes, Folder, Link2, Paperclip, type LucideIcon } from "lucide-react";
+import { Boxes, Folder, Link2, type LucideIcon } from "lucide-react";
 import { GithubIcon } from "@/components/icons/github-icon";
+import { PaperclipMarkIcon } from "@/components/PaperclipLockup";
 import type { CompanySkillListItem } from "@paperclipai/shared";
 
 export interface AgentSkillSourceMeta {
@@ -104,7 +105,7 @@ export function buildAgentSkillSourceMeta(skill: SourceSkill): AgentSkillSourceM
   }
 
   if (skill.sourceBadge === "paperclip") {
-    return { icon: Paperclip, label: skill.sourceLabel?.trim() || "WispOS managed" };
+    return { icon: PaperclipMarkIcon, label: skill.sourceLabel?.trim() || "WispOS managed" };
   }
 
   if (skill.sourceBadge === "catalog" || skill.sourceType === "catalog") {

@@ -1,20 +1,16 @@
 import type { SVGProps } from "react";
+import { createLucideIcon } from "lucide-react";
+import { WISPOS_LOCKUP, WISPOS_MARK_PATHS, WISPOS_MARK_VIEW_BOX, WISPOS_WORDMARK } from "@paperclipai/shared/wispos-mark";
 
 interface PaperclipLockupProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
   decorative?: boolean;
   title?: string;
 }
 
-const PAPERCLIP_MARK_PATH =
-  "M46.2611 33.6556L34.7307 44.6408C32.7445 46.5331 29.5205 46.5323 27.5303 44.6361C25.5404 42.74 25.54 39.669 27.5261 37.7768L39.0565 26.7916C40.2474 25.657 42.1811 25.6567 43.3752 26.7943C44.5693 27.9319 44.5689 29.7742 43.378 30.9088L31.849 41.8954C31.4528 42.2728 30.8077 42.273 30.4092 41.8933C30.011 41.5136 30.0117 40.8996 30.4078 40.5223L41.9382 29.5371C42.336 29.1581 42.336 28.5437 41.9382 28.1647C41.5404 27.786 40.8954 27.7858 40.4977 28.1647L28.9673 39.1499C27.7742 40.2866 27.7764 42.1295 28.9687 43.2657C30.1613 44.402 32.0963 44.4046 33.2895 43.2678L44.8192 32.2805C46.8068 30.3865 46.8038 27.3159 44.8157 25.4219C42.8275 23.5277 39.6039 23.5253 37.616 25.4192L26.0856 36.4044C23.3024 39.056 23.3058 43.3558 26.0898 46.0085C28.8741 48.6612 33.388 48.6649 36.1712 46.0132L47.7017 35.028C48.0994 34.649 48.0994 34.0346 47.7017 33.6556C47.3039 33.2766 46.6589 33.2766 46.2611 33.6556Z";
-
 /**
- * The full WispOS lockup — the mark plus the WispOS wordmark (rendered as text). The mark comes from the brand asset
- * (`paperclip_lockup_dark_mode alt.svg`). The export is white-filled for dark
- * chrome; here every path fills `currentColor`, so the one geometry follows
- * the theme the way the brand system expects ("one vocabulary, two surfaces").
- * The viewBox is cropped to the artwork's content bounds — the export carries
- * stage padding that would render the lockup at a third of its container.
+ * The full WispOS lockup: the sign with the name beside it. Every part fills
+ * `currentColor`, so the one drawing follows the theme. The name keeps the
+ * parent project's in this file, so that its changes merge without conflicts.
  *
  * Size it with a height class (`h-5 w-auto`); width follows the aspect.
  */
@@ -28,21 +24,20 @@ export function PaperclipLockup({
     <svg
       {...rest}
       className={className}
-      viewBox="22.5 22.5 121 27"
+      viewBox={WISPOS_LOCKUP.viewBox}
       fill="currentColor"
       role={decorative ? undefined : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : title}
       focusable="false"
     >
-      {/* WispOS wordmark */}
-      <text x="53.5" y="44" fontSize="21" fontWeight={600} fontFamily="inherit" textLength="89" lengthAdjust="spacingAndGlyphs">WispOS</text>
-      <path d={PAPERCLIP_MARK_PATH} />
+      {WISPOS_MARK_PATHS.map((d) => <path key={d} d={d} />)}
+      <path transform={WISPOS_LOCKUP.wordmarkTransform} d={WISPOS_WORDMARK.d} />
     </svg>
   );
 }
 
-/** The mark alone, cropped square from the same geometry as the lockup. */
+/** The sign alone. */
 export function PaperclipMark({
   decorative = false,
   title = "WispOS",
@@ -53,14 +48,20 @@ export function PaperclipMark({
     <svg
       {...rest}
       className={className}
-      viewBox="22.5 22.5 26.5 26.5"
+      viewBox={WISPOS_MARK_VIEW_BOX}
       fill="currentColor"
       role={decorative ? undefined : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : title}
       focusable="false"
     >
-      <path d={PAPERCLIP_MARK_PATH} />
+      {WISPOS_MARK_PATHS.map((d) => <path key={d} d={d} />)}
     </svg>
   );
 }
+
+/** The sign for places that take an icon from the icon set; the text beside it says the name. */
+export const PaperclipMarkIcon = createLucideIcon(
+  "WispOSSign",
+  WISPOS_MARK_PATHS.map((d) => ["path", { d, key: d, fill: "currentColor", stroke: "none" }]),
+);

@@ -59,29 +59,29 @@ function classifyRoute(pathname: string): {
 
   if (first === "chat-identity" && second === "confirm") {
     return {
-      title: "Confirm your chat identity — Paperclip",
-      description: "Link your chat account to Paperclip to work with your agents.",
+      title: "Confirm your chat identity — WispOS",
+      description: "Link your chat account to WispOS to work with your agents.",
       canonicalPath: "/chat-identity/confirm",
     };
   }
   if (first === "invite") {
     return {
-      title: "You’re invited to Paperclip",
-      description: "Accept your invitation and join your Paperclip workspace.",
+      title: "You’re invited to WispOS",
+      description: "Accept your invitation and join your WispOS workspace.",
       canonicalPath: "/invite",
     };
   }
   if (first === "issues" || second === "issues") {
     return {
-      title: "Open task in Paperclip",
-      description: "Review task details, progress, and agent updates in Paperclip.",
+      title: "Open task in WispOS",
+      description: "Review task details, progress, and agent updates in WispOS.",
       canonicalPath: "/issues",
     };
   }
   if (first === "approvals" || second === "approvals") {
     return {
-      title: "Review approval in Paperclip",
-      description: "Approve or decline this agent action in Paperclip.",
+      title: "Review approval in WispOS",
+      description: "Approve or decline this agent action in WispOS.",
       canonicalPath: "/approvals",
     };
   }
@@ -92,13 +92,13 @@ function classifyRoute(pathname: string): {
     second === "apps"
   ) {
     return {
-      title: "Connect app in Paperclip",
-      description: "Review and authorize this app connection in Paperclip.",
+      title: "Connect app in WispOS",
+      description: "Review and authorize this app connection in WispOS.",
       canonicalPath: "/connections",
     };
   }
   return {
-    title: "Paperclip",
+    title: "WispOS",
     description: "Control plane for AI-agent companies.",
     canonicalPath: "/",
   };
@@ -122,7 +122,7 @@ export function resolveRouteOpenGraph(
 export function renderOpenGraphMetaTags(meta: RouteOpenGraphMetadata): string {
   const tags = [
     '<meta property="og:type" content="website" />',
-    '<meta property="og:site_name" content="Paperclip" />',
+    '<meta property="og:site_name" content="WispOS" />',
     `<meta property="og:title" content="${escapeHtmlAttribute(meta.title)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttribute(meta.description)}" />`,
     `<meta property="og:image" content="${escapeHtmlAttribute(meta.imageUrl)}" />`,

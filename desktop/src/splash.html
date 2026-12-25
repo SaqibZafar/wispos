@@ -5,24 +5,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
 <title>WispOS</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; color: #eee;
+  html, body { margin: 0; height: 100%; background: #070d13; overflow: hidden;
     font-family: "Segoe UI", system-ui, sans-serif; -webkit-app-region: drag; user-select: none; }
-  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
-  img { width: 64px; height: 64px; }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  p { margin: 0; font-size: 13px; color: #aaa; }
-  .bar { width: 180px; height: 3px; background: #2a2a2a; border-radius: 2px; overflow: hidden; }
-  .bar::after { content: ""; display: block; width: 40%; height: 100%; background: #e5e5e5;
-    animation: slide 1.2s ease-in-out infinite; }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .5; } }
+  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  img { width: 252px; height: 180px; }
+  p { margin: 0; font-size: 13px; color: #8ba3b1; }
 </style>
 </head>
 <body>
 <main>
-  <img src="icon.png" alt="">
-  <h1>WispOS</h1>
-  <div class="bar"></div>
+  <!-- The sign in motion and the name, drawn by brand/build.mjs. -->
+  <img src="start.svg" alt="WispOS">
   <p id="status">Starting…</p>
 </main>
 <script>

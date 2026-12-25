@@ -1,7 +1,7 @@
 {
   "name": "wispos-desktop",
   "productName": "WispOS",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "engines": {
     "node": ">=24.11.0"
@@ -42,7 +42,7 @@
     "npmRebuild": false,
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

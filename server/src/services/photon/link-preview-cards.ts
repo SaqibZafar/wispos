@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import type { Db } from "@paperclipai/db";
 import { agents, approvals, chatSdkState, issues } from "@paperclipai/db";
+import { WISPOS_LOCKUP, WISPOS_MARK_PATHS, WISPOS_WORDMARK } from "@paperclipai/shared/wispos-mark";
 import {
   approvalReadSqlCondition,
   issueReadSqlCondition,
@@ -210,8 +211,8 @@ export async function mintPhotonLinkPreviewUrl(
       schema: 1,
       kind: "issue",
       eyebrow: issue.identifier ?? "Task",
-      title: truncateText(issue.title || "Open task in Paperclip", 120),
-      subtitle: assigneeName ? `Assigned to ${truncateText(assigneeName, 40)}` : "Paperclip task",
+      title: truncateText(issue.title || "Open task in WispOS", 120),
+      subtitle: assigneeName ? `Assigned to ${truncateText(assigneeName, 40)}` : "WispOS task",
       status: statusLabel,
       destinationPath: target.destinationPath,
       previewExpiresAt,
@@ -263,7 +264,7 @@ export async function mintPhotonLinkPreviewUrl(
       title: truncateText(formatApprovalTitle(approval.type), 120),
       subtitle: requesterName
         ? `Requested by ${truncateText(requesterName, 40)}`
-        : "Paperclip approval",
+        : "WispOS approval",
       status: formatStatusLabel(approval.status),
       destinationPath: target.destinationPath,
       previewExpiresAt,
@@ -340,7 +341,7 @@ function escapeXml(value: string): string {
 
 function wrapTitleLines(title: string, maxCharsPerLine = 28, maxLines = 2): string[] {
   const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return ["Paperclip"];
+  if (words.length === 0) return ["WispOS"];
   const lines: string[] = [];
   let current = "";
   for (let i = 0; i < words.length; i++) {
@@ -409,10 +410,10 @@ export function renderLinkPreviewCardSvg(card: PhotonLinkPreviewCardRecord): str
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
   <rect x="44" y="44" width="1112" height="542" rx="32" fill="none" stroke="#27272a" stroke-width="2"/>
-  <g transform="translate(94, 96) scale(1.9)">
-    <path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(92, 96) scale(2)" fill="#e4e4e7">
+    <path fill="#6fdcff" d="${WISPOS_MARK_PATHS.join("")}"/>
+    <path transform="${WISPOS_LOCKUP.wordmarkTransform}" d="${WISPOS_WORDMARK.d}"/>
   </g>
-  <text x="156" y="131" fill="#e4e4e7" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', sans-serif" font-size="30" font-weight="600" letter-spacing="-0.4">Paperclip</text>
   <rect x="${pillX}" y="94" width="${pillWidth}" height="52" rx="26" fill="#27272a" stroke="#3f3f46" stroke-width="1.5"/>
   <circle cx="${pillX + 30}" cy="120" r="7" fill="${dotColor}"/>
   <text x="${pillX + 52}" y="129" fill="#f4f4f5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', sans-serif" font-size="24" font-weight="500">${escapeXml(statusText)}</text>
@@ -449,7 +450,7 @@ export function renderLinkPreviewHtml(
     <meta name="robots" content="noindex, nofollow" />
     <title>${escapeXml(ogTitle)}</title>
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Paperclip" />
+    <meta property="og:site_name" content="WispOS" />
     <meta property="og:title" content="${escapeXml(ogTitle)}" />
     <meta property="og:description" content="${escapeXml(ogDescription)}" />
     <meta property="og:image" content="${escapeXml(imageUrl)}" />
@@ -461,7 +462,7 @@ export function renderLinkPreviewHtml(
     <script>window.location.replace(${jsDest});</script>
   </head>
   <body style="background:#18181b;color:#fafafa;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;">
-    <a href="${escapedDest}" style="color:#fafafa;font-size:16px;">Open in Paperclip</a>
+    <a href="${escapedDest}" style="color:#fafafa;font-size:16px;">Open in WispOS</a>
   </body>
 </html>`;
 }

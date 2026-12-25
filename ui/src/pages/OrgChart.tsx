@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "../components/EmptyState";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, isQueryViewSettled, useQueryView } from "../components/QueryView";
-import { BrainCircuit, Download, Network, Upload, Layers, Paperclip } from "lucide-react";
+import { BrainCircuit, CircleCheck, Download, Network, Upload, Layers } from "lucide-react";
 import { commanderPath } from "@/features/command/commander/path";
 import "./org-chart/commander-card.css";
 import { AGENT_ROLE_LABELS, type Agent } from "@paperclipai/shared";
@@ -769,7 +769,7 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
                     title: `${simulateTasks ? "Simulated task" : task.identifier ?? "Task"} · ${task.title} · Working: ${task.agentIds.map(id => agentMap.get(id)?.name ?? "Agent").join(", ")}`,
                     className: "org-task-label absolute flex items-center gap-1.5 rounded px-2 text-xs text-muted-foreground no-underline hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                     style: { left: taskStartX + index * (taskWidth + taskGap), width: taskWidth, height: geometry.taskHeight },
-                    children: <><Paperclip className="size-3 shrink-0" /><span className={cn("truncate", ANALYTICS_WORK_CONTENT_CLASS)}>{task.title}</span></>,
+                    children: <><CircleCheck className="size-3 shrink-0" /><span className={cn("truncate", ANALYTICS_WORK_CONTENT_CLASS)}>{task.title}</span></>,
                   };
                   return simulateTasks ? <span key={task.id} {...labelProps} /> : <Link key={task.id} to={`/issues/${task.identifier ?? task.id}`} {...labelProps} />;
                 })}

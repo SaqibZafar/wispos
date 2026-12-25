@@ -6632,7 +6632,7 @@ html:where(:not([data-ui-refresh])):not(.dark) .coordinator-sidebar {
   inline-size: var(--sz-200px);
   block-size: var(--sz-200px);
   background: var(--muted);
-  mask: url("/favicon.svg") center / contain no-repeat;
+  mask: url("/wispos-sign.svg") center / contain no-repeat;
 }
 /* Let a page-level empty state take the space left by its own toolbar and labels. */
 #main-content:has(> .empty-state, > .empty-state-page, > :only-child > .empty-state),

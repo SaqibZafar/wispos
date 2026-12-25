@@ -359,15 +359,15 @@ describe("Tier 2A route-aware Open Graph metadata", () => {
 
   it("returns privacy-safe branded OG metadata per route without leaking IDs or tokens", () => {
     expect(resolveRouteOpenGraph("/PAP/issues/PAP-8997", origin)).toEqual({
-      title: "Open task in Paperclip",
-      description: "Review task details, progress, and agent updates in Paperclip.",
+      title: "Open task in WispOS",
+      description: "Review task details, progress, and agent updates in WispOS.",
       imageUrl: `${origin}/og-card.png`,
       canonicalUrl: `${origin}/issues`,
     });
 
     expect(resolveRouteOpenGraph("/PAP/approvals/apr-secret-id", origin)).toEqual({
-      title: "Review approval in Paperclip",
-      description: "Approve or decline this agent action in Paperclip.",
+      title: "Review approval in WispOS",
+      description: "Approve or decline this agent action in WispOS.",
       imageUrl: `${origin}/og-card.png`,
       canonicalUrl: `${origin}/approvals`,
     });
@@ -376,21 +376,21 @@ describe("Tier 2A route-aware Open Graph metadata", () => {
       "/chat-identity/confirm?token=super-secret-token",
       origin,
     );
-    expect(confirm.title).toBe("Confirm your chat identity — Paperclip");
+    expect(confirm.title).toBe("Confirm your chat identity — WispOS");
     expect(confirm.canonicalUrl).toBe(`${origin}/chat-identity/confirm`);
     expect(JSON.stringify(confirm)).not.toContain("super-secret-token");
 
     const invite = resolveRouteOpenGraph("/invite/secret-invite-code", origin);
-    expect(invite.title).toBe("You’re invited to Paperclip");
+    expect(invite.title).toBe("You’re invited to WispOS");
     expect(invite.canonicalUrl).toBe(`${origin}/invite`);
     expect(JSON.stringify(invite)).not.toContain("secret-invite-code");
 
     expect(resolveRouteOpenGraph("/PAP/connections/github", origin).title).toBe(
-      "Connect app in Paperclip",
+      "Connect app in WispOS",
     );
 
     expect(resolveRouteOpenGraph("/", null)).toEqual({
-      title: "Paperclip",
+      title: "WispOS",
       description: "Control plane for AI-agent companies.",
       imageUrl: "/og-card.png",
       canonicalUrl: null,
@@ -413,7 +413,7 @@ describe("Tier 2A route-aware Open Graph metadata", () => {
     const indexHtml = fs.readFileSync(path.join(uiDir, "index.html"), "utf8");
     const rendered = applyRouteOpenGraph(indexHtml, "/PAP/issues/PAP-8997", origin);
 
-    expect(rendered).toContain('<meta property="og:title" content="Open task in Paperclip" />');
+    expect(rendered).toContain('<meta property="og:title" content="Open task in WispOS" />');
     expect(rendered).toContain(
       `<meta property="og:image" content="${origin}/og-card.png" />`,
     );

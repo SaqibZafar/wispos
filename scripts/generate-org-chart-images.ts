@@ -13,6 +13,7 @@
 import { chromium } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { WISPOS_MARK_PATHS, WISPOS_MARK_VIEW_BOX } from "../packages/shared/src/wispos-mark.js";
 
 // ── Org data (same as index.html) ──────────────────────────────
 
@@ -271,7 +272,7 @@ body { background: #18181b; }
   text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500;
 }
 .watermark { color: rgba(255,255,255,0.25); }
-.watermark svg { stroke: rgba(255,255,255,0.25); }
+.watermark svg { fill: rgba(255,255,255,0.25); }
 `,
     renderCard: (node, isOg) => {
       const icon =
@@ -322,7 +323,7 @@ body { background: #0f0c29; }
   text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500;
 }
 .watermark { color: rgba(255,255,255,0.2); }
-.watermark svg { stroke: rgba(255,255,255,0.2); }
+.watermark svg { fill: rgba(255,255,255,0.2); }
 `,
     renderCard: (node, isOg) => {
       const icon =
@@ -364,7 +365,7 @@ body { background: #0c0c0e; }
   text-transform: uppercase; letter-spacing: 0.07em; font-weight: 500;
 }
 .watermark { color: rgba(99,102,241,0.3); }
-.watermark svg { stroke: rgba(99,102,241,0.3); }
+.watermark svg { fill: rgba(99,102,241,0.3); }
 `,
     renderCard: (node, isOg) => {
       const cls = node.tag === "ceo" ? " chief" : "";
@@ -416,7 +417,7 @@ body { background: #fafaf9; }
   font-size: 11px; color: #78716c; font-weight: 500;
 }
 .watermark { color: rgba(0,0,0,0.25); }
-.watermark svg { stroke: rgba(0,0,0,0.25); }
+.watermark svg { fill: rgba(0,0,0,0.25); }
 `,
     renderCard: (node, isOg) => {
       const icons: Record<string, string> = {
@@ -485,7 +486,7 @@ body { background: #0d1117; }
   font-size: 10px; color: #8b949e; letter-spacing: 0.02em;
 }
 .watermark { color: rgba(139,148,158,0.3); font-family: 'JetBrains Mono', monospace; }
-.watermark svg { stroke: rgba(139,148,158,0.3); }
+.watermark svg { fill: rgba(139,148,158,0.3); }
 `,
     renderCard: (node, isOg) => {
       const schemaRoles: Record<string, string> = {
@@ -539,11 +540,11 @@ function renderTree(
   return `<div class="org-tree${compact}">${renderNode(orgData, style, isOg)}</div>`;
 }
 
-const PAPERCLIP_WATERMARK = `<div class="watermark">
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m18 4-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>
+const WISPOS_WATERMARK = `<div class="watermark">
+  <svg width="14" height="14" viewBox="${WISPOS_MARK_VIEW_BOX}">
+    <path d="${WISPOS_MARK_PATHS.join("")}"/>
   </svg>
-  Paperclip
+  WispOS
 </div>`;
 
 function buildHtml(
@@ -559,7 +560,7 @@ function buildHtml(
 </head><body>
 <div style="position:relative;display:inline-block;">
 ${tree}
-${PAPERCLIP_WATERMARK}
+${WISPOS_WATERMARK}
 </div>
 </body></html>`;
 }

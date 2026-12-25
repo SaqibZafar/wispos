@@ -9,7 +9,7 @@ import { resolveConfiguredPublicOrigin } from "../open-graph.js";
 import { buildStandaloneHtmlContentSecurityPolicy } from "../ui-content-security-policy.js";
 
 const NOT_FOUND_PREVIEW_HTML =
-  '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="robots" content="noindex, nofollow" /><title>Paperclip</title></head><body><a href="/">Open Paperclip</a></body></html>';
+  '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="robots" content="noindex, nofollow" /><title>WispOS</title></head><body><a href="/">Open WispOS</a></body></html>';
 
 export function photonLinkPreviewRoutes(
   db: Db,
