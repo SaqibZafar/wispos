@@ -477,11 +477,34 @@ describe("talk in the room", () => {
   it("leaves nothing of them either when it had to look something up to know", async () => {
     await askedForWord();
     await overhear("Is Ada still coming to dinner?");
-    server.step({ id: "s1", label: "Looking at Ada", status: "running" });
+    server.step({ id: "s1", label: "Looking at Ada", status: "running", looksUp: true });
     await settle();
+    expect(wisp.look).toContain(lastLine());
     await end({ status: "overheard" });
     expect(lines().slice(-1)).toEqual(["< Shall I delete the project Website in Acme?"]);
     expect(view()).toMatchObject({ confirmations: [confirmation()], activity: null, working: false });
+  });
+
+  it("says a word once it looks something up for them, and does not take its own voice for the operator's", async () => {
+    await inConversation();
+    const before = spoken().length;
+    await overhear("And how is Globex doing?");
+    await wait(3_000);
+    expect(spoken()).toHaveLength(before);
+    server.step({ id: "s1", label: "Reading the tasks of Globex", status: "running", looksUp: true });
+    await settle();
+    const word = lastLine()!;
+    expect(wisp.look).toContain(word);
+    startTalking();
+    await settle();
+    expect(view().phase).toBe("speaking");
+    await overhear(word);
+    expect(server.asked).toHaveLength(2);
+    hearEverything();
+    await write("Globex has two open tasks.");
+    await end();
+    expect(spoken().slice(before)).toEqual([word, "Globex has two open tasks."]);
+    expect(lines().slice(-2)).toEqual(["> And how is Globex doing?", "< Globex has two open tasks."]);
   });
 
   it("says why there is no answer, but does not listen on for more talk", async () => {
@@ -573,6 +596,58 @@ describe("the commander's answers", () => {
     await wait(5_000);
     expect(spoken().slice(2)).toEqual([]);
     expect(lastLine()).toBe("The second memo");
+  });
+
+  it("says a word as soon as it starts to look something up, and only one", async () => {
+    updateCommandPreferences({ persona: "ultron" });
+    assistant.configure();
+    await ask("What needs me?");
+    await wait(900);
+    expect(spoken()).toEqual([]);
+    server.step({ id: "s1", label: "Looking at what waits for you", status: "running", looksUp: true });
+    await settle();
+    const word = lastLine()!;
+    expect(ultron.look).toContain(word);
+    expect(link.sent.filter((request) => request.type === "speak")).toEqual([expect.objectContaining({ text: word, persona: "ultron" })]);
+    hearEverything();
+    server.step({ id: "s1", label: "Looking at what waits for you", status: "done", looksUp: true });
+    server.step({ id: "s2", label: "Reading the task ACM-1", status: "running", looksUp: true });
+    await wait(5_000);
+    expect(spoken()).toEqual([word]);
+    expect(view()).toMatchObject({ phase: "thinking", activity: "Reading the task ACM-1" });
+    await write("Two tasks need you.");
+    await end();
+    expect(spoken()).toEqual([word, "Two tasks need you."]);
+    expect(lines()).toEqual(["> What needs me?", "< Two tasks need you."]);
+  });
+
+  it("announces only a lookup at once, and never one behind words that are being said", async () => {
+    await ask("Pause Ada");
+    server.step({ id: "s1", label: "Pausing Ada", status: "running" });
+    await wait(2_000);
+    expect(spoken()).toEqual([]);
+    await wait(500);
+    expect(wisp.acknowledge).toContain(lastLine());
+    // The word was said already.
+    server.step({ id: "s2", label: "Looking at Ada", status: "running", looksUp: true });
+    await write("Ada is paused.");
+    await end();
+    expect(spoken().slice(1)).toEqual(["Ada is paused."]);
+
+    await ask("How is Acme doing?");
+    const first = server.latest;
+    await ask("And how is Globex doing?");
+    const before = spoken().length;
+    server.write("Acme is fine. Nobody is", first);
+    await settle();
+    server.step({ id: "s3", label: "Reading the spending of Globex", status: "running", looksUp: true });
+    await settle();
+    expect(spoken().slice(before)).toEqual(["Acme is fine."]);
+    // An answer that has begun needs no word either.
+    hearEverything();
+    server.step({ id: "s4", label: "Reading the spending of Acme", status: "running", looksUp: true }, first);
+    await settle();
+    expect(spoken().slice(before)).toEqual(["Acme is fine."]);
   });
 
   it("shows what it is doing while it works", async () => {

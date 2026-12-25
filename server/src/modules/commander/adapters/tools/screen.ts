@@ -26,6 +26,7 @@ export const screenTools: CommanderTool[] = [{
     name: z.string().max(300).optional().describe("For task, agent, chat, project and goal: which one, by key or name."),
     organization: z.string().max(200).optional().describe("Whose page. When the operator does not say, the organization on screen."),
   }).strict(),
+  looksUp: () => false,
   label: (args) => `Opening ${text(args.name) ?? String(args.page ?? "the page")}`,
   async run(args, { api, show }) {
     const look = directory(api);

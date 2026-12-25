@@ -63,15 +63,24 @@ exchange that is over gives that one final line. The headers
 `Cache-Control: no-store, no-transform` and `X-Accel-Buffering: no` keep
 compression and proxies from holding lines back.
 
+A step that only looks something up has `looksUp`: a tool that changes nothing,
+`call_operation` with a `GET`, or the engine's own web search. At the first one
+the page says a short word such as "Let me look.", unless the answer has begun
+or something else is being said. Without a lookup a request gets such a word
+only when nothing of the answer has appeared after 2.5 s. There is one word per
+request.
+
 Hands-free, the microphone waits 8 s after a spoken answer, so that the operator
 can go on without the name. What it hears then may just as well be talk in the
 room, so the page sends it with `named: false`, and the engine is told to answer
 `[not for me]` when the words were not for it (`domain/overheard.ts`). Until its
 answer shows that they were, or something it opens, stops or puts before the
 operator, its text is held back, no waiting confirmation lapses and nothing is
-written to the log. Words that were not for it end the exchange as `overheard`,
-and the page takes them off the screen again. After a typed question the
-microphone waits only when the answer asks something back.
+written to the log. A lookup is no such sign, but the engine is told to use no
+tool for words that were not for it, so the page says its word at one here, too.
+It says none after 2.5 s. Words that were not for it end the exchange as
+`overheard`, and the page takes them off the screen again. After a typed
+question the microphone waits only when the answer asks something back.
 
 Such words change nothing by themselves. The tools of that exchange read
 everything and stop work, but refuse any other change, so the commander asks

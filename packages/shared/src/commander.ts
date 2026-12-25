@@ -116,6 +116,8 @@ export interface CommanderStep {
   id: string;
   label: string;
   status: "running" | "done" | "failed";
+  /** It only looks something up, which the page says aloud. Missing in conversations from before this was noted. */
+  looksUp?: boolean;
 }
 
 /** `lapsed`: the conversation went on without an answer, so the action was dropped. */

@@ -55,7 +55,7 @@ export function operationTools(openApi: () => unknown): CommanderTool[] {
       },
     },
     {
-      name: "call_operation", readOnly: false,
+      name: "call_operation", readOnly: false, looksUp: (args) => /^\s*GET\s/i.test(String(args.operation)),
       description: "Carry out an operation that find_operation gave. Path and query parameters go in parameters, by name; the JSON body in body. For the id of an organization, agent, project, goal or task in parameters, its name will do. Reading happens at once; ordinary work too; anything weightier waits for the operator, who is asked to confirm.",
       schema: z.object({
         operation: z.string().min(1).max(300).describe("As find_operation gives it, such as \"PATCH /issues/{id}\"."),

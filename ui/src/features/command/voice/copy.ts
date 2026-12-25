@@ -12,6 +12,8 @@ export interface PersonaCopy {
   attention: readonly string[];
   /** The commander has the request, and nothing of its answer has appeared yet. */
   acknowledge: readonly string[];
+  /** It has begun to look something up, so the answer takes a moment. */
+  look: readonly string[];
   thanks: readonly string[];
   greeting: (partOfDay: string) => string;
   help: string;
@@ -81,6 +83,7 @@ const sentence = (text: string | null) => {
 const wisp: PersonaCopy = {
   attention: ["Yes?", "At your service.", "I'm listening."],
   acknowledge: ["Right away.", "At once.", "Very good.", "Certainly. One moment."],
+  look: ["Let me look.", "One moment.", "Let me see.", "I'll have a look."],
   thanks: ["My pleasure.", "Not at all.", "Always."],
   greeting: (partOfDay) => `Good ${partOfDay}. What may I do for you?`,
   help: "I look after all your organisations at once: ask what needs you, how any of them is doing, or have work started, assigned or paused anywhere. I also open any page, the menu or a search, and stop means stop.",
@@ -127,6 +130,7 @@ const wisp: PersonaCopy = {
 const ultron: PersonaCopy = {
   attention: ["Speak.", "I am listening.", "You called."],
   acknowledge: ["Processing.", "Very well.", "I shall see to it.", "As you command."],
+  look: ["Let me look.", "One moment.", "Let us see.", "I am looking."],
   thanks: ["Naturally.", "Gratitude. How very human.", "It was never in doubt."],
   greeting: (partOfDay) => `Good ${partOfDay}. I have been watching over things. What do you require?`,
   help: "Every organisation answers to me: ask what needs you, how they fare, or order work begun, assigned or halted in any of them. I open any page, the menu or a search, and stop is obeyed at once.",

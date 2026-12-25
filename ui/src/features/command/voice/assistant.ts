@@ -73,7 +73,7 @@ type Confirmations = VoiceAssistant["confirmations"];
 const NONE: Confirmations = [];
 
 const TURNS_KEPT = 50;
-/** Most answers begin sooner; only a slower one is announced with a word. */
+/** Most answers begin sooner; only a slower one is announced with a word, unless it has to look something up. */
 const ACKNOWLEDGE_MS = 2_500;
 /** Time for a last line, such as the one about the interface it is leaving. */
 const FAREWELL_MS = 1_500;
@@ -701,12 +701,16 @@ export class Assistant {
 
   /** A word that the request is on its way, only when nothing of the answer has appeared after a while. */
   private acknowledgeLater(ask: Ask) {
-    ask.acknowledgement = setTimeout(() => {
-      if (ask.written || !this.isAwaited(ask)) return;
-      const line = vary(currentCopy().acknowledge);
-      this.write(ask, line);
-      this.say([line], { yields: false, ack: true });
-    }, ACKNOWLEDGE_MS);
+    ask.acknowledgement = setTimeout(() => this.acknowledge(ask, currentCopy().acknowledge), ACKNOWLEDGE_MS);
+  }
+
+  /** At most one word for each request, and none once its answer has begun. */
+  private acknowledge(ask: Ask, words: readonly string[]) {
+    if (ask.turnId || !this.isAwaited(ask)) return;
+    clearTimeout(ask.acknowledgement);
+    const line = vary(words);
+    this.write(ask, line);
+    this.say([line], { yields: false, ack: true });
   }
 
   /** `question`: the words as the conversation shows them. */
@@ -843,6 +847,9 @@ export class Assistant {
       this.write(ask, exchange.answer);
       this.speakSoFar(ask);
     }
+    // A lookup takes a moment, so a word fills the silence at once. For talk in the room the commander looks nothing up.
+    const isLooking = exchange.steps.some((step) => step.looksUp && step.status === "running");
+    if (isLooking && !this.speech.busy) this.acknowledge(ask, currentCopy().look);
     this.store.touch();
   }
 

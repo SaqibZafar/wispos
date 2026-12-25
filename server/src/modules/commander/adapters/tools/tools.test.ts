@@ -68,6 +68,15 @@ describe("the commander's tools", () => {
     expect(new Set(tools.map((candidate) => candidate.name)).size).toBe(tools.length);
   });
 
+  it("tell which of their calls only look something up", () => {
+    const looksUp = (name: string, args: Record<string, unknown> = {}) => tool(name).looksUp?.(args) ?? tool(name).readOnly;
+    expect(tools.map(({ name }) => name).filter((name) => looksUp(name)).sort()).toEqual([
+      "find_operation", "list_places", "overview", "read_agent", "read_chat", "read_task", "search_conversation", "search_tasks", "spending", "what_needs_me",
+    ]);
+    expect(looksUp("call_operation", { operation: " get /projects/{id}" })).toBe(true);
+    expect(looksUp("call_operation", { operation: "DELETE /projects/{id}" })).toBe(false);
+  });
+
   it("creates a task for an agent named the way speech recognition heard it, and says what it took", async () => {
     const api = world({ "POST /companies/acme/issues": (body: unknown) => ({ ...LOGIN, ...(body as object), identifier: "ACM-2" }) });
     const result = await run("create_task", { organization: "acmee", agent: "Fryday", title: "Draft the pricing page" }, context(api).ctx) as Record<string, unknown>;

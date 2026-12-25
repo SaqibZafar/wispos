@@ -111,7 +111,8 @@ const tools: CommanderTool[] = [
     await context.files.write("memory", `${memory.content}\n- ${String(args.line)}\n`, memory.hash, "commander");
     return { remembered: true };
   } },
-  { name: "show", description: "Shows.", schema: z.object({}), readOnly: true, label: () => "Opening", run: async (_args, context) => { context.show("/ACM/dashboard"); return null; } },
+  { name: "show", description: "Shows.", schema: z.object({}), readOnly: true, looksUp: () => false, label: () => "Opening", run: async (_args, context) => { context.show("/ACM/dashboard"); return null; } },
+  { name: "either", description: "Reads or changes.", schema: z.object({ change: z.boolean() }), readOnly: false, looksUp: (args) => args.change !== true, label: () => "Either", run: async () => null },
   { name: "resume", description: "Resumes.", schema: z.object({}), readOnly: false, label: () => "Resuming Friday", run: async (_args, context) => (await context.api.request("POST", "/agents/friday/resume", {})).body },
   { name: "stop_all", description: "Stops.", schema: z.object({}), readOnly: false, label: () => "Stopping everything", run: async (_args, context) => (await context.api.request("POST", "/companies/acme/emergency-stop", {})).body },
 ];
@@ -644,6 +645,22 @@ describe("tools", () => {
     expect(await c.commander.callTool("look", { name: "Acme" })).toEqual({ text: '{"found":"Acme"}', isError: false });
     const steps = c.following.events.filter((event) => event.type === "step");
     expect(steps.map((event) => event.type === "step" && [event.step.label, event.step.status])).toEqual([["Looking at Acme", "running"], ["Looking at Acme", "done"]]);
+  });
+
+  it("marks the steps that only look something up", async () => {
+    const c = await answering();
+    await c.commander.callTool("look", { name: "Acme" });
+    await c.commander.callTool("resume", {});
+    await c.commander.callTool("show", {});
+    await c.commander.callTool("either", { change: false });
+    await c.commander.callTool("either", { change: true });
+    const turn = c.engine.turns.at(-1)!;
+    turn.listener.toolStarted("tool-1", "WebSearch");
+    turn.listener.toolStarted("tool-2", "Calculator");
+    const started = c.following.events.flatMap((event) => event.type === "step" && event.step.status === "running" ? [event.step] : []);
+    expect(started.map((step) => [step.label, step.looksUp])).toEqual([
+      ["Looking at Acme", true], ["Resuming Friday", false], ["Opening", false], ["Either", true], ["Either", false], ["Searching the web", true], ["Using Calculator", false],
+    ]);
   });
 
   it("gives the model what it can put right, and nothing of an unexpected failure", async () => {

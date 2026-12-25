@@ -162,7 +162,7 @@ const UNCLEAR_NOTE = `Nothing was changed, because these words were heard withou
 const isOver = (exchange: CommanderExchange) => isCommanderExchangeOver(exchange.status);
 const snapshot = (exchange: CommanderExchange): CommanderExchange => structuredClone(exchange);
 const soulOf = (persona: CommanderPersona): CommanderFileId => `soul-${persona}`;
-const engineToolLabel = (name: string) => /web.?search/i.test(name) ? "Searching the web" : `Using ${name}`;
+const isWebSearch = (name: string) => /web.?search/i.test(name);
 
 function within<T>(ms: number, work: Promise<T>, onTimeout: () => T | never): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -375,7 +375,9 @@ export class Commander {
     if (!live) return problem("No question is being answered right now, so nothing was done.");
     const tool = this.ports.tools.find((candidate) => candidate.name === name);
     if (!tool) return problem(`There is no tool named ${name}.`);
-    const step: CommanderStep = { id: this.ports.newId(), label: this.labelOf(tool, args), status: "running" };
+    const step: CommanderStep = {
+      id: this.ports.newId(), label: this.labelOf(tool, args), status: "running", looksUp: tool.looksUp?.(args) ?? tool.readOnly,
+    };
     this.addStep(live, step);
     const planned: string[] = [];
     const persona = live.exchange.persona;
@@ -534,7 +536,10 @@ export class Commander {
         this.touch(live);
         live.paragraph = true;
       },
-      toolStarted: (id, name) => this.addStep(live, { id, label: engineToolLabel(name), status: "running" }),
+      toolStarted: (id, name) => {
+        const looksUp = isWebSearch(name);
+        this.addStep(live, { id, label: looksUp ? "Searching the web" : `Using ${name}`, status: "running", looksUp });
+      },
       toolFinished: (id, ok) => {
         const step = exchange.steps.find((candidate) => candidate.id === id);
         if (step) this.setStep(live, step, ok ? "done" : "failed");

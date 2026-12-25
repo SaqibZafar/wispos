@@ -146,12 +146,29 @@ describe("Stop, by the situation", () => {
     expect(lines().filter((line) => wisp.acknowledge.includes(line))).toEqual([]);
     expect(view().stopping).toBe(true);
     expect(view().phase).not.toBe("speaking");
+    server.step({ id: "s1", label: "Reading the tasks of Acme", status: "running", looksUp: true });
+    await settle();
+    expect(lines().filter((line) => wisp.look.includes(line))).toEqual([]);
 
     confirm(server.end(server.latest, { status: "stopped" }));
     await settle();
     expect(lastTurn()).toMatchObject({ text: wisp.stopped, live: false });
     expect(spoken()[spoken().length - 1]).toBe(wisp.stopped);
     expect(view()).toMatchObject({ stopping: false, working: false });
+  });
+
+  it("stops the request, not only the word that it is looking", async () => {
+    await ask();
+    server.step({ id: "s1", label: "Reading the tasks of Acme", status: "running", looksUp: true });
+    await settle();
+    expect(wisp.look).toContain(lastLine());
+    startTalking();
+    await settle();
+    expect(view().phase).toBe("speaking");
+    view().interrupt();
+    await settle();
+    expect(server.stopped).toEqual([server.latest]);
+    expect(lines()).toEqual(["Draft the launch memo", wisp.stopped]);
   });
 
   it("stops what works in the background once nobody waits for it", async () => {

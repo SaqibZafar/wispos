@@ -155,6 +155,8 @@ export interface CommanderTool {
   schema: z.ZodObject;
   /** Changes nothing. */
   readOnly: boolean;
+  /** Whether this call only looks something up, for a tool where `readOnly` does not tell. Must not throw. */
+  looksUp?(args: Record<string, unknown>): boolean;
   /** What the screen says while it runs, such as "Reading the tasks of Acme". Must not throw. */
   label(args: Record<string, unknown>): string;
   /** The result goes to the model as JSON, so it holds only what helps to answer. Throws `ToolProblem` for what the model can put right. */
