@@ -144,7 +144,7 @@ const thinking = moving({ fill: "#fff", seconds: 1 });
 const start = moving({
   fill: "url(#lit)", seconds: 3, hold: 0.4,
   extraDefs: upright("lit", 2, 22, [[0, "#fff"], [0.4, "#b9efff"], [0.62, "#6bd2ff"], [1, "#1c62f2"]]) +
-    round("halo", 105, 62, 104, [[0, "#309cff", 0.5], [0.5, "#2a86ff", 0.18], [1, "#2a86ff", 0]]),
+    round("halo", 210, 96, 230, [[0, "#309cff", 0.46], [0.42, "#2a86ff", 0.16], [1, "#2a86ff", 0]]),
   extraStyle: "@keyframes breathe{50%{opacity:.62}}.halo{animation:breathe 3s ease-in-out infinite}",
 });
 const sidebar = svg("0 0 164 314", `${night(164, 314, 82, 128, 150)}${placed(82, 122, 104, LIT)}${name(82, 212, 14, INK)}`);
@@ -191,8 +191,8 @@ const files = {
   "desktop/build/installerHeader.bmp": () => bmp(svg("0 0 150 57",
     `<rect width="150" height="57" fill="#fff"/><g transform="translate(24 14.5) scale(1.17)">${lockup("#1b6dff", "#0c161e").replace(/<svg[^>]*>/, '<g transform="translate(-2 0)">').replace("</svg>", "</g>")}</g>`), 150, 57),
   "desktop/src/icon.ico": () => ico(ALL_SIZES),
-  "desktop/src/start.svg": svg("0 0 210 150",
-    `<style>${start.style}</style><defs>${start.defs}</defs><rect class="halo" width="210" height="150" fill="url(#halo)"/>${placed(105, 62, 92, start.body)}${name(105, 142, 15.4, INK)}`),
+  "desktop/src/start.svg": svg("0 0 420 260",
+    `<style>${start.style}</style><defs>${start.defs}</defs><rect class="halo" width="420" height="260" fill="url(#halo)"/>${placed(210, 96, 116, start.body)}${name(210, 192, 18.5, INK)}`),
   // Documentation
   "docs/favicon.svg": smallIcon(),
   "docs/images/logo-dark.svg": lockup("#6fdcff", "#e4e4e7"),

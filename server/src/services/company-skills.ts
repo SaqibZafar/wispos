@@ -2744,7 +2744,7 @@ function deriveSkillSourceInfo(skill: SkillSourceInfoTarget): {
     return {
       editable: false,
       editableReason: "Bundled Paperclip skills are read-only.",
-      sourceLabel: "Paperclip bundled",
+      sourceLabel: "WispOS bundled",
       sourceBadge: "paperclip",
       sourcePath: null,
     };
