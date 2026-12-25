@@ -569,7 +569,7 @@ describe("RoutineTemplateOfferCard", () => {
     const unknownStatus = container.querySelector('[data-testid="routine-template-connections-unknown"]');
     expect(unknownStatus).not.toBeNull();
     expect(unknownStatus?.textContent).toContain("Checking connections…");
-    expect(container.textContent).not.toContain("Paperclip only");
+    expect(container.textContent).not.toContain("WispOS only");
     const installPausedBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
       btn.textContent?.includes("Install paused"),
     );

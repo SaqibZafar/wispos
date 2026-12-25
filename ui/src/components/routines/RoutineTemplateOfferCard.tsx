@@ -644,7 +644,7 @@ export function RoutineTemplateOfferCard({
                 ) : resolvedConnections.length === 0 ? (
                   <span className="inline-flex items-center gap-1 text-success">
                     <Check className="size-3.5" aria-hidden="true" />
-                    Paperclip only
+                    WispOS only
                   </span>
                 ) : (
                   resolvedConnections.map((conn) => {
