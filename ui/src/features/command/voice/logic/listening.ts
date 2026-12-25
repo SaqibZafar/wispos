@@ -44,6 +44,9 @@ export function stopOrder(text: string): StopOrder | null {
   return null;
 }
 
+/** A Stop for "everything" or "all" may be meant for the agents too, not only for what the assistant itself is doing. */
+export const meansEverything = (text: string): boolean => stopOrder(text) === "work" && /\b(?:everything|all)\b/i.test(text);
+
 export const isStopPhrase = (text: string): boolean => stopOrder(text) !== null;
 
 /** What recognisers make of breaths, coughs and keyboards. */

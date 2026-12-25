@@ -63,6 +63,8 @@ export interface PersonaCopy {
   stopFailed: (reason: string | null) => string;
   /** The answer came before the Stop could take effect. */
   tooLate: string;
+  /** Follows one of these after "Stop everything", which stops the assistant's own work first. */
+  agentsToo: string;
   searching: (words: string) => string;
   /** Another organisation is now the current one. */
   switchedTo: (organisation: string) => string;
@@ -118,6 +120,7 @@ const wisp: PersonaCopy = {
   stopped: "Stopped.",
   stopFailed: (reason) => `I couldn't stop that.${sentence(reason)}`,
   tooLate: "Too late to stop. The answer is on screen.",
+  agentsToo: "Shall I stop the agents as well?",
   searching: (words) => `Searching for “${words}”.`,
   switchedTo: (organisation) => `Over to ${organisation}.`,
   unknownName: (name) => `I don't know anything called “${name}”.`,
@@ -165,6 +168,7 @@ const ultron: PersonaCopy = {
   stopped: "Stopped.",
   stopFailed: (reason) => `It did not stop.${sentence(reason)}`,
   tooLate: "Too late. The answer is already on your screen.",
+  agentsToo: "Shall I stop the agents too?",
   searching: (words) => `Searching for “${words}”.`,
   switchedTo: (organisation) => `${organisation} is yours now.`,
   unknownName: (name) => `Nothing here is called “${name}”.`,

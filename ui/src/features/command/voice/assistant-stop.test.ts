@@ -227,6 +227,32 @@ describe("Stop, by its words", () => {
     expect(server.stopped).toEqual([server.latest]);
   });
 
+  it("asks about the agents once its own work has stopped, and hands the order on after a yes", async () => {
+    await ask();
+    view().submit("Wisp, stop everything");
+    await settle();
+    expect(server.stopped).toEqual([server.latest]);
+    expect(lastLine()).toBe(`${wisp.stopped} ${wisp.agentsToo}`);
+    expect(server.asked).toHaveLength(1);
+    view().submit("Yes");
+    await settle();
+    expect(server.asked.map(({ text }) => text)).toEqual(["Draft the launch memo", "Stop everything"]);
+  });
+
+  it("leaves the agents alone after a no, and after an order that was only about its own work", async () => {
+    await ask();
+    view().submit("Stop everything");
+    await settle();
+    view().submit("No");
+    await settle();
+    expect(lastLine()).toBe(wisp.declined);
+    await ask();
+    view().submit("Cancel the request");
+    await settle();
+    expect(lastLine()).toBe(wisp.stopped);
+    expect(server.asked).toHaveLength(2);
+  });
+
   it("hands an order to stop to the commander when it has nothing of its own to stop, because agents may be working", async () => {
     view().submit("Wisp, stop everything");
     await settle();
@@ -308,7 +334,7 @@ describe("when stopping does not go to plan", () => {
     await settle();
     expect(server.stopped).toHaveLength(2);
     expect(server.asked.map(({ text }) => text)).toEqual(["Draft the launch memo"]);
-    expect(lastLine()).toBe(wisp.stopped);
+    expect(lastLine()).toBe(`${wisp.stopped} ${wisp.agentsToo}`);
   });
 
   it("can be repeated when WispOS did not answer the Stop, and the repeat reaches the server", async () => {

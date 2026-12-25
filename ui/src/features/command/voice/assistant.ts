@@ -16,7 +16,7 @@ import { ENGINE_COPY, MICROPHONE_COPY, PERSONA_COPY, spokenMoment, vary, type Mi
 import { NO_ENGINE, type EngineLink, type EngineLinkEvents, type EngineState } from "./engine-link";
 import { Hearing } from "./hearing";
 import { matchConsent, matchIntent, matchNamed, type LocalIntent } from "./logic/intents";
-import { stopOrder, type StopOrder } from "./logic/listening";
+import { meansEverything, stopOrder, type StopOrder } from "./logic/listening";
 import { planReply, sayWhileWriting, speechSentences, SpokenLedger } from "./logic/speech-text";
 import { matchWakeWord } from "./logic/wake-word";
 import { SpeechOutput } from "./speech-output";
@@ -67,6 +67,9 @@ interface StopJob {
   stopped: number;
   /** Why one of them could not be stopped. */
   failure: string | undefined;
+  /** The order, when its words may have meant the agents as well. */
+  everything: string | null;
+  epoch: number;
 }
 
 type Confirmations = VoiceAssistant["confirmations"];
@@ -568,7 +571,7 @@ export class Assistant {
     const meaning = (matchWakeWord(heard, getCommandPreferences().persona)?.command ?? heard).trim();
     const order = stopOrder(meaning) ?? otherwise;
     if (order === "work") this.addTurn("operator", heard.trim());
-    if (this.applyStop(order)) return;
+    if (this.applyStop(order, meansEverything(meaning) ? meaning : null)) return;
     if (this.confirmations.length) {
       // It answers the question that waits.
       if (order !== "work") this.addTurn("operator", heard.trim());
@@ -580,20 +583,20 @@ export class Assistant {
   }
 
   /** See `StopOrder`. False when there was nothing to stop. */
-  private applyStop(order: StopOrder): boolean {
+  private applyStop(order: StopOrder, everything: string | null = null): boolean {
     const reading = this.speech.busy && !this.ackOnly;
     const open = [...this.asks.values()].filter((ask) => !ask.stopping);
     const awaited = open.filter((ask) => this.isAwaited(ask));
     this.silence();
     if (order === "voice" || (order === "situational" && reading)) return true;
     const targets = order === "work" || !awaited.length ? open : awaited;
-    if (targets.length) this.halt(targets);
+    if (targets.length) this.halt(targets, everything);
     return targets.length > 0;
   }
 
   /** Shows "Stopping" until the server has stopped each exchange or found it over. */
-  private halt(asks: readonly Ask[]) {
-    const job: StopJob = { asks: new Set(asks.map((ask) => ask.id)), turnId: null, stopped: 0, failure: undefined };
+  private halt(asks: readonly Ask[], everything: string | null) {
+    const job: StopJob = { asks: new Set(asks.map((ask) => ask.id)), turnId: null, stopped: 0, failure: undefined, everything, epoch: this.epoch };
     for (const ask of asks) {
       clearTimeout(ask.acknowledgement);
       ask.stopping = job;
@@ -637,9 +640,16 @@ export class Assistant {
     this.store.touch();
     if (job.asks.size || !this.stopJobs.delete(job)) return;
     const copy = currentCopy();
-    const text = job.failure !== undefined ? copy.stopFailed(job.failure) : job.stopped ? copy.stopped : copy.tooLate;
+    let text = job.failure !== undefined ? copy.stopFailed(job.failure) : job.stopped ? copy.stopped : copy.tooLate;
+    // Only its own work has stopped. The commander stops the agents, when that is what was meant.
+    const { everything } = job;
+    const asks = everything !== null && job.failure === undefined && job.epoch === this.epoch;
+    if (asks) {
+      text += ` ${copy.agentsToo}`;
+      this.offer = () => this.ask(everything);
+    }
     this.conclude(job, text);
-    this.say(speechSentences(text), { yields: false });
+    this.say(speechSentences(text), { yields: asks });
   }
 
   /** Lets go of everything asked so far. Answers that still come are shown, but not spoken. */
