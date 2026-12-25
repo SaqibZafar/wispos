@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="doc/assets/wispos/opening-still.webp" />
-    <img src="doc/assets/wispos/opening.webp" width="100%" alt="WispOS. Run companies of AI agents with your voice. Someone asks: “Hey Wisp, what needs me today?” Wisp answers: “One purchase waits for your yes. Everything else is running.”" />
+    <img src="doc/assets/wispos/opening.webp" width="100%" alt="WispOS. Run companies of AI agents with your voice. Someone asks: “Hey Wisp, what needs me today?” Wisp answers: “One purchase waits for your yes. Everything else is running.” Then the light turns red, and Ultron is told: “Have the newsletter written.” Ultron answers: “It has begun. Mira is writing it now.”" />
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 
 # WispOS
 
-WispOS is a Windows app for running companies whose staff are AI agents. You talk to one commander, **Wisp** or **Ultron**, who stands above all your companies. It knows what every agent is doing, hands out the work, and leaves the decisions that are yours to you. It hears and speaks on your own PC.
+WispOS is a Windows app for running companies whose staff are AI agents. You talk to one commander, **Wisp** or **Ultron**, who stands above all your companies (the app calls them organizations). It knows what every agent is doing, hands out the work, and leaves the decisions that are yours to you. It hears and speaks on your own PC.
 
 It is built on [Paperclip](https://github.com/paperclipai/paperclip), the open-source app for managing AI agents. Paperclip runs the companies. WispOS adds the command view, the commander, the voice and the Windows app.
 
@@ -27,10 +27,10 @@ It is built on [Paperclip](https://github.com/paperclipai/paperclip), the open-s
 
 ## What it does
 
-- **Shows everything on one screen.** Your agents circle the light in the middle, and the ones at work glow gold. Around it you see what is running, what it costs, what just happened and what needs you.
-- **Listens and answers.** Hold <kbd>Space</kbd> and speak, or turn on hands-free and say “Hey Wisp”. You hear the answer and see it on the screen.
+- **Shows everything on one screen.** Your agents circle the light in the middle, and the ones at work glow brighter. Around it you see what is running, what it costs, what just happened and what needs you.
+- **Listens and answers.** Hold <kbd>Space</kbd> and speak, or turn on hands-free and say “Hey Wisp” (or “Ultron”, when you have chosen Ultron). You hear the answer and see it on the screen.
 - **Hands out the work.** Say what you want done. The commander writes the task, picks the agent and gets it started.
-- **Waits for your yes.** Tasks, comments and routines happen at once. Hiring, approving, deleting, spending limits and access wait until you agree.
+- **Waits for your yes.** The commander creates tasks, comments and routines without asking. Hiring, approving, deleting, spending limits and access wait until you agree.
 - **Has every option.** All pages and settings are in one menu, for the mouse, the keyboard and your voice. The classic view with its lists and charts is one key away.
 
 <p align="center">
@@ -47,7 +47,7 @@ It is built on [Paperclip](https://github.com/paperclipai/paperclip), the open-s
 | “What needs me today?” | You hear which approvals, questions and stuck tasks are waiting, in all your companies. |
 | “Have the newsletter written.” | It writes the task, gives it to the right agent, and the agent starts. |
 | “Hire a translator.” | It prepares the new agent and asks for your yes. |
-| “Stop everything.” | All work stops, and nothing new starts until you say so. |
+| “Stop everything.” | The agents stop, and nothing new starts until you say so. |
 | “Open the budgets.” “New task.” “A bit louder.” | Done at once on your PC, without asking the commander. |
 
 You can type all of this as well.
@@ -74,11 +74,11 @@ You need:
 - **Windows 11** and an Intel or AMD processor. Windows 10 and Windows on Arm have not been tried.
 - **[Node.js](https://nodejs.org) 24.11** or newer, and **[Git](https://git-scm.com/downloads/win)**.
 - **A Claude or ChatGPT account.** The agents and the commander think with it. If Claude Code or Codex is not signed in on your PC yet, the setup signs it in through your browser.
-- **About 5 GB of free space**, and 1.1 GB more for the voice.
+- **About 6 GB of free space**, and 1.1 GB more for the voice.
 
 A graphics card is not needed. With one, the picture moves more smoothly and the voice answers faster.
 
-Open the Command Prompt in the folder where WispOS may live, and run:
+Open the Command Prompt in the folder that should hold WispOS, and run:
 
 ```bat
 npm install -g pnpm@9.15.4
@@ -92,7 +92,7 @@ npm install
 npm run dist
 ```
 
-Then open `desktop\release\WispOS Setup <version>.exe`. To try WispOS without installing it, run `npm start` instead of the last line.
+This takes ten minutes or more, depending on your connection. Then open `desktop\release\WispOS Setup <version>.exe`. To try WispOS without installing it, run `npm start` instead of the last line.
 
 There is no finished installer to download. Yours is made for the folder you cloned: WispOS runs its server from there, so keep that folder where it is.
 
@@ -101,7 +101,7 @@ In PowerShell the same lines work, if it is allowed to run scripts. If it says t
 ## Your first minutes
 
 1. Start WispOS. The first start prepares the database, which can take a few minutes.
-2. Press **Start setup**, name your company and create its first agent.
+2. Press **Start setup**. Name your organization, create its first agent and choose the AI account it thinks with.
 3. Open **Settings → Interface & voice** and press **Install** next to the speech engine. Choose Wisp or Ultron on the same page.
 4. Hold <kbd>Space</kbd>, ask “What needs me today?”, and let go.
 
@@ -114,22 +114,22 @@ In PowerShell the same lines work, if it is allowed to run scripts. If it says t
 | <kbd>Ctrl</kbd> <kbd>K</kbd> | Quick search |
 | <kbd>[</kbd> | Menu |
 | <kbd>C</kbd> | New task |
-| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> | Change between the command view and the classic view |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> | Switch between the command view and the classic view |
 | <kbd>F11</kbd> | Full screen |
 
-WispOS can also open in full screen every time. That is in **Settings → Interface & voice** too, like hands-free, the volume and the speed of the voice.
+In **Settings → Interface & voice** you can also let WispOS open in full screen every time, turn on hands-free, and set the volume and the speed of the voice.
 
 ## What leaves your PC
 
 | Where | What |
 | --- | --- |
 | **Stays here** | The sound of your voice, the database with your companies, the commander's texts and conversation, logs and backups |
-| **Goes to Anthropic or OpenAI** | What the agents and the commander need for thinking, which includes the words you said to them. It goes through your own account. |
+| **Goes to Anthropic or OpenAI** | What the agents and the commander need for thinking, which includes the words you said to them. It goes through your own account. Agents from other makers send it to theirs. |
 | **Goes to the apps you connect** | What your agents do there. Nothing is connected until you do it. |
-| **Goes to Paperclip Labs** | Anonymous figures on how the app is used, without prompts, task texts or file paths. This is on by default, as in Paperclip. |
+| **Goes to Paperclip Labs** | Anonymous usage statistics, without prompts, task texts or file paths. They are on by default, as in Paperclip. If you rate an answer and agree to share it, that run goes there too, with its texts. |
 | **Comes from the internet** | The speech models, once, from Hugging Face; news about Paperclip; and what the commander looks up on the web |
 
-To switch off the figures and the news, run this once and start WispOS again:
+To switch off the statistics and the news, run this once and start WispOS again:
 
 ```bat
 setx PAPERCLIP_TELEMETRY_DISABLED 1
@@ -147,7 +147,7 @@ setx PAPERCLIP_ANNOUNCEMENTS_ENABLED false
 
 Everything about the companies themselves: agents with roles, skills and budgets; tasks, projects, goals and routines; approvals; spending limits that stop the work; a log of every change; connections to other apps. Agents can run on Claude Code, Codex, Cursor, Gemini CLI, Grok Build, Kimi Code, OpenCode, Pi, Hermes or OpenClaw, or on a program of your own.
 
-[Paperclip's documentation](https://docs.paperclip.ing) explains these parts, and it is right for WispOS as well. Some names are still the original ones: the command `paperclipai`, the settings that begin with `PAPERCLIP_`, and the folder `~/.paperclip`, where your data is.
+[Paperclip's documentation](https://docs.paperclip.ing) explains these parts, and it is right for WispOS as well. Some names are still the original ones: the command `paperclipai`, the settings that begin with `PAPERCLIP_`, and the folder `%USERPROFILE%\.paperclip`, where your data is.
 
 ## Update
 
@@ -160,7 +160,7 @@ node scripts/agent-preflight.mjs --deps-only
 pnpm --filter @paperclipai/ui build
 ```
 
-Start WispOS again. If something in `desktop/` changed, make and run the installer again too.
+Start WispOS again. If `git pull` listed files in `desktop/`, make a new installer as well, with the last three lines of the [install steps](#install-on-windows), and run it.
 
 ## Development
 
@@ -172,12 +172,12 @@ npm test        # in desktop/: the tests of the Windows app
 
 The first `pnpm dev` builds a part that is written in Rust, so it also needs [Rust](https://rustup.rs) and Microsoft's C++ build tools. The Windows app does not.
 
-What WispOS adds is in four folders:
+What WispOS adds is mainly in four folders:
 
 - [`ui/src/features/command`](ui/src/features/command): the command view, with the light, the panels, the menu and the page's side of the voice.
-- [`server/src/modules/commander`](server/src/modules/commander): the commander, how it thinks, what it may do at once and what waits for your yes.
+- [`server/src/modules/commander`](server/src/modules/commander): the commander, with what it may do at once and what waits for your yes. Its original texts are in [`server/src/onboarding-assets/commander`](server/src/onboarding-assets/commander).
 - [`desktop`](desktop): the Windows app and the speech engine.
-- [`brand`](brand): the sign, one drawing from which every logo and icon is made.
+- [`brand`](brand): the tool that makes every logo and icon from one drawing.
 
 Everything else is Paperclip's code, changed as little as possible, so that its newest changes can be taken over regularly. The guides are [`doc/DEVELOPING.md`](doc/DEVELOPING.md) for the server and interface, [`desktop/README.md`](desktop/README.md) for the Windows app, and [`DESIGN.md`](DESIGN.md) for how things should look.
 
