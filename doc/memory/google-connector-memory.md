@@ -591,7 +591,7 @@ User data obtained from Google:
 | Handoff copy of the last run summary in the next run's context | No | No | Yes: removed from later settled runs of the same task, and from a run still working when it finishes; never included in training or feedback exports |
 | `native_run_results.result_json`, `heartbeat_runs.error` | No | No | Yes: every free-text value in the native result cleared (structural keys stay), and the run error cleared |
 | Decision training examples (manual snapshots of runs and cards; JSONL export) | No | No | Yes: a new snapshot stores only id, status and times for runs that called Google, received an approved Google result, or share a harness session with such a run, and drops the Google action from the card; the JSONL export applies the same rule to examples saved earlier; a cleaned run is replaced the same way in stored snapshots |
-| Feedback exports (local payload; bundle sent to WispOS Labs when sharing is on) | No | No | Yes: a shared trace whose run, or any run of its harness session, called Google carries only run id, status and times; no events, log or harness files |
+| Feedback exports (local payload; bundle sent to Paperclip Labs when sharing is on) | No | No | Yes: a shared trace whose run, or any run of its harness session, called Google carries only run id, status and times; no events, log or harness files |
 | Customer observability export (OTLP or Braintrust, tool content on by default) | Outside WispOS | Outside WispOS | Not changed. Owner question below |
 | Raw provider traces | Expire in 24 hours | Expire in 24 hours | |
 | Comments, documents, descriptions, work products, agent memory files and attachments that agents wrote | No, by design | No | Owner question below |
@@ -633,7 +633,7 @@ result (covered above), so there is no byte-copy attachment to delete.
   arguments or results: connector events send only the app key, domain,
   transport, status, origin and duration; browser text is masked.
 - Server OpenTelemetry runs only when configured and adds no content.
-- Decision training examples and Feedback exports to WispOS Labs could
+- Decision training examples and Feedback exports to Paperclip Labs could
   carry Google results. Both now leave them out (second PR).
 - No embeddings, vector stores, evaluation datasets or model training use
   WispOS data. Tool calls happen only in an agent's task; the catalog is

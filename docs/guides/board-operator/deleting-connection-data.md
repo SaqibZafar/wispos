@@ -34,7 +34,7 @@ The connection then shows **Needs attention**, and agents are not offered its to
 
 WispOS keeps technical details it gets from Google, such as error messages and the descriptions of Google's tools, for at most 30 days. After that it deletes them on its own. When you remove a Google connection, it deletes them at once. The record that a call happened stays.
 
-WispOS does not use content from Google to train or test AI models. Feedback you share with WispOS and decision training examples leave out runs that read from Google.
+WispOS does not use content from Google to train or test AI models. Feedback you share with Paperclip Labs and decision training examples leave out runs that read from Google.
 
 ## How to delete it
 
