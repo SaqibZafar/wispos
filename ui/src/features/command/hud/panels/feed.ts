@@ -45,6 +45,8 @@ interface Known {
 export function feedSubject(event: Pick<ActivityEvent, "action" | "entityType" | "details">, known: Known = {}): string | null {
   const { details } = event;
   if (event.action === "approval.approved" || event.action === "approval.rejected") return known.title ?? "a request";
+  // "Requested approval" is the whole sentence.
+  if (event.action === "approval.created") return null;
   // Their words name the organization already: "updated organization".
   if (event.action === "company.created" || event.action === "company.updated") return text(details?.name);
   return known.title

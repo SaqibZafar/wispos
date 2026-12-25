@@ -15,7 +15,7 @@ node brand/build.mjs            # write the files
 node brand/build.mjs --check    # say which files no longer match
 ```
 
-A test in `packages/shared` runs the check, so a changed drawing cannot leave old pictures behind.
+A test in `packages/shared` runs the check, so a changed drawing cannot leave old pictures behind. `pictures.json` is part of it: it holds what the picture files were made from and what each of them was then.
 
 ## Use
 

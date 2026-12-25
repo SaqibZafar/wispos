@@ -1,0 +1,29 @@
+{
+  "madeFrom": "0707e302134a247a03b02435524881a158d0c8aaa7e960d692cf59c24c2847ab",
+  "pictures": {
+    "desktop/build/icon.ico": "e92cefcd823d3126769e56feda16fcc25691269f8b547596d7bbb78b8dd77a9c",
+    "desktop/build/icon.png": "ac36589b75935cbb6f6ac7a298b63fc581859b1c2241bd9cf0970f77dd5b4854",
+    "desktop/build/installerHeader.bmp": "db5b234a671ce29c6f108d59a5f802e8c57b2402e1398b117810eec68c202bc6",
+    "desktop/build/installerSidebar.bmp": "dafaf1a4092f69f24462476533ca8b62f524f4cf89ab02490a9331ee4fba2914",
+    "desktop/build/uninstallerSidebar.bmp": "dafaf1a4092f69f24462476533ca8b62f524f4cf89ab02490a9331ee4fba2914",
+    "desktop/src/icon.ico": "e92cefcd823d3126769e56feda16fcc25691269f8b547596d7bbb78b8dd77a9c",
+    "doc/assets/avatars/dark-circle.png": "b14fc69002bb6bdf7c7339698ab6355cf8316fab0877c66b36ddf0b046778798",
+    "doc/assets/avatars/dark.png": "201a92d7dfad809d9bbffc5333bdfe125c199e93593dd2c3d33be62b751bc95c",
+    "doc/assets/avatars/gradient-cool.png": "2d7d333c0df9e292a79e455ac89204e924d0ea9e15bbeac356e754ecf31bb640",
+    "doc/assets/avatars/gradient-warm.png": "995cd77916156172c90aafd711287752bbd65fdc64e13f832963d5ed4a09e20c",
+    "doc/assets/avatars/light.png": "4d141a152ee853c80ee3b35f4d99d62f9dc518bc9a591df8c820e828bb9bbfff",
+    "doc/assets/avatars/zinc.png": "664250af1054c2074dda9cf418cbf5c9c25d164572f8c1e079c08986a3a9de70",
+    "doc/assets/wispos/icon.png": "ac36589b75935cbb6f6ac7a298b63fc581859b1c2241bd9cf0970f77dd5b4854",
+    "ui/public/android-chrome-192x192.png": "3c7732c066d859edfeff727c0a4485d6318ecd81b4cfd5c6d03c58cbec6a0f43",
+    "ui/public/android-chrome-512x512.png": "ac36589b75935cbb6f6ac7a298b63fc581859b1c2241bd9cf0970f77dd5b4854",
+    "ui/public/android-chrome-maskable-512x512.png": "22fc7aff77ce17313510328b21c7f62ae53b66daea45a88139e68d0bd25c1172",
+    "ui/public/apple-touch-icon.png": "4576d4c24e808e2fba1aad9eaebee74f80dc65ee0ea2674053f3e7b9cf3f09d3",
+    "ui/public/favicon-16x16.png": "d6d2bf02aad2aecef6669c289159704f5f7d8fbe9356db0c8b2f513a6a5071ac",
+    "ui/public/favicon-32x32.png": "ae4263a8d5b9cf4e000f17c6e14928b503b37ce1aeed0bedc8e6c8931041ebb6",
+    "ui/public/favicon.ico": "8bfa8a7998b804c3c3bb73cd24cbf8a7d30aaa696897eb7a68d752110f7ffb90",
+    "ui/public/og-card.png": "739c7cac4161885715e21e6ba12aae55c3b4567ca692f08cb51491476ee9d1ef",
+    "ui/public/worktree-favicon-16x16.png": "edd1674321e0bde34d734e2f4e5bafabe944fe777e10a1bd03b035239338939b",
+    "ui/public/worktree-favicon-32x32.png": "b058b3538c0f411d9336d7544951d2def3eb56fa0448a3c4321d65a25326fc5b",
+    "ui/public/worktree-favicon.ico": "01833d1454bc6d1ef13935ec1eb2fa2a45aab49d73f14e0c623b154b93af5f57"
+  }
+}

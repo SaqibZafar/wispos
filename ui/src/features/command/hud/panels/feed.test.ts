@@ -65,6 +65,10 @@ describe("feedSubject", () => {
     expect(feedSubject({ action: "company.emergency_stopped", entityType: "company", details: null })).toBe("the organization");
   });
 
+  it("adds nothing to an approval that was asked for, as its words name it already", () => {
+    expect(feedSubject({ action: "approval.created", entityType: "approval", details: { type: "request_board_approval" } })).toBeNull();
+  });
+
   it("calls an answered approval a request unless its title is known", () => {
     expect(feedSubject({ action: "approval.approved", entityType: "approval", details: { title: "x" } })).toBe("a request");
   });

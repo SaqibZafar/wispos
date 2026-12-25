@@ -1,7 +1,8 @@
 // Writes every picture file of the WispOS sign from the one drawing in packages/shared/src/wispos-mark.ts.
 //
 //   node brand/build.mjs            write the files
-//   node brand/build.mjs --check    only say which text files no longer match the drawing
+//   node brand/build.mjs --check    only say which files no longer match the drawing
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -206,17 +207,34 @@ const files = {
   ])),
 };
 
-const stale = [];
+/**
+ * The bytes of a PNG, ICO or BMP file differ a little between versions of sharp.
+ * So the check does not draw them again: this file says what they were made from,
+ * and what each of them was then.
+ */
+const RECORD = "brand/pictures.json";
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+const madeFrom = sha256(["packages/shared/src/wispos-mark.ts", "brand/build.mjs"]
+  .map((file) => fs.readFileSync(path.join(ROOT, file), "utf8").replaceAll("\r\n", "\n")).join("\n"));
+const record = CHECK && fs.existsSync(path.join(ROOT, RECORD)) ? JSON.parse(fs.readFileSync(path.join(ROOT, RECORD), "utf8")) : { pictures: {} };
+
+const stale = CHECK && record.madeFrom !== madeFrom ? [RECORD] : [];
 await Promise.all(Object.entries(files).map(async ([file, content]) => {
   const target = path.join(ROOT, file);
   if (CHECK) {
-    const now = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : null;
-    if (now === null || (typeof content === "string" && now !== content)) stale.push(file);
+    const now = fs.existsSync(target) ? fs.readFileSync(target) : null;
+    if (now === null || (typeof content === "string" ? now.toString("utf8") !== content : sha256(now) !== record.pictures[file])) stale.push(file);
     return;
   }
+  const made = typeof content === "string" ? content : await content();
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, typeof content === "string" ? content : await content());
+  fs.writeFileSync(target, made);
+  if (typeof content !== "string") record.pictures[file] = sha256(made);
 }));
+if (!CHECK) {
+  const pictures = Object.fromEntries(Object.entries(record.pictures).sort(([a], [b]) => (a < b ? -1 : 1)));
+  fs.writeFileSync(path.join(ROOT, RECORD), `${JSON.stringify({ madeFrom, pictures }, null, 2)}\n`);
+}
 if (CHECK && stale.length) {
   console.error(`These files no longer match packages/shared/src/wispos-mark.ts. Run node brand/build.mjs:\n  ${stale.sort().join("\n  ")}`);
   process.exitCode = 1;

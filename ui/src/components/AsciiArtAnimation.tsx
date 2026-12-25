@@ -127,7 +127,7 @@ export function AsciiArtAnimation() {
       const gapY = 13;
       for (let baseRow = 1; baseRow < rows - 9; baseRow += gapY) {
         const startX = Math.floor(baseRow / gapY) % 2 === 0 ? 2 : 10;
-        for (let baseCol = startX; baseCol < cols - 10; baseCol += gapX) {
+        for (let baseCol = startX; baseCol <= cols - 15; baseCol += gapX) { // 15: the widest sign
           const sprite = PAPERCLIP_SPRITES[(baseCol + baseRow) % PAPERCLIP_SPRITES.length]!;
           for (let sr = 0; sr < sprite.length; sr++) {
             const line = sprite[sr]!;

@@ -68,7 +68,7 @@ function Engine() {
             <div><dt>Speaks on</dt><dd>{stats.ttsDevice ?? "Unknown"}</dd><dd className="cmd-engine__time">{after(stats.firstAudioMs, "First sound")}</dd></div>
           </>
         ) : null}
-        {detail ? <div data-problem={status === "ready" || status === "error" || undefined}><dt>{status === "installing" || status === "starting" ? "Now" : "Problem"}</dt><dd>{detail}</dd></div> : null}
+        {detail ? <div data-problem={status === "ready" || status === "error" || undefined}><dt>{status === "installing" || status === "starting" ? "Now" : status === "needs-install" ? "Size" : "Problem"}</dt><dd>{detail}</dd></div> : null}
       </dl>
       {status === "installing" ? (
         <div className="cmd-progress" role="progressbar" aria-label="Installing speech" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>

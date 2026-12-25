@@ -139,6 +139,7 @@ import {
   ReceiptText,
   Gauge,
   Pencil,
+  SquarePen,
   Trash2,
 } from "lucide-react";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
@@ -1759,7 +1760,7 @@ export function AgentOverview({
                     className="flex w-full items-center gap-3 px-4 py-4 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() => openNewIssue({ title, assigneeAgentId: agent.id })}
                   >
-                    <CheckCircle2 className="size-4 shrink-0" aria-hidden />
+                    <SquarePen className="size-4 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">{title}</span>
                     <ChevronRight className="size-4 shrink-0" aria-hidden />
                   </button>
